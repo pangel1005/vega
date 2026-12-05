@@ -104,7 +104,10 @@ def parse_action_events(data: Any) -> list[Task]:
     for event in events or []:
         try:
             action = event.get("action") or {}
-            if action.get("actionable") is False or event.get("eventtype") == "open":
+            # «actionable: false» NO es «ya hecha»: es «todavía no se puede» (un cuestionario que aún no abre,
+            # una entrega que no admite envíos todavía). Lo ya entregado ni sale en la cronología. Antes se
+            # descartaban y se perdía, p. ej., un cuestionario que abría a las 14:00 y cerraba a las 18:00.
+            if event.get("eventtype") == "open":  # «se abre» no es una fecha de entrega
                 continue
             course = event.get("course") or {}
             name = str(

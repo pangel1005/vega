@@ -70,7 +70,8 @@ def test_los_eventos_de_la_cronologia_se_leen_como_entregas() -> None:
     data = timeline(
         event(7, "Vencimiento de Ensayo &amp; Resumen", stamp(15, 23)),
         event(8, "Examen se abre", stamp(16, 8), eventtype="open"),  # no es una entrega
-        event(9, "Hecha", stamp(17, 8), action={"name": "Ver", "actionable": False}),
+        # Aún no abre (Moodle: «actionable: false»): sigue pendiente, no está hecha.
+        event(9, "Se cierra Quiz 4", stamp(17, 8), action={"name": "Intentar", "actionable": False}),
         {"id": "roto"},  # un evento raro no tira a los demás
         event(10, "Cuestionario cierra", stamp(14, 9)),
     )
@@ -78,6 +79,7 @@ def test_los_eventos_de_la_cronologia_se_leen_como_entregas() -> None:
     assert [(t.uid, t.title, t.course) for t in tasks] == [
         ("ws:10", "Cuestionario", "Programación II"),
         ("ws:7", "Ensayo & Resumen", "Programación II"),
+        ("ws:9", "Quiz 4", "Programación II"),
     ]
     assert tasks[1].due == datetime(2026, 11, 15, 23, 0) and tasks[1].url.endswith("id=7")
     assert parse_action_events({}) == [] and parse_action_events(None) == []
