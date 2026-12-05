@@ -43,6 +43,8 @@ data class UiState(
     /** El modo estudio y cuándo llegó (para seguir la cuenta atrás sin esperar al PC). */
     val study: com.asistente.personal.net.StudyInfo? = null,
     val studyAt: Long = 0,
+    /** Los gastos del mes (null hasta la primera lectura; se conservan sin enlace). */
+    val expenses: com.asistente.personal.net.ExpensesInfo? = null,
     val actions: List<DeckAction> = emptyList(),
     val voices: List<Voice> = emptyList(),
     val voice: String = "",
@@ -223,6 +225,7 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
         is ServerEvent.DeskState -> s.copy(desk = e.desk)
         is ServerEvent.Tasks -> s.copy(tasks = e.items)
         is ServerEvent.Streak -> s.copy(streak = e.streak)
+        is ServerEvent.Expenses -> s.copy(expenses = e.expenses)
         is ServerEvent.Study -> s // llega como Action.Study (con la hora de llegada, para la cuenta atrás)
         // La atiende AssistantController (pasa a dormir); la pantalla no cambia por sí sola.
         is ServerEvent.Sleep -> s

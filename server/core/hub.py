@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from typing import Protocol
 
@@ -20,11 +20,15 @@ from server.device.match import Match
 from server.device.media import Command, MediaWatcher, NowPlaying
 from server.device.notifications import NotificationReader, PcNotification
 from server.memory.personal import PersonalMemory, Reminder
+from server.skills.expenses import CATEGORIES, Expense, ExpenseBook, is_bank
 from server.skills.moodle import Task
 from server.skills.status import PcSample, sample_pc
 from server.skills.streak import GymLog
 from server.skills.study import StudyCoach
 from server.ws.protocol import (
+    CategoryTotalInfo,
+    ExpenseItemInfo,
+    ExpensesEvent,
     GameEvent,
     GameNews,
     GameStat,
@@ -93,7 +97,12 @@ class Hub:
         gym: GymLog | None = None,
         study: StudyCoach | None = None,
         courses: Callable[[], list[str]] | None = None,
+        expenses: ExpenseBook | None = None,
     ) -> None:
+        self._expenses = expenses  # los gastos (y los consumos que avisa el banco)
+        self._expenses_sent: ExpensesEvent | None = None
+        # Quien quiera enterarse de un consumo nuevo del banco (Telegram lo ofrece con botones).
+        self.on_bank_expense: list[Callable[[Expense], Awaitable[None]]] = []
         self._study = study  # el modo estudio (Pomodoro)
         self._courses = courses  # las materias de Moodle, para elegir en la pantalla «Estudio»
         self._study_sent: StudyEvent | None = None
@@ -134,6 +143,7 @@ class Hub:
         self._tasks_sent = None  # y las entregas
         self._streak_sent = None  # y la racha
         self._study_sent = None  # y el modo estudio
+        self._expenses_sent = None  # y los gastos
 
     def remove(self, client: Listener) -> asyncio.Task[None] | None:
         """Quita un cliente. Si era el último teléfono, avisa a la app del PC de que se fue."""
@@ -353,6 +363,7 @@ class Hub:
         if items is None or items == self._notes_sent:
             return
         self._notes_sent = items
+        await self._scan_bank(items)
         event = NotificationsEvent(
             items=[
                 NotificationItem(id=n.id, app=n.app, title=n.title, body=n.body, at=n.at, icon=n.icon)
@@ -364,6 +375,74 @@ class Hub:
                 await client.send_notifications(event)
             except Exception:
                 log.debug("No pude mandar las notificaciones a un cliente", exc_info=True)
+
+    async def _scan_bank(self, items: list[PcNotification]) -> None:
+        """Avisos del Banco Popular (por Enlace Móvil) con un consumo: se apuntan pendientes de confirmar."""
+        if self._expenses is None:
+            return
+        book = self._expenses
+        found: list[Expense] = []
+        for n in items:
+            if not is_bank(n.app, n.title):
+                continue
+            hit = await asyncio.to_thread(book.from_bank, f"{n.title} {n.body}", f"n:{n.id}:{int(n.at)}")
+            if hit is not None:
+                found.append(hit)
+        if not found:
+            return
+        log.info("Banco: %d consumo(s) nuevo(s) por confirmar", len(found))  # sin importes ni comercios
+        await self.send_expenses(force=True)
+        for hit in found:
+            for listener in list(self.on_bank_expense):
+                try:
+                    await listener(hit)
+                except Exception:
+                    log.warning("No pude avisar de un consumo del banco", exc_info=True)
+
+    def _expenses_event(self) -> ExpensesEvent:
+        assert self._expenses is not None
+        s = self._expenses.summary()
+
+        def item(e: Expense) -> ExpenseItemInfo:
+            return ExpenseItemInfo(
+                id=e.id,
+                amount=e.amount,
+                category=e.category,
+                note=e.note,
+                at=e.at.timestamp(),
+                source=e.source,
+            )
+
+        return ExpensesEvent(
+            label=s.label, total=s.total, week=s.week,
+            by_category=[CategoryTotalInfo(category=c, amount=a) for c, a in s.by_category],
+            pending=[item(e) for e in s.pending], recent=[item(e) for e in s.recent],
+            categories=list(CATEGORIES),
+        )  # fmt: skip
+
+    async def send_expenses(self, force: bool = False) -> None:
+        if self._expenses is None or not self._with_role("phone"):
+            return
+        event = await asyncio.to_thread(self._expenses_event)
+        if not force and event == self._expenses_sent:
+            return
+        self._expenses_sent = event
+        await self.broadcast("phone", event)
+
+    async def expenses(self, action: str, amount: float = 0, category: str = "otros", note: str = "",
+                       expense_id: int | None = None) -> None:  # fmt: skip
+        """Lo que pide la pantalla «Gastos» del teléfono."""
+        book = self._expenses
+        if book is not None:
+            if action == "add" and amount > 0:
+                await asyncio.to_thread(book.add, amount, category, note, "telefono")
+            elif action == "confirm" and expense_id is not None:
+                await asyncio.to_thread(
+                    book.confirm, expense_id, category if category in CATEGORIES else None
+                )
+            elif action == "delete" and expense_id is not None:
+                await asyncio.to_thread(book.delete, expense_id)
+        await self.send_expenses(force=True)
 
     @staticmethod
     def _tasks_event(items: list[Task]) -> TasksEvent:
@@ -558,6 +637,10 @@ class Hub:
                 await self.send_study()
             except Exception:
                 log.exception("Fallo en el modo estudio")
+            try:
+                await self.send_expenses()
+            except Exception:
+                log.exception("Fallo en los gastos")
             if tick % TELEMETRY_EVERY == 0:
                 try:
                     await self.send_telemetry()

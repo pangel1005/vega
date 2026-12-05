@@ -53,6 +53,9 @@ After answering, **it keeps listening for a few seconds without you having to sa
 - **The phone's camera as a Windows webcam** (Discord, the browser…), with one button.
 - **Telegram (optional):** message Vega from anywhere, get her reminders, and shut down the PC with confirmation
   buttons.
+- **Study mode:** a Pomodoro the PC keeps (voice, phone or Telegram), minutes per course and a study streak.
+- **Expenses (no voice):** jot one down on Telegram («300 comida») or on the phone's keypad; purchases from your bank's
+  notifications (Banco Popular, via Phone Link while the PC is on) wait for a one-tap confirmation.
 
 ## The phone: Vega 2
 

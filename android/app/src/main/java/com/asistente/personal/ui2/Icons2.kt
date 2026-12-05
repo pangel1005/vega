@@ -70,6 +70,15 @@ internal fun DrawScope.icon2(name: String, c: Color) {
             drawPath(left, c, style = st); drawPath(right, c, style = st)
         }
         "check" -> { line(5f, 12.5f, 10f, 17.5f); line(10f, 17.5f, 19f, 7f) }
+        "backspace" -> {
+            tri(8.5f, 5.5f, 20.5f, 5.5f, 20.5f, 18.5f, 8.5f, 18.5f, 2.5f, 12f, fill = false)
+            line(11.5f, 9.5f, 16.5f, 14.5f); line(16.5f, 9.5f, 11.5f, 14.5f)
+        }
+        "wallet" -> {
+            drawRoundRect(c, o(3f, 6f), Size(18f * u, 13.5f * u), CornerRadius(3f * u), style = st)
+            line(6f, 3.5f, 16f, 3.5f)
+            drawCircle(c, 1.6f * u, o(16.5f, 12.75f))
+        }
         "camera" -> {
             drawRoundRect(c, o(3f, 6.5f), Size(12.5f * u, 11f * u), CornerRadius(3f * u), style = st)
             tri(16.5f, 10.2f, 21.2f, 7.2f, 21.2f, 16.8f, 16.5f, 13.8f)

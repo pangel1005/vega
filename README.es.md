@@ -50,6 +50,9 @@ Después de responderte, **sigue escuchando unos segundos sin que repitas «Vega
 - **La cámara del teléfono como webcam** de Windows (Discord, el navegador…), con un botón.
 - **Telegram (opcional):** escríbele desde fuera de casa, recibe sus avisos y apaga el PC con botones de
   confirmación.
+- **Modo estudio:** un Pomodoro que lleva el PC (por voz, en el teléfono o Telegram), minutos por materia y una racha.
+- **Gastos (sin voz):** apunta uno por Telegram («300 comida») o con el teclado del teléfono; los consumos que avisa
+  tu banco (Banco Popular, por Enlace Móvil con el PC encendido) esperan un toque para confirmarlos.
 
 ## El teléfono: Vega 2
 

@@ -70,6 +70,30 @@ data class StudyInfo(
     val courses: List<String> = emptyList(),
 )
 
+/** Un gasto (en RD$): `at` en segundos desde 1970; `source` banco · telegram · telefono. */
+data class ExpenseItem(
+    val id: Int,
+    val amount: Double,
+    val category: String,
+    val note: String = "",
+    val at: Long = 0,
+    val source: String = "telefono",
+)
+
+/**
+ * Los gastos del mes que lleva el PC: total, últimos 7 días, por categoría, los consumos del banco por confirmar,
+ * los últimos apuntados y las categorías que hay.
+ */
+data class ExpensesInfo(
+    val label: String = "",
+    val total: Double = 0.0,
+    val week: Double = 0.0,
+    val byCategory: List<Pair<String, Double>> = emptyList(),
+    val pending: List<ExpenseItem> = emptyList(),
+    val recent: List<ExpenseItem> = emptyList(),
+    val categories: List<String> = emptyList(),
+)
+
 /** Una entrega de Moodle: `uid` es lo que se manda para marcarla hecha; `due` son segundos desde 1970. */
 data class TaskItem(val uid: String, val title: String, val course: String, val due: Long)
 
@@ -232,6 +256,8 @@ sealed interface ServerEvent {
     /** La racha del gimnasio (la llama). */
     data class Streak(val streak: StreakInfo) : ServerEvent
     data class Study(val study: StudyInfo) : ServerEvent
+    /** Los gastos del mes (y los del banco que esperan un toque). */
+    data class Expenses(val expenses: ExpensesInfo) : ServerEvent
     /** Las entregas de Moodle del tablero: las pendientes y las vencidas hace poco sin marcar. */
     data class Tasks(val items: List<TaskItem>) : ServerEvent
     /** Respuesta del PC a una pregunta libre (`handled` falso: no puede ahora —juego abierto— y contesta el teléfono). */
@@ -404,6 +430,29 @@ object Protocol {
                     ),
                 )
             }
+            "expenses" -> {
+                fun items(key: String): List<ExpenseItem> {
+                    val arr = o.optJSONArray(key)
+                    return List(arr?.length() ?: 0) { i ->
+                        arr!!.getJSONObject(i).let {
+                            ExpenseItem(
+                                it.getInt("id"), it.optDouble("amount", 0.0), it.optString("category", "otros"), it.optString("note"),
+                                it.optDouble("at", 0.0).toLong(), it.optString("source", "telefono"),
+                            )
+                        }
+                    }
+                }
+                val by = o.optJSONArray("by_category")
+                val cs = o.optJSONArray("categories")
+                ServerEvent.Expenses(
+                    ExpensesInfo(
+                        label = o.optString("label"), total = o.optDouble("total", 0.0), week = o.optDouble("week", 0.0),
+                        byCategory = List(by?.length() ?: 0) { i -> by!!.getJSONObject(i).let { it.optString("category") to it.optDouble("amount", 0.0) } },
+                        pending = items("pending"), recent = items("recent"),
+                        categories = List(cs?.length() ?: 0) { cs!!.getString(it) },
+                    ),
+                )
+            }
             "tasks" -> {
                 val arr = o.optJSONArray("items")
                 ServerEvent.Tasks(
@@ -463,6 +512,11 @@ object Protocol {
     fun study(action: String, course: String = "", focusMin: Int = 25, breakMin: Int = 5): String =
         JSONObject().put("type", "study").put("action", action).put("course", course)
             .put("focus_min", focusMin).put("break_min", breakMin).toString()
+
+    /** Los gastos: `action` es get, add (importe y categoría), confirm (uno del banco, por su `id`) o delete. */
+    fun expenses(action: String, amount: Double = 0.0, category: String = "otros", id: Int? = null): String =
+        JSONObject().put("type", "expenses").put("action", action).put("amount", amount).put("category", category)
+            .apply { if (id != null) put("id", id) }.toString()
 
     fun streak(action: String, day: String? = null): String =
         JSONObject().put("type", "streak").put("action", action).apply { if (day != null) put("day", day) }.toString()

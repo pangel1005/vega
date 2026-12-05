@@ -228,6 +228,17 @@ class StudyCommand(_Msg):
     break_min: int = Field(default=5, ge=1, le=30)
 
 
+class ExpensesCommand(_Msg):
+    """La pantalla «Gastos» del teléfono: pedir el resumen, apuntar, confirmar uno del banco o borrar."""
+
+    type: Literal["expenses"] = "expenses"
+    action: Literal["get", "add", "confirm", "delete"]
+    amount: float = Field(default=0, ge=0, le=10_000_000)
+    category: str = Field(default="otros", max_length=30)
+    note: str = Field(default="", max_length=80)
+    id: int | None = None
+
+
 class TasksCommand(_Msg):
     """El tablero de Moodle del teléfono: pide las entregas o marca una como hecha."""
 
@@ -415,6 +426,7 @@ AnyClientMessage = (
     | TasksCommand
     | StreakCommand
     | StudyCommand
+    | ExpensesCommand
     | Hear
     | MemoryImport
     | Say
@@ -713,6 +725,33 @@ class StudyEvent(_Msg):
     courses: list[str] = Field(default_factory=list)  # las materias de Moodle, para elegir
 
 
+class ExpenseItemInfo(_Msg):
+    id: int
+    amount: float
+    category: str
+    note: str = ""
+    at: float  # segundos desde 1970
+    source: str = "telefono"
+
+
+class CategoryTotalInfo(_Msg):
+    category: str
+    amount: float
+
+
+class ExpensesEvent(_Msg):
+    """Gastos del mes (RD$): total, últimos 7 días, por categoría, por confirmar y los últimos."""
+
+    type: Literal["expenses"] = "expenses"
+    label: str
+    total: float
+    week: float
+    by_category: list[CategoryTotalInfo] = Field(default_factory=list)
+    pending: list[ExpenseItemInfo] = Field(default_factory=list)
+    recent: list[ExpenseItemInfo] = Field(default_factory=list)
+    categories: list[str] = Field(default_factory=list)
+
+
 class TaskItemInfo(_Msg):
     uid: str
     title: str
@@ -823,6 +862,7 @@ ServerEvent = (
     | TasksEvent
     | StreakEvent
     | StudyEvent
+    | ExpensesEvent
     | HeardEvent
     | SleepEvent
     | PhoneStateEvent

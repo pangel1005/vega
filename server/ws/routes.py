@@ -44,6 +44,7 @@ from server.ws.protocol import (
     DeskStateEvent,
     DoneEvent,
     ErrorEvent,
+    ExpensesCommand,
     Hear,
     HeardEvent,
     Hello,
@@ -333,6 +334,8 @@ def register_ws(
                             await _run_desk(desk, emit, msg)
                         else:
                             slow.put_nowait(partial(_run_desk, desk, emit, msg))
+                    elif isinstance(msg, ExpensesCommand) and hub is not None and role == "phone":
+                        await hub.expenses(msg.action, msg.amount, msg.category, msg.note, msg.id)
                     elif isinstance(msg, StudyCommand) and hub is not None and role == "phone":
                         await hub.study(msg.action, msg.course, msg.focus_min, msg.break_min)
                     elif isinstance(msg, StreakCommand) and hub is not None and role == "phone":

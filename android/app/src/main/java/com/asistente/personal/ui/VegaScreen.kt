@@ -166,6 +166,8 @@ class ScreenActions(
     val streakOut: (String?) -> Unit = {},
     /** El modo estudio: acción («start», «pause», «resume», «skip», «stop»), materia, minutos de enfoque y de descanso. */
     val study: (String, String, Int, Int) -> Unit = { _, _, _, _ -> },
+    /** Los gastos: acción («add», «confirm», «delete»), importe, categoría y el id del gasto (si va con uno). */
+    val expenses: (String, Double, String, Int?) -> Unit = { _, _, _, _ -> },
 )
 
 /** Qué cara pone Vega según lo que está pasando de verdad. */
@@ -223,6 +225,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
     var showTablero by remember { mutableStateOf(false) }
     var showRacha by remember { mutableStateOf(false) }
     var showStudy by remember { mutableStateOf(false) }
+    var showExpenses by remember { mutableStateOf(false) }
     var showAvisos by remember { mutableStateOf(false) }
     var showMusic by remember { mutableStateOf(false) }
     var showChat by remember { mutableStateOf(false) }
@@ -236,6 +239,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
     androidx.activity.compose.BackHandler(enabled = showTablero) { showTablero = false }
     androidx.activity.compose.BackHandler(enabled = showRacha) { showRacha = false }
     androidx.activity.compose.BackHandler(enabled = showStudy) { showStudy = false }
+    androidx.activity.compose.BackHandler(enabled = showExpenses) { showExpenses = false }
     androidx.activity.compose.BackHandler(enabled = showAvisos) { showAvisos = false }
 
     // Cuenta atrás de la confirmación (compartida por las teclas y la hoja «Más»).
@@ -347,6 +351,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                         onTablero = { showTablero = true },
                         onRacha = { showRacha = true },
                         onStudy = { showStudy = true },
+                        onExpenses = { showExpenses = true },
                         onOpenNotes = { showAvisos = true },
                         confirmFraction = ui.pending?.let { if (it.expiresIn > 0) secondsLeft.toFloat() / it.expiresIn else 0f },
                     ),
@@ -391,6 +396,15 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
             Expand(visible = showStudy, origin = Origins.nowTile) {
                 com.asistente.personal.ui2.StudyScreen2(
                     m, a, pal, onClose = { showStudy = false },
+                    modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                        awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
+                    },
+                )
+            }
+            // Los gastos: también crecen desde el mosaico «Ahora».
+            Expand(visible = showExpenses, origin = Origins.nowTile) {
+                com.asistente.personal.ui2.ExpensesScreen2(
+                    m, a, pal, onClose = { showExpenses = false },
                     modifier = Modifier.fillMaxSize().pointerInput(Unit) {
                         awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
                     },

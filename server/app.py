@@ -57,6 +57,7 @@ from server.llm.ollama import OllamaChat
 from server.memory.personal import PersonalMemory
 from server.memory.store import ConversationStore
 from server.skills.desk import Desk
+from server.skills.expenses import ExpenseBook
 from server.skills.moodle import MoodleSync, Task, TaskBook, ical_source
 from server.skills.moodle import load_config as load_moodle_config
 from server.skills.moodle_api import MoodleApi
@@ -271,12 +272,14 @@ def create_app(
             study_mixer.mute(("discord.exe",), False)
 
     study = StudyCoach(history, memory, quiet=quiet_discord)
+    expenses = ExpenseBook(history)  # los gastos (RD$): del banco, de Telegram o del teléfono
     courses: Callable[[], list[str]] = book.courses if book is not None else list
     skills.attach_study(study, courses)
     hub = Hub(
         memory,
         study=study,
         courses=courses,
+        expenses=expenses,
         games=games,
         tasks=book.board if book is not None else None,
         task_done=book.mark_done_uid if book is not None else None,
@@ -338,7 +341,10 @@ def create_app(
                 before_off=before_off,
                 # Con /apagar el teléfono de Vega se duerme (y se despierta si se cancela el apagado).
                 on_power=lambda off: hub.control_phone("sleep" if off else "wake"),
+                expenses=expenses,
+                on_expense=lambda: hub.send_expenses(force=True),
             )
+            hub.on_bank_expense.append(bridge.offer_expense)  # los consumos del banco, con botones
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

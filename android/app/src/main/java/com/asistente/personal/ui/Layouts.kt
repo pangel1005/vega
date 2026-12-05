@@ -34,6 +34,8 @@ internal class LayoutArgs(
     val onOpenNotes: () -> Unit = {},
     /** Abre el modo estudio (Pomodoro). */
     val onStudy: () -> Unit = {},
+    /** Abre los gastos. */
+    val onExpenses: () -> Unit = {},
 )
 
 internal val es = java.util.Locale("es", "ES")

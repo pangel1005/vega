@@ -217,6 +217,11 @@ class AssistantController(context: Context) {
         if (ui.link == LinkStatus.OPEN) socket.send(Protocol.study(action, course, focusMin, breakMin))
     }
 
+    /** Los gastos: «add» (importe y categoría), «confirm» o «delete» (por `id`). Los lleva el PC. */
+    fun expenses(action: String, amount: Double, category: String, id: Int?) {
+        if (ui.link == LinkStatus.OPEN) socket.send(Protocol.expenses(action, amount, category, id))
+    }
+
     /** Enciende la llama del gimnasio de un día (hoy si `day` es null). */
     fun streakLight(day: String?) = streakSet(day, true)
 

@@ -93,6 +93,19 @@ MIGRATIONS: list[str] = [
         course      TEXT NOT NULL     -- la materia (de Moodle) o «Sin materia»
     );
     """,
+    # v6: los gastos (en RD$). Los del banco llegan pendientes de confirmar.
+    """
+    CREATE TABLE expenses (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        amount    REAL NOT NULL,
+        category  TEXT NOT NULL,
+        note      TEXT NOT NULL DEFAULT '',
+        at        TEXT NOT NULL,
+        source    TEXT NOT NULL,       -- banco · telegram · telefono
+        pending   INTEGER NOT NULL DEFAULT 0,
+        ref       TEXT UNIQUE          -- la notificación del banco de la que salió (para no repetirla)
+    );
+    """,
 ]
 
 

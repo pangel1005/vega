@@ -14,6 +14,8 @@ Cómo funciona (y por qué es seguro de abrir):
   (y con un reinicio del servidor): un botón viejo no apaga nada. Reiniciar o suspender, no.
 - El token del bot vive en `config/telegram.json` (fuera de git) y nunca se escribe en los registros: los
   errores solo dicen su tipo o el código HTTP, porque httpx pone la dirección (con el token) en sus mensajes.
+- Gastos (en RD$): «300 comida pizza» o «/gasto 85 ocio» los apunta; «/gastos» da el mes. Los consumos
+  que avisa el Banco Popular (con el PC encendido) llegan aquí con botones para apuntarlos o descartarlos.
 - Los mensajes de hace más de 2 minutos (el PC estaba apagado) se descartan: una orden vieja no debe
   ejecutarse de repente.
 """
@@ -39,6 +41,7 @@ import httpx
 from server.core.http import async_client
 from server.core.text import normalize
 from server.memory.personal import PersonalMemory, Reminder
+from server.skills.expenses import CATEGORIES, Expense, ExpenseBook, describe, money, parse_text
 
 log = logging.getLogger(__name__)
 audit = logging.getLogger("audit")
@@ -59,6 +62,8 @@ _OFF = re.compile(
     r"^(?:vega )?(?:por favor )?(?:apaga|apagame|apagar|puedes apagar)"
     r" (?:la |el |mi )?(?:pc|ordenador|computadora|compu|equipo)\b"
 )
+# Un mensaje que empieza por un importe («300 comida», «RD$ 50», «gasté 200 en…») es un gasto.
+_EXPENSE = re.compile(r"^(?:gast[eé]\s+|rd\$\s?)?\d", re.I)
 _ABORT = re.compile(r"\b(?:cancela|cancelar|para|deten) (?:el )?apagado\b|^no (?:la |lo )?apagues\b")
 
 HELP = (
@@ -71,6 +76,7 @@ HELP = (
     "/noche — buenas noches: lo de mañana y si apago la PC\n"
     "/apagar — apagar la PC (te pregunto antes y puedes cancelarlo)\n"
     "/cancelar — cancela un apagado en marcha\n"
+    "/gastos — lo gastado este mes («300 comida» apunta un gasto)\n"
     "/estado — cómo está el PC y el teléfono\n"
     "/recordatorios — lo que tengo pendiente\n"
     "/ayuda — esto"
@@ -193,7 +199,11 @@ class TelegramBridge:
         power: Callable[[str], str] | None = None,
         before_off: Text | None = None,
         on_power: Callable[[bool], Awaitable[None]] | None = None,
+        expenses: ExpenseBook | None = None,
+        on_expense: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        self._expenses = expenses  # None: los gastos no están (o no van por Telegram)
+        self._on_expense = on_expense  # tras apuntar o confirmar: la pantalla del teléfono se pone al día
         # Al programar el apagado (True) o cancelarlo (False): el teléfono de Vega se duerme o se despierta.
         self._on_power = on_power
         self._power = power  # None: apagar desde Telegram no está permitido
@@ -275,10 +285,17 @@ class TelegramBridge:
                 await self._offer_off(chat_id)
             elif command == "/cancelar":
                 await self.send(chat_id, await self._abort())
+            elif command == "/gastos":
+                await self._expense_summary(chat_id)
+            elif command == "/gasto":
+                await self._add_expense(chat_id, text)
             elif command in ("/hoy", "/noche"):
                 await self._ask_vega(chat_id, "resumen del dia" if command == "/hoy" else "buenas noches")
             else:
                 await self.send(chat_id, "No conozco ese comando. /ayuda te dice qué puedo hacer.")
+            return
+        if self._expenses is not None and _EXPENSE.match(text):
+            await self._add_expense(chat_id, text)
             return
         said = normalize(text)
         if _ABORT.search(said):
@@ -306,6 +323,94 @@ class TelegramBridge:
                 return
             reply = reply.text
         await self.send(chat_id, reply or "No tengo nada que decir a eso.")
+
+    # --- Gastos ---
+
+    async def _expenses_changed(self) -> None:
+        if self._on_expense is None:
+            return
+        try:
+            await self._on_expense()
+        except Exception:
+            log.warning("Telegram: no pude poner al día la pantalla de gastos", exc_info=True)
+
+    async def _add_expense(self, chat_id: int, text: str) -> None:
+        book = self._expenses
+        if book is None:
+            await self.send(chat_id, "Los gastos no están activados.")
+            return
+        parsed = parse_text(text)
+        if parsed is None:
+            await self.send(
+                chat_id, "Dime el importe y en qué: «300 comida pizza» o «/gasto 85 ocio netflix»."
+            )
+            return
+        amount, category, note = parsed
+        expense_id = await asyncio.to_thread(book.add, amount, category, note, "telegram")
+        total = (await asyncio.to_thread(book.summary)).total
+        what = f" ({note})" if note else ""
+        text = f"✅ Apuntado: {money(amount)} · {category.capitalize()}{what}\nEste mes: {money(total)}"
+        buttons = [[
+            {"text": "🏷️ Otra categoría", "callback_data": f"exp:cats:{expense_id}"},
+            {"text": "↩️ Deshacer", "callback_data": f"exp:del:{expense_id}"},
+        ]]  # fmt: skip
+        await self.send(chat_id, text, buttons)
+        await self._expenses_changed()
+
+    async def _expense_summary(self, chat_id: int) -> None:
+        book = self._expenses
+        if book is None:
+            await self.send(chat_id, "Los gastos no están activados.")
+            return
+        summary = await asyncio.to_thread(book.summary)
+        await self.send(chat_id, describe(summary))
+        for e in summary.pending[:5]:  # los del banco que faltan, cada uno con sus botones
+            await self.send(chat_id, _bank_text(e), _bank_buttons(e.id))
+
+    async def offer_expense(self, expense: Expense) -> None:
+        """Un consumo nuevo que avisó el banco: se pregunta (con botones) si se apunta."""
+        if self._expenses is None:
+            return
+        for chat_id in sorted(self._allowed):
+            await self.send(chat_id, _bank_text(expense), _bank_buttons(expense.id))
+
+    async def _press_expense(self, code: str) -> tuple[str, list[list[dict[str, str]]]] | None:
+        """Los botones de un gasto: «exp:ok:7», «exp:no:7», «exp:del:7», «exp:cats:7», «exp:set:7:comida»."""
+        book = self._expenses
+        if book is None:
+            return "Los gastos no están activados.", []
+        action, _, rest = code.partition(":")
+        raw_id, _, category = rest.partition(":")
+        if not raw_id.isdigit():
+            return None
+        expense_id = int(raw_id)
+        e = await asyncio.to_thread(book.get, expense_id)
+        if e is None:
+            return "Ese gasto ya no está.", []
+        if action in ("ok", "set"):
+            chosen = category if category in CATEGORIES else None
+            if not e.pending and chosen is None:
+                return f"Ya estaba apuntado: {money(e.amount)} · {e.category.capitalize()}.", []
+            await asyncio.to_thread(book.confirm, expense_id, chosen)
+            text = f"✅ Apuntado: {money(e.amount)} · {(chosen or e.category).capitalize()}"
+            text += f" ({e.note})" if e.note else ""
+        elif action in ("no", "del"):
+            if action == "no" and not e.pending:
+                return f"Ya estaba apuntado: {money(e.amount)} · {e.category.capitalize()}.", []
+            await asyncio.to_thread(book.delete, expense_id)
+            text = "🗑️ Descartado." if action == "no" else "↩️ Borrado."
+        elif action == "cats":
+            rows = [list(CATEGORIES[i : i + 4]) for i in range(0, len(CATEGORIES), 4)]
+            buttons = [
+                [{"text": c.capitalize(), "callback_data": f"exp:set:{expense_id}:{c}"} for c in row]
+                for row in rows
+            ]
+            return f"¿En qué categoría va {money(e.amount)}?", buttons
+        else:
+            return None
+        total = (await asyncio.to_thread(book.summary)).total
+        await self._expenses_changed()
+        return f"{text}\nEste mes: {money(total)}", []
 
     # --- Apagar la PC ---
 
@@ -374,7 +479,12 @@ class TelegramBridge:
         data = str(query.get("data") or "")
         kind, _, code = data.partition(":")
         buttons: list[list[dict[str, str]]] = []
-        if kind == "abort":
+        if kind == "exp":
+            answer = await self._press_expense(code)
+            if answer is None:
+                return
+            text, buttons = answer
+        elif kind == "abort":
             text = await self._abort()
         elif kind in ("off", "no"):
             valid = self._offers.pop(code, 0.0) > self._clock()
@@ -451,6 +561,21 @@ class TelegramBridge:
             for task in list(self._tasks):
                 task.cancel()
             await self._api.close()
+
+
+def _bank_text(e: Expense) -> str:
+    where = f" en {e.note}" if e.note else ""
+    return f"💳 Banco Popular: {money(e.amount)}{where} → {e.category.capitalize()}. ¿Lo apunto?"
+
+
+def _bank_buttons(expense_id: int) -> list[list[dict[str, str]]]:
+    return [
+        [
+            {"text": "✅ Apuntar", "callback_data": f"exp:ok:{expense_id}"},
+            {"text": "🏷️ Otra categoría", "callback_data": f"exp:cats:{expense_id}"},
+        ],
+        [{"text": "No es un gasto", "callback_data": f"exp:no:{expense_id}"}],
+    ]
 
 
 class TelegramListener:
