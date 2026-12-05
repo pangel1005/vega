@@ -1,5 +1,6 @@
 package com.asistente.personal.ui2
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -520,16 +521,27 @@ private fun NowTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
 
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = pages.indexOf(chosen).coerceAtLeast(0)) { pages.size }
     val latestPages = androidx.compose.runtime.rememberUpdatedState(pages)
+    val dragged by pager.interactionSource.collectIsDraggedAsState()
+    var byFinger by remember { mutableStateOf(false) }
+    LaunchedEffect(dragged) { if (dragged) byFinger = true }
     // Lo que se elige con el dedo pasa a ser lo elegido (cuando la página se asienta)…
     LaunchedEffect(pager) {
-        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { i -> latestPages.value.getOrNull(i)?.let { chosen = it } }
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { i ->
+            // Solo si lo movió el dedo: si una página entra o sale a media animación, el paginador se asienta donde caiga
+            // y eso no es una elección (antes el mosaico se quedaba a medio camino o en la página equivocada).
+            if (byFinger) {
+                byFinger = false
+                latestPages.value.getOrNull(i)?.let { chosen = it }
+            }
+        }
     }
     // …y lo que cambia por sí solo (empieza la música, llega un aviso) mueve el paginador.
+    // Si una página entra o sale a media animación, esta se corta y se relanza: hay que terminarla aunque `currentPage`
+    // ya sea la buena (si no, el mosaico se queda a medio camino entre dos páginas).
     LaunchedEffect(chosen, pages) {
         val i = pages.indexOf(chosen)
-        if (i >= 0 && i != pager.currentPage) pager.animateScrollToPage(i)
+        if (i >= 0 && (i != pager.currentPage || pager.currentPageOffsetFraction != 0f)) pager.animateScrollToPage(i)
     }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val page = pages.getOrNull(pager.currentPage) ?: NowPage.AVISO
 
     Box(modifier.origin { Origins.nowTile = it }.clip(TileShape).background(p.tile)) {
@@ -566,7 +578,7 @@ private fun NowTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
                     } else {
                         Box(
                             Modifier.size(24.dp).clip(CircleShape).semantics { contentDescription = pg.label }
-                                .clickable { scope.launch { pager.animateScrollToPage(i) } },
+                                .clickable { chosen = pg },
                             contentAlignment = Alignment.Center,
                         ) { Box(Modifier.size(6.dp).background(p.ink3.copy(alpha = 0.6f), CircleShape)) }
                     }
