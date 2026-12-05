@@ -84,6 +84,15 @@ MIGRATIONS: list[str] = [
         at   TEXT NOT NULL       -- cuándo se encendió la llama
     );
     """,
+    # v5: el modo estudio (un bloque de enfoque terminado por fila).
+    """
+    CREATE TABLE study (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        started_at  TEXT NOT NULL,    -- cuándo empezó el bloque (hora local)
+        minutes     INTEGER NOT NULL,
+        course      TEXT NOT NULL     -- la materia (de Moodle) o «Sin materia»
+    );
+    """,
 ]
 
 

@@ -49,6 +49,27 @@ data class StreakInfo(
     val days: List<String> = emptyList(),
 )
 
+/**
+ * El modo estudio (Pomodoro que lleva el PC): `phase` idle · focus · break · paused; `leftS` lo que quedaba al mandarlo
+ * (la cuenta atrás la sigue el teléfono); lo estudiado hoy, en la semana y por materia; la llama de estudio; las
+ * materias de Moodle para elegir.
+ */
+data class StudyInfo(
+    val phase: String = "idle",
+    val course: String = "",
+    val leftS: Int = 0,
+    val lengthS: Int = 0,
+    val round: Int = 0,
+    val focusMin: Int = 25,
+    val breakMin: Int = 5,
+    val todayMin: Int = 0,
+    val weekMin: Int = 0,
+    val byCourse: List<Pair<String, Int>> = emptyList(),
+    val streak: Int = 0,
+    val streakToday: Boolean = false,
+    val courses: List<String> = emptyList(),
+)
+
 /** Una entrega de Moodle: `uid` es lo que se manda para marcarla hecha; `due` son segundos desde 1970. */
 data class TaskItem(val uid: String, val title: String, val course: String, val due: Long)
 
@@ -210,6 +231,7 @@ sealed interface ServerEvent {
     data class DeskState(val desk: DeskInfo) : ServerEvent
     /** La racha del gimnasio (la llama). */
     data class Streak(val streak: StreakInfo) : ServerEvent
+    data class Study(val study: StudyInfo) : ServerEvent
     /** Las entregas de Moodle del tablero: las pendientes y las vencidas hace poco sin marcar. */
     data class Tasks(val items: List<TaskItem>) : ServerEvent
     /** Respuesta del PC a una pregunta libre (`handled` falso: no puede ahora —juego abierto— y contesta el teléfono). */
@@ -368,6 +390,20 @@ object Protocol {
                     ),
                 )
             }
+            "study" -> {
+                val by = o.optJSONArray("by_course")
+                val cs = o.optJSONArray("courses")
+                ServerEvent.Study(
+                    StudyInfo(
+                        phase = o.optString("phase", "idle"), course = o.optString("course"), leftS = o.optInt("left_s"),
+                        lengthS = o.optInt("length_s"), round = o.optInt("round"), focusMin = o.optInt("focus_min", 25),
+                        breakMin = o.optInt("break_min", 5), todayMin = o.optInt("today_min"), weekMin = o.optInt("week_min"),
+                        byCourse = List(by?.length() ?: 0) { i -> by!!.getJSONObject(i).let { it.optString("course") to it.optInt("minutes") } },
+                        streak = o.optInt("streak"), streakToday = o.optBoolean("streak_today"),
+                        courses = List(cs?.length() ?: 0) { cs!!.getString(it) },
+                    ),
+                )
+            }
             "tasks" -> {
                 val arr = o.optJSONArray("items")
                 ServerEvent.Tasks(
@@ -424,6 +460,10 @@ object Protocol {
     fun camera(on: Boolean, facing: String? = null): String = JSONObject().put("type", "camera").put("on", on)
         .apply { if (facing != null) put("facing", facing) }.toString()
     /** La llama del gimnasio: `action` es get, light u out; `day` (AAAA-MM-DD) es opcional (hoy si falta). */
+    fun study(action: String, course: String = "", focusMin: Int = 25, breakMin: Int = 5): String =
+        JSONObject().put("type", "study").put("action", action).put("course", course)
+            .put("focus_min", focusMin).put("break_min", breakMin).toString()
+
     fun streak(action: String, day: String? = null): String =
         JSONObject().put("type", "streak").put("action", action).apply { if (day != null) put("day", day) }.toString()
     /** El tablero de Moodle: `action` es get o done (esta con el `uid` de la entrega). */

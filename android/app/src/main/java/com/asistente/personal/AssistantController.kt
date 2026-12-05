@@ -212,6 +212,11 @@ class AssistantController(context: Context) {
         if (ui.link == LinkStatus.OPEN) socket.send(Protocol.desk("more"))
     }
 
+    /** El modo estudio: «start» (con materia y minutos), «pause», «resume», «skip» o «stop». Lo lleva el PC. */
+    fun study(action: String, course: String, focusMin: Int, breakMin: Int) {
+        if (ui.link == LinkStatus.OPEN) socket.send(Protocol.study(action, course, focusMin, breakMin))
+    }
+
     /** Enciende la llama del gimnasio de un día (hoy si `day` es null). */
     fun streakLight(day: String?) = streakSet(day, true)
 
@@ -633,6 +638,8 @@ class AssistantController(context: Context) {
                 dispatch(Action.Telemetry(event.telemetry, android.os.SystemClock.elapsedRealtime()))
             } else if (event is ServerEvent.Media) {
                 dispatch(Action.Media(event.media, android.os.SystemClock.elapsedRealtime()))
+            } else if (event is ServerEvent.Study) {
+                dispatch(Action.Study(event.study, android.os.SystemClock.elapsedRealtime()))
             } else if (event is ServerEvent.Game) {
                 dispatch(Action.Game(event.game, android.os.SystemClock.elapsedRealtime(), event.recent, event.account))
             } else if (event is ServerEvent.MusicSpectrum) {

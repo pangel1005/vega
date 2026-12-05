@@ -32,6 +32,8 @@ internal class LayoutArgs(
     val onRacha: () -> Unit = {},
     /** Abre todos los avisos del PC (agrupados por app). */
     val onOpenNotes: () -> Unit = {},
+    /** Abre el modo estudio (Pomodoro). */
+    val onStudy: () -> Unit = {},
 )
 
 internal val es = java.util.Locale("es", "ES")

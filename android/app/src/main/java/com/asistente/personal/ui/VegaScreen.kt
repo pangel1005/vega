@@ -164,6 +164,8 @@ class ScreenActions(
     /** La racha del gimnasio: enciende o apaga la llama de un día (AAAA-MM-DD; null = hoy). */
     val streakLight: (String?) -> Unit = {},
     val streakOut: (String?) -> Unit = {},
+    /** El modo estudio: acción («start», «pause», «resume», «skip», «stop»), materia, minutos de enfoque y de descanso. */
+    val study: (String, String, Int, Int) -> Unit = { _, _, _, _ -> },
 )
 
 /** Qué cara pone Vega según lo que está pasando de verdad. */
@@ -220,6 +222,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
     var showMesa by remember { mutableStateOf(false) }
     var showTablero by remember { mutableStateOf(false) }
     var showRacha by remember { mutableStateOf(false) }
+    var showStudy by remember { mutableStateOf(false) }
     var showAvisos by remember { mutableStateOf(false) }
     var showMusic by remember { mutableStateOf(false) }
     var showChat by remember { mutableStateOf(false) }
@@ -232,6 +235,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
     androidx.activity.compose.BackHandler(enabled = showMesa) { showMesa = false }
     androidx.activity.compose.BackHandler(enabled = showTablero) { showTablero = false }
     androidx.activity.compose.BackHandler(enabled = showRacha) { showRacha = false }
+    androidx.activity.compose.BackHandler(enabled = showStudy) { showStudy = false }
     androidx.activity.compose.BackHandler(enabled = showAvisos) { showAvisos = false }
 
     // Cuenta atrás de la confirmación (compartida por las teclas y la hoja «Más»).
@@ -342,6 +346,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                         onMesa = { showMesa = true },
                         onTablero = { showTablero = true },
                         onRacha = { showRacha = true },
+                        onStudy = { showStudy = true },
                         onOpenNotes = { showAvisos = true },
                         confirmFraction = ui.pending?.let { if (it.expiresIn > 0) secondsLeft.toFloat() / it.expiresIn else 0f },
                     ),
@@ -381,6 +386,15 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                         },
                     )
                 }
+            }
+            // El modo estudio: crece desde el mosaico «Ahora» (donde está su página).
+            Expand(visible = showStudy, origin = Origins.nowTile) {
+                com.asistente.personal.ui2.StudyScreen2(
+                    m, a, pal, onClose = { showStudy = false },
+                    modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                        awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
+                    },
+                )
             }
             Expand(visible = showRacha, origin = Origins.flame, grow = Grow.CIRCLE) {
                 GymScreen2(

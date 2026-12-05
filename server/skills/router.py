@@ -33,6 +33,8 @@ from server.skills.streak import GymLog
 from server.skills.streak import handle as streak_handle
 from server.skills.streak import morning as streak_morning
 from server.skills.streak import night as streak_night
+from server.skills.study import StudyCoach
+from server.skills.study import handle as study_handle
 from server.skills.weather import Forecast
 from server.skills.weather import answer as weather_answer
 from server.skills.weather import brief as weather_brief
@@ -164,10 +166,21 @@ class SkillRouter:
         self._moodle: TaskBook | None = None
         self._gym: GymLog | None = None
         self._pause_music: Callable[[], bool] | None = None
+        self._study: StudyCoach | None = None
+        self._study_courses: Callable[[], list[str]] = list
 
     def attach_music(self, pause: Callable[[], bool] | None) -> None:
         """Pausar lo que suena en el PC (para «buenas noches»). Devuelve True si había algo sonando."""
         self._pause_music = pause
+
+    def attach_study(self, coach: StudyCoach | None, courses: Callable[[], list[str]] = list) -> None:
+        """El modo estudio («vamos a estudiar Cálculo», «¿cuánto he estudiado?»)."""
+        self._study = coach
+        self._study_courses = courses
+
+    def _study_skill(self, text: str, said: str) -> SkillReply | None:
+        reply = study_handle(self._study, said, self._study_courses) if self._study is not None else None
+        return SkillReply(reply) if reply else None
 
     def attach_gym(self, gym: GymLog | None) -> None:
         """La racha del gimnasio (la llama)."""
@@ -184,7 +197,8 @@ class SkillRouter:
     def handle(self, text: str) -> SkillReply | None:
         said = normalize(text)
         for skill in (self._forget, self._what_you_know, self._remember, self._timer, self._reminders,
-                      self._notes, self._desk_skill, self._gym_skill, self._tasks, self._pc_notifications,
+                      self._notes, self._desk_skill, self._gym_skill, self._study_skill, self._tasks,
+                      self._pc_notifications,
                       self._status,
                       self._weather_skill, self._night, self._briefing, self._sleep,
                       self._about_me):  # fmt: skip

@@ -472,7 +472,7 @@ internal fun Capsule(f: Float, color: Color, track: Color, modifier: Modifier = 
 /** Lo que ocupan los puntos de página arriba a la derecha del mosaico: los títulos de cada página dejan ese hueco. */
 private val LocalDotsInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
 
-private enum class NowPage(val label: String) { AVISO("Aviso"), TAREAS("Moodle"), NOTAS("PC"), JUEGOS("Juegos"), MUSICA("Música"), JUEGO("Juego") }
+private enum class NowPage(val label: String) { AVISO("Aviso"), TAREAS("Moodle"), ESTUDIO("Estudio"), NOTAS("PC"), JUEGOS("Juegos"), MUSICA("Música"), JUEGO("Juego") }
 
 /**
  * El mosaico de «lo de ahora»: páginas (aviso, avisos del PC, tus últimos juegos, música, juego) que se deslizan con el dedo:
@@ -489,12 +489,16 @@ private fun NowTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
         if (!ui.tasks.isNullOrEmpty()) add(NowPage.TAREAS)
         if (ui.pcNotes.isNotEmpty()) add(NowPage.NOTAS)
         if (ui.game == null) add(NowPage.JUEGOS)
+        add(NowPage.ESTUDIO)
         if (ui.media != null) add(NowPage.MUSICA)
         if (ui.game != null) add(NowPage.JUEGO)
     }
     var chosen by remember { mutableStateOf(if (ui.game != null) NowPage.JUEGO else if (ui.media != null) NowPage.MUSICA else NowPage.AVISO) }
     LaunchedEffect(ui.media != null) { if (ui.media != null) chosen = NowPage.MUSICA else if (chosen == NowPage.MUSICA) chosen = NowPage.AVISO }
     LaunchedEffect(ui.game?.key) { if (ui.game != null) chosen = NowPage.JUEGO else if (chosen == NowPage.JUEGO) chosen = NowPage.AVISO }
+    // Mientras estudias, la cuenta atrás se pone delante (y se va al terminar).
+    val studying = ui.study?.phase.let { it != null && it != "idle" }
+    LaunchedEffect(studying) { if (studying) chosen = NowPage.ESTUDIO else if (chosen == NowPage.ESTUDIO) chosen = NowPage.AVISO }
     // Al llegar un aviso nuevo del PC, el mosaico se asoma a él unos segundos y vuelve a lo que estaba.
     val newest = ui.pcNotes.firstOrNull { it.id in ui.freshNotes }?.id
     var before by remember { mutableStateOf(NowPage.AVISO) }
@@ -533,6 +537,7 @@ private fun NowTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
                 NowPage.JUEGOS -> NowGames(x, p)
                 NowPage.NOTAS -> NowNotes(x, p)
                 NowPage.TAREAS -> NowTasks(x, p)
+                NowPage.ESTUDIO -> NowStudy(x.m, p, x.onStudy)
                 NowPage.AVISO -> NowRest(x, p)
             }
             }

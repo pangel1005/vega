@@ -327,6 +327,11 @@ class TaskBook:
         tasks = [_row_task(r) for r in rows]
         return [t for t in tasks if within is None or t.due - now <= within]
 
+    def courses(self) -> list[str]:
+        """Tus materias (las de las entregas que ha dado Moodle), para elegir en el modo estudio."""
+        rows = self._db.query("SELECT DISTINCT course FROM tasks WHERE course != '' ORDER BY course")
+        return [str(r["course"]) for r in rows]
+
     def board(self, now: datetime | None = None, overdue_days: int = 7) -> list[Task]:
         """Lo del tablero del teléfono: lo pendiente y lo vencido hace poco que no marcaste como entregado."""
         now = now or self._now()

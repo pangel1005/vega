@@ -63,6 +63,7 @@ from server.skills.moodle_api import MoodleApi
 from server.skills.router import SkillRouter
 from server.skills.semantic import FastEmbedder, SemanticIntents
 from server.skills.streak import GymLog
+from server.skills.study import StudyCoach
 from server.skills.weather import WeatherService
 from server.speech.base import SpeechToText
 from server.speech.tts import TextToSpeech
@@ -255,8 +256,27 @@ def create_app(
             moodle = MoodleSync(
                 book, source, authoritative=real, refresh_s=settings.moodle.refresh_minutes * 60
             )
+    # Modo estudio: mientras estudias, Discord se silencia y luego vuelve como estaba.
+    study_mixer = Mixer() if follow_gpu else None  # en las pruebas no se toca el audio del PC
+    discord_was: list[bool] = []
+
+    def quiet_discord(on: bool) -> None:
+        if study_mixer is None:
+            return
+        if on:
+            sessions = [m for n, _, m in study_mixer.sessions() if n.lower() == "discord.exe"]
+            discord_was[:] = [any(sessions)] if sessions else []
+            study_mixer.mute(("discord.exe",), True)
+        elif discord_was and not discord_was[0]:
+            study_mixer.mute(("discord.exe",), False)
+
+    study = StudyCoach(history, memory, quiet=quiet_discord)
+    courses: Callable[[], list[str]] = book.courses if book is not None else list
+    skills.attach_study(study, courses)
     hub = Hub(
         memory,
+        study=study,
+        courses=courses,
         games=games,
         tasks=book.board if book is not None else None,
         task_done=book.mark_done_uid if book is not None else None,

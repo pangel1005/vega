@@ -218,6 +218,16 @@ class StreakCommand(_Msg):
     day: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
+class StudyCommand(_Msg):
+    """Pantalla «Estudio» del teléfono: empezar (materia y minutos), pausar, seguir, saltar o terminar."""
+
+    type: Literal["study"] = "study"
+    action: Literal["get", "start", "pause", "resume", "skip", "stop"]
+    course: str = Field(default="", max_length=120)
+    focus_min: int = Field(default=25, ge=5, le=120)
+    break_min: int = Field(default=5, ge=1, le=30)
+
+
 class TasksCommand(_Msg):
     """El tablero de Moodle del teléfono: pide las entregas o marca una como hecha."""
 
@@ -404,6 +414,7 @@ AnyClientMessage = (
     | DeskCommand
     | TasksCommand
     | StreakCommand
+    | StudyCommand
     | Hear
     | MemoryImport
     | Say
@@ -678,6 +689,30 @@ class StreakEvent(_Msg):
     days: list[str] = Field(default_factory=list)
 
 
+class StudyCourseInfo(_Msg):
+    course: str
+    minutes: int
+
+
+class StudyEvent(_Msg):
+    """El modo estudio: la fase y cuánto le queda, lo estudiado (hoy, semana, por materia) y la llama."""
+
+    type: Literal["study"] = "study"
+    phase: Literal["idle", "focus", "break", "paused"]
+    course: str = ""
+    left_s: int = 0
+    length_s: int = 0
+    round: int = 0
+    focus_min: int = 25
+    break_min: int = 5
+    today_min: int = 0
+    week_min: int = 0
+    by_course: list[StudyCourseInfo] = Field(default_factory=list)
+    streak: int = 0
+    streak_today: bool = False
+    courses: list[str] = Field(default_factory=list)  # las materias de Moodle, para elegir
+
+
 class TaskItemInfo(_Msg):
     uid: str
     title: str
@@ -787,6 +822,7 @@ ServerEvent = (
     | DeskStateEvent
     | TasksEvent
     | StreakEvent
+    | StudyEvent
     | HeardEvent
     | SleepEvent
     | PhoneStateEvent

@@ -23,6 +23,7 @@ from server.memory.personal import PersonalMemory, Reminder
 from server.skills.moodle import Task
 from server.skills.status import PcSample, sample_pc
 from server.skills.streak import GymLog
+from server.skills.study import StudyCoach
 from server.ws.protocol import (
     GameEvent,
     GameNews,
@@ -39,6 +40,8 @@ from server.ws.protocol import (
     RecentGameItem,
     ServerEvent,
     StreakEvent,
+    StudyCourseInfo,
+    StudyEvent,
     TaskItemInfo,
     TasksEvent,
     TelemetryEvent,
@@ -88,7 +91,13 @@ class Hub:
         tasks: Callable[[], list[Task]] | None = None,
         task_done: Callable[[str], bool] | None = None,
         gym: GymLog | None = None,
+        study: StudyCoach | None = None,
+        courses: Callable[[], list[str]] | None = None,
     ) -> None:
+        self._study = study  # el modo estudio (Pomodoro)
+        self._courses = courses  # las materias de Moodle, para elegir en la pantalla «Estudio»
+        self._study_sent: StudyEvent | None = None
+        self._study_ver = -1
         self._gym = gym  # la racha del gimnasio (la llama)
         self._streak_sent: StreakEvent | None = None
         self._tasks = tasks  # las entregas de Moodle que enseña el tablero del teléfono
@@ -124,6 +133,7 @@ class Hub:
         self._notes_sent = None  # y las notificaciones
         self._tasks_sent = None  # y las entregas
         self._streak_sent = None  # y la racha
+        self._study_sent = None  # y el modo estudio
 
     def remove(self, client: Listener) -> asyncio.Task[None] | None:
         """Quita un cliente. Si era el último teléfono, avisa a la app del PC de que se fue."""
@@ -399,6 +409,47 @@ class Hub:
             await asyncio.to_thread(gym.light if action == "light" else gym.put_out, when)
         await self.send_streak(force=True)
 
+    def _study_event(self) -> StudyEvent:
+        assert self._study is not None
+        coach, s = self._study, self._study.state
+        summary = coach.summary()
+        flame = summary.flame
+        return StudyEvent(
+            phase=s.phase, course=s.course, left_s=coach.seconds_left(),  # type: ignore[arg-type]
+            length_s=s.length_s, round=s.round, focus_min=s.focus_min, break_min=s.break_min,
+            today_min=summary.today_min, week_min=summary.week_min,
+            by_course=[StudyCourseInfo(course=c, minutes=m) for c, m in summary.by_course[:6]],
+            streak=flame.count if flame else 0, streak_today=bool(flame and flame.today),
+            courses=self._courses() if self._courses is not None else [],
+        )  # fmt: skip
+
+    async def send_study(self, force: bool = False) -> None:
+        """Manda el modo estudio al teléfono cuando cambia de fase (la cuenta atrás la lleva el teléfono)."""
+        if self._study is None or not self._with_role("phone"):
+            return
+        changed = await asyncio.to_thread(self._study.tick)
+        if (
+            not force
+            and not changed
+            and self._study_sent is not None
+            and self._study.version == self._study_ver
+        ):
+            return
+        self._study_ver = self._study.version
+        event = await asyncio.to_thread(self._study_event)
+        self._study_sent = event
+        await self.broadcast("phone", event)
+
+    async def study(self, action: str, course: str = "", focus_min: int = 25, break_min: int = 5) -> None:
+        """Lo que pide la pantalla «Estudio» del teléfono."""
+        coach = self._study
+        if coach is not None:
+            if action == "start":
+                await asyncio.to_thread(coach.start, course, focus_min, break_min)
+            elif action in ("pause", "resume", "skip", "stop"):
+                await asyncio.to_thread(getattr(coach, action))
+        await self.send_study(force=True)
+
     async def task_done(self, uid: str) -> None:
         """El tablero del teléfono marcó una entrega como hecha: se anulan sus avisos y se manda lo nuevo."""
         if self._task_done is not None and await asyncio.to_thread(self._task_done, uid):
@@ -503,6 +554,10 @@ class Hub:
                 await self.send_streak()
             except Exception:
                 log.exception("Fallo al leer la racha")
+            try:
+                await self.send_study()
+            except Exception:
+                log.exception("Fallo en el modo estudio")
             if tick % TELEMETRY_EVERY == 0:
                 try:
                     await self.send_telemetry()

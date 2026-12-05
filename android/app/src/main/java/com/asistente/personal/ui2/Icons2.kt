@@ -62,6 +62,13 @@ internal fun DrawScope.icon2(name: String, c: Color) {
             drawCircle(c, 2.6f * u, o(9f, 7f)); drawCircle(c, 2.6f * u, o(15f, 17f))
         }
         "cancel" -> { line(6f, 6f, 18f, 18f); line(18f, 6f, 6f, 18f) }
+        "stop" -> drawRoundRect(c, o(6f, 6f), Size(12f * u, 12f * u), CornerRadius(2.5f * u))
+        "book" -> {
+            // Un libro abierto: dos páginas que se juntan en el lomo.
+            val left = Path().apply { moveTo(12f * u, 6.5f * u); cubicTo(9f * u, 4.5f * u, 5.5f * u, 4.5f * u, 3f * u, 5.5f * u); lineTo(3f * u, 18.5f * u); cubicTo(5.5f * u, 17.5f * u, 9f * u, 17.5f * u, 12f * u, 19.5f * u); close() }
+            val right = Path().apply { moveTo(12f * u, 6.5f * u); cubicTo(15f * u, 4.5f * u, 18.5f * u, 4.5f * u, 21f * u, 5.5f * u); lineTo(21f * u, 18.5f * u); cubicTo(18.5f * u, 17.5f * u, 15f * u, 17.5f * u, 12f * u, 19.5f * u); close() }
+            drawPath(left, c, style = st); drawPath(right, c, style = st)
+        }
         "check" -> { line(5f, 12.5f, 10f, 17.5f); line(10f, 17.5f, 19f, 7f) }
         "camera" -> {
             drawRoundRect(c, o(3f, 6.5f), Size(12.5f * u, 11f * u), CornerRadius(3f * u), style = st)

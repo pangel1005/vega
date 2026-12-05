@@ -40,6 +40,9 @@ data class UiState(
     val tasks: List<com.asistente.personal.net.TaskItem>? = null,
     /** La racha del gimnasio (null hasta la primera lectura; se conserva sin enlace). */
     val streak: com.asistente.personal.net.StreakInfo? = null,
+    /** El modo estudio y cuándo llegó (para seguir la cuenta atrás sin esperar al PC). */
+    val study: com.asistente.personal.net.StudyInfo? = null,
+    val studyAt: Long = 0,
     val actions: List<DeckAction> = emptyList(),
     val voices: List<Voice> = emptyList(),
     val voice: String = "",
@@ -99,6 +102,7 @@ sealed interface Action {
     data class NoticeExpired(val seq: Int) : Action
     data class Telemetry(val data: com.asistente.personal.net.Telemetry, val at: Long) : Action
     data class Media(val media: com.asistente.personal.net.MediaInfo?, val at: Long) : Action
+    data class Study(val study: com.asistente.personal.net.StudyInfo, val at: Long) : Action
     data class Game(
         val game: com.asistente.personal.net.GameInfo?,
         val at: Long,
@@ -157,6 +161,7 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
     is Action.NoticeExpired -> if (s.notice?.seq == action.seq) s.copy(notice = null) else s
     is Action.Telemetry -> s.copy(telemetry = action.data, telemetryAt = action.at)
     is Action.Media -> s.copy(media = action.media, mediaAt = action.at)
+    is Action.Study -> s.copy(study = action.study, studyAt = action.at)
     is Action.Game -> s.copy(game = action.game, gameAt = action.at, recentGames = action.recent, steamAccount = action.account)
     is Action.Server -> when (val e = action.event) {
         is ServerEvent.Ready -> s.copy(assistant = e.assistant, model = e.model)
@@ -218,6 +223,7 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
         is ServerEvent.DeskState -> s.copy(desk = e.desk)
         is ServerEvent.Tasks -> s.copy(tasks = e.items)
         is ServerEvent.Streak -> s.copy(streak = e.streak)
+        is ServerEvent.Study -> s // llega como Action.Study (con la hora de llegada, para la cuenta atrás)
         // La atiende AssistantController (pasa a dormir); la pantalla no cambia por sí sola.
         is ServerEvent.Sleep -> s
         // La pantalla del coche la guarda AssistantController (la usa el servicio de Android Auto).

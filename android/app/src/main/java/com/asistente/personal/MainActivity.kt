@@ -220,6 +220,7 @@ private fun AssistantScreen(c: AssistantController, openAndroid: () -> Unit, sle
             taskDone = c::taskDone,
             streakLight = c::streakLight,
             streakOut = c::streakOut,
+            study = c::study,
             dismissNote = c::dismissNote,
             nextTouchFeel = c::nextTouchFeel,
             toggleMusicFlat = c::toggleMusicFlat,
