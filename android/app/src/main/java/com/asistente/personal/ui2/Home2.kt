@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -71,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -103,33 +105,31 @@ import com.asistente.personal.ui.timerLeft
 import com.asistente.personal.ui.led.countdownText
 
 /*
- * Pantalla principal del nuevo diseño (800 × 360 dp):
+ * Pantalla principal (diseño «Vega viva», 800 × 360 dp):
  *
- *   ┌───────────────┬──────────┬──────────────┐
- *   │               │  hora    │  PC          │
- *   │   la cara     ├──────────┴──────────────┤
- *   │ (y lo que     │  ahora: aviso, música o  │
- *   │   dice)       │  juego                   │
- *   ├───────────────┴─────────────────────────┤
- *   │  teclas                                  │
- *   └──────────────────────────────────────────┘
+ *   ┌───────────────┬──────────────────────────────┐
+ *   │ estado   🎙 💤 │ 14:05  jueves   [● PC bien 21 %] │
+ *   │               │ ─────●────────── (el día)     │
+ *   │   la cara     ├──────────────────────────────┤
+ *   │               │  ahora: música, juego, aviso… │
+ *   │ ╭bocadillo──╮ ├───────┬───────┬───────┬──────┤
+ *   │ ╰───────────╯ │ ficha │ ficha │ ficha │ ficha │
+ *   ├───────────────┴───────┴───────┴───────┴──────┤
+ *   │  teclas · Mesa · Apagar · Más y ajustes       │
+ *   └───────────────────────────────────────────────┘
  */
 
 @Composable
 internal fun ColumnScope.HomeLayout2(x: LayoutArgs) {
     val p = palFor(x.m.clock)
+    // La pastilla del PC pide su página en «Ahora».
+    var ask by remember { mutableStateOf<NowPage?>(null) }
     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        FaceTile(x, p, Modifier.weight(0.42f).fillMaxHeight())
-        Column(Modifier.weight(0.58f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.weight(0.47f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ClockTile(x, p, Modifier.weight(0.46f).fillMaxHeight().cached())
-                // Mientras el PC va tranquilo, este hueco es de tus fichas (se eligen en «Más»). Si hay un juego o algo se
-                // calienta, vuelven las barras del PC, que enseñan qué sube.
-                val t = x.m.ui.telemetry
-                if (x.m.ui.game != null || (t != null && !pcCalm(t, false))) PcTile(x, p, Modifier.weight(0.54f).fillMaxHeight().cached())
-                else FichasTile(x, p, Modifier.weight(0.54f).fillMaxHeight())
-            }
-            NowTile(x, p, Modifier.weight(0.53f).fillMaxWidth().cached())
+        FaceTile(x, p, Modifier.weight(0.39f).fillMaxHeight())
+        Column(Modifier.weight(0.61f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ClockStrip(x, p, { ask = NowPage.PC }, Modifier.fillMaxWidth().height(74.dp).cached())
+            NowTile(x, p, ask, { ask = null }, Modifier.weight(1f).fillMaxWidth().cached())
+            FichasRow(x, p, Modifier.fillMaxWidth().height(66.dp))
         }
     }
     Dock2(x, p)
@@ -181,77 +181,105 @@ private fun FaceTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
     LaunchedEffect(sleepHint) { if (sleepHint) { delay(1_800); sleepHint = false } }
 
     Box(modifier.attention(x)) {
-        // Lo que casi no cambia (el mosaico, la cabecera y lo que dice) se guarda como imagen: no se vuelve a dibujar cuando la
-        // cara se mueve. La cara va encima, que es lo único que se anima.
-        Box(Modifier.fillMaxSize().cached()) {
-        Box(Modifier.fillMaxSize().clip(TileShape).background(bg))
-        // Arriba: qué hace Vega y los botones del micro y de dormir.
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(text, CircleShape))
-            Spacer(Modifier.width(7.dp))
-            Text(if (sleepHint) "Mantén para dormir" else moodLabel(x.mood, ui.assistant), maxLines = 1, style = Type2.body(13.sp, text, FontWeight.SemiBold), modifier = Modifier.weight(1f))
-            val cam = ui.camera
-            if (cam.available) {
-                // La cámara del Redmi como cámara de Windows: verde encendida; apagada, discreta; atenuada mientras cambia.
-                RoundBtn(
-                    "camera", 34.dp,
-                    if (cam.on) Color(0xFF3FC79A) else text.copy(alpha = 0.14f), if (cam.on) Color.White else text, x.a.toggleCamera,
-                    Modifier.graphicsLayer { alpha = if (cam.busy) 0.45f else 1f }.semantics { contentDescription = if (cam.on) "Apagar cámara" else "Encender cámara" },
-                )
+        // El fondo del escenario (con dos formas suaves de luz, como en el diseño) se guarda como imagen: no cambia al moverse la cara.
+        Box(Modifier.fillMaxSize().cached().clip(TileShape).background(bg)) {
+            if (!p.night) {
+                Box(Modifier.align(Alignment.TopEnd).offset(60.dp, (-70).dp).size(200.dp).graphicsLayer { rotationZ = 24f }.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(64.dp)))
+                Box(Modifier.align(Alignment.BottomStart).offset((-50).dp, (-40).dp).size(120.dp).background(Color.White.copy(alpha = 0.10f), CircleShape))
             }
-            RoundBtn(
-                "mic", 34.dp, if (micOn) text else text.copy(alpha = 0.14f), if (micOn) bg else text, x.a.toggleMic,
-                Modifier.graphicsLayer { alpha = if (linked) 1f else 0.4f }.semantics { contentDescription = if (micOn) "Apagar micrófono" else "Encender micrófono" },
-            )
-            // Dormir pide mantener el dedo (un fallo al pulsar el micro o la cámara ya no duerme a Vega).
-            HoldBtn("sleep", 34.dp, text.copy(alpha = 0.14f), text, 450, x.a.sleep, { sleepHint = true }, Modifier.semantics { contentDescription = "Dormir" })
         }
-        // Abajo: lo que dice (y, encima, lo que le pediste).
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 16.dp, bottom = 14.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 12.dp)) {
+            // Arriba: una pastilla con lo que hace Vega, y los botones de la cámara, el micro y dormir.
+            Row(Modifier.fillMaxWidth().cached(), verticalAlignment = Alignment.CenterVertically) {
+                val pillBg = if (p.night) text.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.28f)
+                Row(
+                    Modifier.weight(1f, fill = false).height(30.dp).clip(RoundedCornerShape(50)).background(pillBg).padding(start = 10.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).background(text, CircleShape))
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (sleepHint) "Mantén para dormir" else moodLabel(x.mood, ui.assistant), maxLines = 1, style = Type2.body(13.sp, text, FontWeight.Bold))
+                }
+                Spacer(Modifier.weight(0.001f))
+                val cam = ui.camera
+                if (cam.available) {
+                    // La cámara del Redmi como cámara de Windows: verde encendida; apagada, discreta; atenuada mientras cambia.
+                    RoundBtn(
+                        "camera", 34.dp,
+                        if (cam.on) Color(0xFF3FC79A) else text.copy(alpha = 0.14f), if (cam.on) Color.White else text, x.a.toggleCamera,
+                        Modifier.graphicsLayer { alpha = if (cam.busy) 0.45f else 1f }.semantics { contentDescription = if (cam.on) "Apagar cámara" else "Encender cámara" },
+                    )
+                }
+                RoundBtn(
+                    "mic", 34.dp, if (micOn) text else text.copy(alpha = 0.14f), if (micOn) bg else text, x.a.toggleMic,
+                    Modifier.graphicsLayer { alpha = if (linked) 1f else 0.4f }.semantics { contentDescription = if (micOn) "Apagar micrófono" else "Encender micrófono" },
+                )
+                // Dormir pide mantener el dedo (un fallo al pulsar el micro o la cámara ya no duerme a Vega).
+                HoldBtn("sleep", 34.dp, text.copy(alpha = 0.14f), text, 450, x.a.sleep, { sleepHint = true }, Modifier.semantics { contentDescription = "Dormir" })
+            }
+            // En medio, la cara (lo único que se anima), con lo que lleve puesto.
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                val outfit = if (!VegaDress.on) Outfit.NONE else outfitFor(ui.game != null, ui.study?.phase.let { it != null && it != "idle" }, ui.media?.playing == true)
+                // Con cascos o auriculares la diadema sube por encima de los ojos: la cara baja un poco para que quepa.
+                val faceTop by androidx.compose.animation.core.animateDpAsState(
+                    if (outfit == Outfit.HEADPHONES || outfit == Outfit.HEADSET) 18.dp else 4.dp, tween(450), label = "cara arriba",
+                )
+                Face2(
+                    mood = x.mood, pulse = m.pulse, pulseAmount = m.pulseAmount, glance = x.glance, ink = ink, night = p.night,
+                    hot = (ui.telemetry?.gpuTemp ?: 0) >= 78, low = lowBattery(m.battery, m.charging), game = ui.game != null,
+                    modifier = Modifier.fillMaxSize().padding(start = 6.dp, end = 10.dp, top = faceTop, bottom = 6.dp),
+                    // Se viste según lo que pasa: auriculares al jugar, gafas al estudiar, cascos con la música (y asiente con ella).
+                    outfit = outfit,
+                    bob = outfit == Outfit.HEADPHONES && x.mood == com.asistente.personal.ui.led.Mood.IDLE,
+                )
+                // La racha del gimnasio vive en la cara: una llama con los días; al tocarla, Vega en el gimnasio.
+                FaceFlame(ui.streak, text, x.onRacha, Modifier.align(Alignment.CenterEnd))
+            }
+            // Abajo, el bocadillo con lo que dice (y, encima, lo que le pediste).
+            Bubble(x, p, who, line, bad, Modifier.fillMaxWidth().padding(end = 4.dp).cached())
+        }
+    }
+}
+
+/** El bocadillo de Vega: claro, con su pico hacia la cara. Dentro, la barra de confirmar o de la IA del teléfono si las hay. */
+@Composable
+private fun Bubble(x: LayoutArgs, p: Pal, who: String, line: String, bad: Boolean, modifier: Modifier) {
+    val m = x.m
+    val bubble = if (p.night) p.tile2 else Color(0xFFFBF8F1)
+    val ink = if (p.night) p.ink else Color(0xFF211D17)
+    val soft = if (p.night) p.ink2 else Color(0xFF554C40)
+    // El pico asoma por arriba, dentro de la caja (lo que sale de ella no se vería: el bocadillo se guarda como imagen).
+    Box(modifier.padding(top = 6.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(bubble).padding(horizontal = 12.dp, vertical = 8.dp)) {
             val load = if (m.brainOnPhone) brainLoad(m.brainLabel) else BrainLoad.None
             when {
-                x.confirmFraction != null -> Capsule(x.confirmFraction, text, text.copy(alpha = 0.25f), Modifier.fillMaxWidth().padding(bottom = 8.dp), h = 6.dp)
-                load.busy -> Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Capsule(load.fraction ?: 0.35f, text, text.copy(alpha = 0.18f), Modifier.weight(1f), h = 6.dp)
+                x.confirmFraction != null -> Capsule(x.confirmFraction, p.red, p.red.copy(alpha = 0.2f), Modifier.fillMaxWidth().padding(bottom = 6.dp), h = 5.dp)
+                load.busy -> Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Capsule(load.fraction ?: 0.35f, ink, ink.copy(alpha = 0.15f), Modifier.weight(1f), h = 5.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text(m.brainLabel.removePrefix("IA: "), maxLines = 1, style = Type2.body(12.sp, text.copy(alpha = 0.7f)))
+                    Text(m.brainLabel.removePrefix("IA: "), maxLines = 1, style = Type2.body(11.sp, soft))
                 }
                 load.failed -> Text(
-                    "La IA del teléfono falló · Reintentar", maxLines = 1, style = Type2.body(12.sp, text, FontWeight.Bold),
-                    modifier = Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(50)).background(text.copy(alpha = 0.14f)).clickable { x.a.retryBrain() }.padding(horizontal = 12.dp, vertical = 5.dp),
+                    "La IA del teléfono falló · Reintentar", maxLines = 1, style = Type2.body(12.sp, p.readable(p.red), FontWeight.Bold),
+                    modifier = Modifier.padding(bottom = 6.dp).clickable { x.a.retryBrain() },
                 )
             }
             Crossfade(targetState = Triple(who, line, bad), animationSpec = tween(300), label = "respuesta") { (w, l, b) ->
                 Column {
-                    if (w.isNotEmpty()) Text(w, maxLines = 1, style = Type2.body(12.sp, text.copy(alpha = 0.8f)))
-                    Text(l, maxLines = 2, style = Type2.body(15.sp, if (b && !p.night) p.ink else text, FontWeight.Medium, 18.sp))
+                    if (w.isNotEmpty()) Text(w, maxLines = 1, style = Type2.body(11.sp, if (b) p.readable(p.red) else soft, FontWeight.SemiBold))
+                    Text(l, maxLines = 2, style = Type2.body(13.sp, ink, FontWeight.Medium, 17.sp))
                 }
             }
         }
-        }
-        val outfit = if (!VegaDress.on) Outfit.NONE else outfitFor(ui.game != null, ui.study?.phase.let { it != null && it != "idle" }, ui.media?.playing == true)
-        // Con cascos o auriculares la diadema sube por encima de los ojos: la cara baja y se encoge un poco para no tapar la cabecera.
-        val faceTop by androidx.compose.animation.core.animateDpAsState(
-            if (outfit == Outfit.HEADPHONES || outfit == Outfit.HEADSET) 62.dp else 38.dp, tween(450), label = "cara arriba",
-        )
-        Face2(
-            mood = x.mood, pulse = m.pulse, pulseAmount = m.pulseAmount, glance = x.glance, ink = ink, night = p.night,
-            hot = (ui.telemetry?.gpuTemp ?: 0) >= 78, low = lowBattery(m.battery, m.charging), game = ui.game != null,
-            modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = faceTop, bottom = 78.dp),
-            // Se viste según lo que pasa: auriculares al jugar, gafas al estudiar, cascos con la música (y asiente con ella).
-            outfit = outfit,
-            bob = outfit == Outfit.HEADPHONES && x.mood == com.asistente.personal.ui.led.Mood.IDLE,
-        )
-        // La racha del gimnasio vive en la cara: una llama con los días; al tocarla, Vega en el gimnasio.
-        FaceFlame(ui.streak, text, x.onRacha, Modifier.align(Alignment.CenterEnd).padding(end = 6.dp, bottom = 22.dp))
-
+        Box(Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).size(12.dp).graphicsLayer { rotationZ = 45f }.background(bubble))
     }
 }
 
 // ───────────────────────── hora y estado ─────────────────────────
 
+/** Arriba a la derecha: la hora y el día, cómo va el PC (una pastilla que abre su página en «Ahora») y la línea del día. */
 @Composable
-private fun ClockTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
+private fun ClockStrip(x: LayoutArgs, p: Pal, onPc: () -> Unit, modifier: Modifier) {
     val m = x.m
     val (link, linkColor) = when (m.ui.link) {
         LinkStatus.OPEN -> "En línea" to p.mint
@@ -259,21 +287,105 @@ private fun ClockTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
         LinkStatus.RECONNECTING -> "Reconectando…" to p.sun
         LinkStatus.DENIED -> "Acceso denegado" to p.red
     }
-    Column(modifier.clip(TileShape).background(p.tile).padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
-        Text(m.clock, maxLines = 1, style = Type2.num(if (m.updateAvailable) 46.sp else 52.sp, p.ink))
-        Spacer(Modifier.height(3.dp))
-        Text(m.date, maxLines = 1, style = Type2.body(13.sp, p.ink2))
-        Spacer(Modifier.weight(1f))
-        if (m.updateAvailable) {
-            Text(
-                "Actualizar", maxLines = 1, style = Type2.body(12.sp, Color.White, FontWeight.Bold),
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(p.coral).clickable { x.a.update() }.padding(horizontal = 14.dp, vertical = 4.dp),
-            )
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(linkColor, CircleShape))
-            Spacer(Modifier.width(6.dp))
-            Text(link, maxLines = 1, style = Type2.body(12.sp, p.ink2))
+    Column(
+        modifier.clip(RoundedCornerShape(24.dp)).background(p.tile).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(m.clock, maxLines = 1, style = Type2.num(40.sp, p.ink))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(m.date, maxLines = 1, style = Type2.body(12.sp, p.ink2))
+                if (m.updateAvailable) {
+                    Text(
+                        "Actualizar", maxLines = 1, style = Type2.body(11.sp, Color.White, FontWeight.Bold),
+                        modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(50)).background(p.coral).clickable { x.a.update() }.padding(horizontal = 10.dp, vertical = 2.dp),
+                    )
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).background(linkColor, CircleShape))
+                    Spacer(Modifier.width(5.dp))
+                    Text(link, maxLines = 1, style = Type2.body(12.sp, p.ink3))
+                }
+            }
+            PcPill(x, p, onPc)
         }
+        DayLine(x, p, Modifier.fillMaxWidth().height(12.dp))
+    }
+}
+
+/** «PC bien · 21 % · 47°» con su punto verde; si algo sube, el punto y los números se ponen ámbar o rojos. Lleva los avisos del PC. */
+@Composable
+private fun PcPill(x: LayoutArgs, p: Pal, onPc: () -> Unit) {
+    val m = x.m
+    val ui = m.ui
+    val t = ui.telemetry
+    val gaming = ui.game != null
+    val calm = pcCalm(t, gaming)
+    val temp = t?.gpuTemp
+    val worst = when {
+        t == null -> 0f
+        else -> maxOf(t.cpu / 100f, ((temp ?: 0) - 30) / 60f, if (t.vramUsed != null && t.vramTotal != null && t.vramTotal > 0) (t.vramUsed / t.vramTotal).toFloat() else 0f)
+    }
+    val dot = when {
+        t == null -> p.ink3
+        calm -> p.mint
+        else -> heat(p, worst, if (gaming) m.gameAccent else p.mint)
+    }
+    val numbers = t?.let { (if (gaming) "${it.gpuUtil ?: it.cpu} %" else "${it.cpu} %") + (temp?.let { g -> " · $g°" } ?: "") } ?: "sin datos"
+    Row(
+        Modifier.height(40.dp).clip(RoundedCornerShape(14.dp)).background(p.bg).clickable(onClick = onPc)
+            .semantics { contentDescription = "El PC: $numbers" }.testTag("pc-pill").padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(9.dp).background(dot, CircleShape))
+        Spacer(Modifier.width(7.dp))
+        Text(if (calm) "PC bien" else "PC", maxLines = 1, style = Type2.body(13.sp, p.ink, FontWeight.SemiBold))
+        Spacer(Modifier.width(7.dp))
+        Text(numbers, maxLines = 1, style = Type2.body(11.sp, if (calm || t == null) p.ink2 else p.readable(dot), if (calm) FontWeight.Medium else FontWeight.Bold))
+        val notes = ui.pcNotes.size
+        if (notes > 0) {
+            Spacer(Modifier.width(7.dp))
+            val fresh = ui.pcNotes.any { it.id in ui.freshNotes }
+            Text(
+                "$notes", maxLines = 1, style = Type2.body(11.sp, if (fresh) Color.White else p.ink, FontWeight.Bold),
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (fresh) p.coral else p.sun).clickable(onClick = x.onOpenNotes)
+                    .semantics { contentDescription = "Avisos del PC: $notes" }.padding(horizontal = 7.dp, vertical = 1.dp),
+            )
+        }
+    }
+}
+
+/**
+ * La línea del día, de las 7 a medianoche: un degradado de mañana a noche, un punto donde estás ahora y una marca por cada
+ * cosa que llega hoy (avisos y temporizadores del PC en azul, entregas de Moodle en coral).
+ */
+@Composable
+private fun DayLine(x: LayoutArgs, p: Pal, modifier: Modifier) {
+    val m = x.m
+    val zone = java.time.ZoneId.systemDefault()
+    val nowSec = m.wallMs / 1000
+    val now = java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochSecond(nowSec), zone)
+    val dayStart = now.toLocalDate().atTime(7, 0).atZone(zone).toEpochSecond()
+    val span = 17 * 3600f
+    fun at(sec: Long) = (sec - dayStart) / span
+    val marks = buildList {
+        m.ui.telemetry?.upcoming.orEmpty().forEach { add(at(nowSec + it.dueIn - x.elapsed) to p.readable(p.sky, 3f)) }
+        m.ui.tasks.orEmpty().forEach { add(at(it.due) to p.readable(p.coral, 3f)) }
+    }.filter { it.first in 0f..1f }
+    val here = at(nowSec).coerceIn(0f, 1f)
+    val track = Brush.horizontalGradient(listOf(p.tile2, p.sun, p.coral, p.lilac))
+    val ring = p.tile
+    Canvas(modifier) {
+        val mid = size.height / 2
+        val h = 4.dp.toPx()
+        drawRoundRect(track, Offset(0f, mid - h / 2), Size(size.width, h), CornerRadius(h / 2))
+        marks.forEach { (f, c) ->
+            val w = 3.dp.toPx()
+            drawRoundRect(c, Offset((size.width - w) * f, mid - 5.dp.toPx()), Size(w, 10.dp.toPx()), CornerRadius(w / 2))
+        }
+        val cx = 6.dp.toPx() + (size.width - 12.dp.toPx()) * here
+        drawCircle(ring, 9.dp.toPx(), Offset(cx, mid))
+        drawCircle(p.ink, 6.dp.toPx(), Offset(cx, mid))
     }
 }
 
@@ -301,34 +413,50 @@ internal fun GaugeRow(p: Pal, name: String, value: String, f: Float?, base: Colo
     }
 }
 
+/**
+ * La página «El PC» de «Ahora»: si va tranquilo, «PC bien» y cómo ha ido el último rato; si algo sube, las cuatro barras (en dos
+ * columnas) que enseñan cuál. Tocarla abre la Mesa.
+ */
 @Composable
-private fun PcTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
+private fun NowPc(x: LayoutArgs, p: Pal, history: PcHistory) {
     val m = x.m
-    val ui = m.ui
-    val t = ui.telemetry
-    // Las últimas lecturas (una cada pocos segundos) para dibujar cómo ha ido el PC en el último rato.
-    val history = remember { PcHistory() }
-    LaunchedEffect(ui.telemetryAt) { t?.let { history.add(it.cpu, it.gpuUtil ?: 0) } }
-    if (pcCalm(t, ui.game != null)) {
-        PcCalm(p, t!!, history, modifier)
-        return
-    }
+    val t = m.ui.telemetry
+    val calm = pcCalm(t, false)
     val vram = if (t?.vramUsed != null && t.vramTotal != null && t.vramTotal > 0) (t.vramUsed / t.vramTotal).toFloat() else null
     val bat = if (m.battery >= 0) m.battery / 100f else null
-    val cpu = Triple("CPU", t?.cpu?.let { "$it %" } ?: "—", t?.cpu?.div(100f))
-    val temp = Triple("GPU", t?.gpuTemp?.let { "$it°" } ?: "—", t?.gpuTemp?.let { ((it - 30) / 60f).coerceIn(0f, 1f) })
-    val use = Triple("USO", t?.gpuUtil?.let { "$it %" } ?: "—", t?.gpuUtil?.div(100f))
-    val video = Triple("VÍDEO", t?.vramUsed?.let { "%.1f".format(es, it) } ?: "—", vram)
-    Column(modifier.clip(TileShape).background(p.tile).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-        if (ui.game != null) {
-            GaugeRow(p, use.first, use.second, use.third, ui.game.let { m.gameAccent }, Modifier.fillMaxWidth())
-            GaugeRow(p, temp.first, temp.second, temp.third, p.sun, Modifier.fillMaxWidth())
-        } else {
-            GaugeRow(p, cpu.first, cpu.second, cpu.third, p.sky, Modifier.fillMaxWidth())
-            GaugeRow(p, temp.first, temp.second, temp.third, p.sun, Modifier.fillMaxWidth())
+    Column(
+        Modifier.fillMaxSize().testTag("now-pc")
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = x.onMesa)
+            .padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+    ) {
+        Row(Modifier.padding(end = LocalDotsInset.current), verticalAlignment = Alignment.CenterVertically) {
+            Text("EL PC", maxLines = 1, style = Type2.label(p.ink3))
+            if (calm && t != null) {
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(8.dp).background(p.mint, CircleShape))
+                Spacer(Modifier.width(6.dp))
+                Text("va bien", maxLines = 1, style = Type2.body(13.sp, p.ink, FontWeight.SemiBold))
+            }
         }
-        GaugeRow(p, video.first, video.second, video.third, p.mint, Modifier.fillMaxWidth())
-        GaugeRow(p, "BAT", bat?.let { "${m.battery} %" } ?: "—", bat, if (m.charging) p.mint else p.lilac, Modifier.fillMaxWidth(), invert = true)
+        Spacer(Modifier.weight(1f))
+        if (calm && t != null) {
+            Sparkline(history.cpu.toList(), history.gpu.toList(), p, Modifier.fillMaxWidth().height(34.dp))
+            Spacer(Modifier.height(6.dp))
+            val vramLine = if (t.vramUsed != null && t.vramTotal != null) " · vídeo ${"%.1f".format(es, t.vramUsed)} de ${"%.0f".format(es, t.vramTotal)} GB" else ""
+            Text("procesador ${t.cpu} % · gráfica ${t.gpuTemp ?: "—"}°$vramLine", maxLines = 1, style = Type2.body(12.sp, p.ink2))
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GaugeRow(p, "CPU", t?.cpu?.let { "$it %" } ?: "—", t?.cpu?.div(100f), p.sky, Modifier.fillMaxWidth())
+                    GaugeRow(p, "GPU", t?.gpuTemp?.let { "$it°" } ?: "—", t?.gpuTemp?.let { ((it - 30) / 60f).coerceIn(0f, 1f) }, p.sun, Modifier.fillMaxWidth())
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GaugeRow(p, "VÍDEO", t?.vramUsed?.let { "%.1f".format(es, it) } ?: "—", vram, p.mint, Modifier.fillMaxWidth())
+                    GaugeRow(p, "BAT", bat?.let { "${m.battery} %" } ?: "—", bat, if (m.charging) p.mint else p.lilac, Modifier.fillMaxWidth(), invert = true)
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -485,7 +613,7 @@ internal fun Capsule(f: Float, color: Color, track: Color, modifier: Modifier = 
 /** Lo que ocupan los puntos de página arriba a la derecha del mosaico: los títulos de cada página dejan ese hueco. */
 private val LocalDotsInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
 
-private enum class NowPage(val label: String) { AVISO("Aviso"), TAREAS("Moodle"), ESTUDIO("Estudio"), GASTOS("Gastos"), NOTAS("PC"), JUEGOS("Juegos"), MUSICA("Música"), JUEGO("Juego") }
+private enum class NowPage(val label: String) { AVISO("Aviso"), TAREAS("Moodle"), ESTUDIO("Estudio"), GASTOS("Gastos"), NOTAS("Avisos"), JUEGOS("Juegos"), PC("El PC"), MUSICA("Música"), JUEGO("Juego") }
 
 /**
  * El mosaico de «lo de ahora»: páginas (aviso, avisos del PC, tus últimos juegos, música, juego) que se deslizan con el dedo:
@@ -494,7 +622,7 @@ private enum class NowPage(val label: String) { AVISO("Aviso"), TAREAS("Moodle")
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun NowTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
+private fun NowTile(x: LayoutArgs, p: Pal, ask: NowPage?, onAsked: () -> Unit, modifier: Modifier) {
     val m = x.m
     val ui = m.ui
     val pages = buildList {
@@ -504,12 +632,21 @@ private fun NowTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
         if (ui.game == null) add(NowPage.JUEGOS)
         add(NowPage.ESTUDIO)
         if (ui.expenses != null) add(NowPage.GASTOS)
+        if (ui.telemetry != null && ui.game == null) add(NowPage.PC)
         if (ui.media != null) add(NowPage.MUSICA)
         if (ui.game != null) add(NowPage.JUEGO)
     }
     var chosen by remember { mutableStateOf(if (ui.game != null) NowPage.JUEGO else if (ui.media != null) NowPage.MUSICA else NowPage.AVISO) }
     LaunchedEffect(ui.media != null) { if (ui.media != null) chosen = NowPage.MUSICA else if (chosen == NowPage.MUSICA) chosen = NowPage.AVISO }
     LaunchedEffect(ui.game?.key) { if (ui.game != null) chosen = NowPage.JUEGO else if (chosen == NowPage.JUEGO) chosen = NowPage.AVISO }
+    // Si algo del PC sube (sin juego), su página se pone delante; la pastilla del PC también la pide.
+    val t = ui.telemetry
+    val hot = t != null && ui.game == null && !pcCalm(t, false)
+    LaunchedEffect(hot) { if (hot) chosen = NowPage.PC }
+    LaunchedEffect(ask) { if (ask != null) { if (ask in pages) chosen = ask; onAsked() } }
+    // Las últimas lecturas (una cada pocos segundos) para dibujar cómo ha ido el PC en el último rato.
+    val history = remember { PcHistory() }
+    LaunchedEffect(ui.telemetryAt) { t?.let { history.add(it.cpu, it.gpuUtil ?: 0) } }
     // Mientras estudias, la cuenta atrás se pone delante (y se va al terminar).
     val studying = ui.study?.phase.let { it != null && it != "idle" }
     LaunchedEffect(studying) { if (studying) chosen = NowPage.ESTUDIO else if (chosen == NowPage.ESTUDIO) chosen = NowPage.AVISO }
@@ -571,6 +708,7 @@ private fun NowTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
                 NowPage.TAREAS -> NowTasks(x, p)
                 NowPage.ESTUDIO -> NowStudy(x.m, p, x.onStudy)
                 NowPage.GASTOS -> NowExpenses(x.m, p, x.onExpenses)
+                NowPage.PC -> NowPc(x, p, history)
                 NowPage.AVISO -> NowRest(x, p)
             }
             }
@@ -600,52 +738,68 @@ private fun NowTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
     }
 }
 
-/** Las entregas de Moodle: la próxima con su cuenta atrás, cuántas van vencidas y las que siguen. Tocarla abre el tablero. */
+/** Lo que falta, corto para el cuadrado: «45 min», «3 h», «2 d». */
+private fun shortCountdown(dueSec: Long, nowSec: Long): String {
+    val d = dueSec - nowSec
+    return when {
+        d < 3600 -> "${maxOf(1, d / 60)} min"
+        d < 86_400 -> "${d / 3600} h"
+        else -> "${d / 86_400} d"
+    }
+}
+
+/** Las entregas de Moodle: un cuadrado con lo que falta para la próxima, su título y cuándo cierra. Tocarla abre el tablero. */
 @Composable
 private fun NowTasks(x: LayoutArgs, p: Pal) {
     val m = x.m
     val now = m.wallMs / 1000
     val items = m.ui.tasks.orEmpty()
     val overdue = items.count { it.due <= now }
-    val upcoming = items.filter { it.due > now }.sortedBy { it.due }
-    val next = upcoming.firstOrNull()
+    val next = items.filter { it.due > now }.minByOrNull { it.due }
     Row(
         Modifier.fillMaxSize().testTag("now-tasks")
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = x.onTablero)
-            .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            Text("PRÓXIMA ENTREGA", maxLines = 1, style = Type2.label(p.ink3))
-            Spacer(Modifier.weight(1f))
-            if (next != null) {
-                val soon = next.due - now < 24 * 3600
-                Text(bigCountdown(next.due, now), maxLines = 1, style = Type2.num(40.sp, if (soon) p.readable(p.coral) else p.ink))
-                Spacer(Modifier.height(4.dp))
-                Text(next.title, maxLines = 1, style = Type2.body(14.sp, p.ink, FontWeight.SemiBold))
-                if (next.course.isNotEmpty()) Text(next.course, maxLines = 1, style = Type2.body(12.sp, p.ink3))
-            } else {
-                Text("Al día", maxLines = 1, style = Type2.num(30.sp, p.ink))
-                Spacer(Modifier.height(4.dp))
-                Text(if (overdue > 0) "Solo quedan vencidas por revisar" else "Sin entregas pendientes", maxLines = 1, style = Type2.body(13.sp, p.ink2))
-            }
+        val soon = next != null && next.due - now < 24 * 3600
+        val square = when {
+            next == null -> p.mint
+            soon -> p.coral
+            else -> p.sun
         }
-        Column(Modifier.weight(0.9f).fillMaxHeight().padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-            if (overdue > 0) {
-                Text(
-                    "$overdue vencida${if (overdue == 1) "" else "s"}", maxLines = 1, style = Type2.body(12.sp, Color.White, FontWeight.SemiBold),
-                    modifier = Modifier.background(p.red, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
-                )
+        val onSquare = if (square.luminance() > 0.4f) Color(0xFF211D17) else Color.White
+        Column(
+            Modifier.size(82.dp).clip(RoundedCornerShape(26.dp)).background(square),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            Text(if (next != null) shortCountdown(next.due, now) else "✓", maxLines = 1, style = Type2.body(if (next != null) 22.sp else 30.sp, onSquare, FontWeight.Black))
+            Text(if (next != null) "faltan" else "al día", maxLines = 1, style = Type2.body(11.sp, onSquare))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                "LO SIGUIENTE · MOODLE", maxLines = 1, style = Type2.label(p.readable(p.sun)),
+                modifier = Modifier.padding(end = (LocalDotsInset.current - 14.dp).coerceAtLeast(0.dp)),
+            )
+            Spacer(Modifier.height(2.dp))
+            if (next != null) {
+                Text(next.title, maxLines = 2, style = Type2.body(17.sp, p.ink, FontWeight.Bold, 20.sp))
+            } else {
+                Text("Al día", maxLines = 1, style = Type2.body(19.sp, p.ink, FontWeight.Bold))
             }
-            upcoming.drop(1).take(if (overdue > 0) 1 else 2).forEach { t ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(3.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (overdue > 0) {
                     Text(
-                        dueLabel(t.due, now), maxLines = 1, style = Type2.body(12.sp, p.ink, FontWeight.SemiBold),
-                        modifier = Modifier.background(p.tile2, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 4.dp),
+                        "$overdue vencida${if (overdue == 1) "" else "s"}", maxLines = 1, style = Type2.body(11.sp, Color.White, FontWeight.SemiBold),
+                        modifier = Modifier.background(p.red, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(t.title, maxLines = 1, style = Type2.body(13.sp, p.ink2))
                 }
+                val sub = if (next != null) listOf(next.course, "cierra " + dueLabel(next.due, now)).filter { it.isNotEmpty() }.joinToString(" · ")
+                else if (overdue > 0) "por revisar" else "Sin entregas pendientes"
+                Text(sub, maxLines = 1, style = Type2.body(12.sp, p.ink2))
             }
         }
     }
@@ -662,7 +816,7 @@ private fun NowNotes(x: LayoutArgs, p: Pal) {
     Column(
         Modifier.fillMaxSize().testTag("now-notes")
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = x.onOpenNotes)
-            .padding(start = 18.dp, end = 10.dp, top = 13.dp, bottom = 8.dp),
+            .padding(start = 18.dp, end = 10.dp, top = 11.dp, bottom = 6.dp),
     ) {
         Row(Modifier.padding(end = LocalDotsInset.current), verticalAlignment = Alignment.CenterVertically) {
             Text("AVISOS DEL PC", maxLines = 1, style = Type2.label(p.ink3))
@@ -681,11 +835,11 @@ private fun NowNotes(x: LayoutArgs, p: Pal) {
             notes.take(2).forEach { n ->
                 val fresh = n.id in m.ui.freshNotes
                 Row(
-                    Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).background(if (fresh) p.coral.copy(alpha = 0.12f) else Color.Transparent),
+                    Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(12.dp)).background(if (fresh) p.coral.copy(alpha = 0.12f) else Color.Transparent),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val icon = m.noteIcons[n.icon]
-                    Box(Modifier.padding(start = 4.dp).size(30.dp).clip(RoundedCornerShape(9.dp)).background(if (fresh) p.coral.copy(alpha = 0.25f) else p.tile2), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(start = 4.dp).size(28.dp).clip(RoundedCornerShape(8.dp)).background(if (fresh) p.coral.copy(alpha = 0.25f) else p.tile2), contentAlignment = Alignment.Center) {
                         if (icon != null) Image(icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         else Text(n.app.take(1).uppercase(), maxLines = 1, style = Type2.body(13.sp, p.ink2, FontWeight.Bold))
                     }
@@ -712,7 +866,7 @@ private fun NowGames(x: LayoutArgs, p: Pal) {
     val recent = m.ui.recentGames
     if (recent.isEmpty()) {
         Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.size(64.dp).background(p.tile2, CircleShape), contentAlignment = Alignment.Center) { Icon2("pad", p.ink2, 32.dp) }
+            Box(Modifier.size(56.dp).background(p.tile2, CircleShape), contentAlignment = Alignment.Center) { Icon2("pad", p.ink2, 28.dp) }
             Column {
                 Text("Sin juegos ahora mismo", maxLines = 1, style = Type2.num(24.sp, p.ink))
                 Spacer(Modifier.height(4.dp))
@@ -722,29 +876,32 @@ private fun NowGames(x: LayoutArgs, p: Pal) {
         return
     }
     val wall = m.wallMs / 1000
-    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 12.dp)) {
-        Text("TUS ÚLTIMOS JUEGOS", maxLines = 1, style = Type2.label(p.ink3))
-        Spacer(Modifier.height(7.dp))
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
+        Text("TUS ÚLTIMOS JUEGOS", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(end = LocalDotsInset.current))
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             recent.take(3).forEach { g ->
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp, 62.dp).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         val art = m.recentArts[g.art]
                         if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         else {
                             Box(Modifier.fillMaxSize().background(p.tile2))
-                            Text(g.name.take(1).uppercase(), maxLines = 1, style = Type2.num(30.sp, p.ink3))
+                            Text(g.name.take(1).uppercase(), maxLines = 1, style = Type2.num(24.sp, p.ink3))
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(g.name, maxLines = 1, style = Type2.body(12.sp, p.ink, FontWeight.SemiBold))
-                    Text(
-                        listOfNotNull(g.hours?.let { hoursLabel(it) }, agoLabel(g.lastPlayed, wall)).joinToString(" · "),
-                        maxLines = 1, style = Type2.body(12.sp, p.ink3),
-                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(g.name, maxLines = 2, style = Type2.body(12.sp, p.ink, FontWeight.SemiBold, 15.sp))
+                        Text(
+                            listOfNotNull(g.hours?.let { hoursLabel(it) }, agoLabel(g.lastPlayed, wall)).joinToString(" · "),
+                            maxLines = 1, style = Type2.body(11.sp, p.ink3),
+                        )
+                    }
                 }
             }
         }
+        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -755,13 +912,13 @@ private fun NowRest(x: LayoutArgs, p: Pal) {
     val list = ui.telemetry?.upcoming.orEmpty()
     val next = list.firstOrNull()
     val local = timerLeft(m)
-    Row(Modifier.fillMaxSize().padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxSize().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Text("PRÓXIMO AVISO", maxLines = 1, style = Type2.label(p.ink3))
             Spacer(Modifier.weight(1f))
             when {
                 next != null || local != null -> {
-                    Text(if (next != null) countdown(next.dueIn - x.elapsed) else countdownText(local ?: 0), maxLines = 1, style = Type2.num(54.sp, p.readable(p.coral)))
+                    Text(if (next != null) countdown(next.dueIn - x.elapsed) else countdownText(local ?: 0), maxLines = 1, style = Type2.num(40.sp, p.readable(p.coral)))
                     Text(if (next == null || next.kind == "timer") "temporizador" else next.text, maxLines = 1, style = Type2.body(14.sp, p.ink2))
                 }
                 m.ui.link != LinkStatus.OPEN -> {
@@ -793,6 +950,11 @@ private fun NowRest(x: LayoutArgs, p: Pal) {
     }
 }
 
+/** El fondo de las páginas de música y de juego: su color a la izquierda, que se funde con la tarjeta hacia la derecha. */
+private fun glowOf(accent: Color, night: Boolean) = Brush.horizontalGradient(
+    0f to accent.copy(alpha = if (night) 0.30f else 0.34f), 0.45f to accent.copy(alpha = if (night) 0.12f else 0.14f), 0.82f to Color.Transparent,
+)
+
 @Composable
 private fun NowMusic(x: LayoutArgs, p: Pal) {
     val m = x.m
@@ -807,36 +969,47 @@ private fun NowMusic(x: LayoutArgs, p: Pal) {
         ?: held?.takeIf { m.clockMs() - it.second < 2500 && abs(pos - it.first) > 3.0 }?.first ?: pos
     val frac = if (media.duration > 0) (shown / media.duration).toFloat().coerceIn(0f, 1f) else 0f
     Row(
-        Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = x.onOpenMusic).padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().background(glowOf(accent, p.night))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = x.onOpenMusic)
+            .padding(start = 14.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Cover(m.mediaArt, accent, "note", 108.dp, Modifier.align(Alignment.CenterVertically))
-        Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp)) {
-            Row(Modifier.padding(end = (LocalDotsInset.current - 14.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
+        Cover(m.mediaArt, accent, "note", 82.dp)
+        Column(Modifier.weight(1f)) {
+            Row(Modifier.padding(end = (LocalDotsInset.current - 150.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(7.dp).background(accent, CircleShape))
                 Spacer(Modifier.width(6.dp))
-                Text((if (media.playing) "SONANDO · " else "EN PAUSA · ") + media.app.uppercase(), maxLines = 1, style = Type2.label(p.ink3))
+                Text((if (media.playing) "SONANDO · " else "EN PAUSA · ") + media.app.uppercase(), maxLines = 1, style = Type2.label(p.ink2))
             }
             Spacer(Modifier.height(3.dp))
-            Text(media.title, maxLines = 1, style = Type2.body(18.sp, p.ink, FontWeight.Bold))
+            Text(media.title, maxLines = 1, style = Type2.body(19.sp, p.ink, FontWeight.Bold))
             Text(media.artist, maxLines = 1, style = Type2.body(13.sp, p.ink2))
-            Spacer(Modifier.weight(1f))
-            SeekBar2(
-                frac, media.duration, accent, p.tile2,
-                onScrub = { scrub = it },
-                onSeek = { target ->
-                    held = target to m.clockMs()
-                    x.a.mediaSeek(target)
-                },
-                modifier = Modifier.fillMaxWidth().testTag("seek"), touchHeight = 26.dp, barHeight = 6.dp,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundBtn("prev", 30.dp, p.tile2, p.ink, { x.a.mediaControl("previous") })
-                RoundBtn(if (media.playing) "pause" else "play-solid", 36.dp, accent, if (accent.luminance() > 0.5f) p.ink else Color.White, { x.a.mediaControl("play_pause") })
-                RoundBtn("next", 30.dp, p.tile2, p.ink, { x.a.mediaControl("next") })
-                Spacer(Modifier.weight(1f))
-                Text(clockTime(shown), maxLines = 1, style = Type2.body(13.sp, if (scrub != null) accent else p.ink2, if (scrub != null) FontWeight.Bold else FontWeight.Medium))
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SeekBar2(
+                    frac, media.duration, accent, p.ink.copy(alpha = 0.12f),
+                    onScrub = { scrub = it },
+                    onSeek = { target ->
+                        held = target to m.clockMs()
+                        x.a.mediaSeek(target)
+                    },
+                    modifier = Modifier.weight(1f).testTag("seek"), touchHeight = 24.dp, barHeight = 5.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(clockTime(shown), maxLines = 1, style = Type2.body(11.sp, if (scrub != null) p.readable(accent) else p.ink2, if (scrub != null) FontWeight.Bold else FontWeight.Medium))
             }
+        }
+        Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundBtn("prev", 30.dp, Color.Transparent, p.ink2, { x.a.mediaControl("previous") }, hit = 36.dp)
+            val lip = androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.28f)
+            RoundBtn(
+                if (media.playing) "pause" else "play-solid", 54.dp, accent, onAccent(accent), { x.a.mediaControl("play_pause") },
+                Modifier.drawBehind { drawCircle(lip, 27.dp.toPx(), center + Offset(0f, 4.dp.toPx())) }
+                    .semantics { contentDescription = if (media.playing) "Pausar" else "Reproducir" },
+                hit = 54.dp,
+            )
+            RoundBtn("next", 30.dp, Color.Transparent, p.ink2, { x.a.mediaControl("next") }, hit = 36.dp)
         }
     }
 }
@@ -849,26 +1022,34 @@ private fun NowGame(x: LayoutArgs, p: Pal) {
     val accent = m.gameAccent
     val seconds = liveSession(game, ui.gameAt, m.clockMs, tickMs = 15_000)
     val match = game.match
+    val t = ui.telemetry
     Row(
-        Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = x.onOpenGame).padding(12.dp),
+        Modifier.fillMaxSize().background(glowOf(accent, p.night))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = x.onOpenGame)
+            .padding(start = 14.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Cover(m.gameArt, accent, "pad", 112.dp, Modifier.align(Alignment.CenterVertically))
-        Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp)) {
-            Row(Modifier.padding(end = (LocalDotsInset.current - 14.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
+        Cover(m.gameArt, accent, "pad", 82.dp)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(7.dp).background(p.red, CircleShape))
                 Spacer(Modifier.width(6.dp))
-                Text("JUGANDO · " + game.source.uppercase(), maxLines = 1, style = Type2.label(p.ink3))
+                Text("JUGANDO · " + game.source.uppercase(), maxLines = 1, style = Type2.label(p.ink2))
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(2.dp))
             Text(game.name, maxLines = 1, style = Type2.body(19.sp, p.ink, FontWeight.Bold))
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(8.dp))
+            // Mientras juegas, cuánto trabaja la gráfica (la temperatura va en la pastilla del PC).
+            GaugeRow(p, "USO", t?.gpuUtil?.let { "$it %" } ?: "—", t?.gpuUtil?.div(100f), accent, Modifier.fillMaxWidth())
+        }
+        Column(Modifier.padding(top = 22.dp), horizontalAlignment = Alignment.End) {
             if (match != null && match.score.isNotEmpty()) {
-                Text(match.score, maxLines = 1, style = Type2.num(40.sp, p.ink))
-                Text(match.title, maxLines = 1, style = Type2.body(13.sp, p.ink2))
+                Text(match.score, maxLines = 1, style = Type2.num(30.sp, p.ink))
+                Text(match.title, maxLines = 1, style = Type2.body(12.sp, p.ink2))
             } else {
-                Text(sessionClock(seconds), maxLines = 1, style = Type2.num(44.sp, p.ink))
-                Text("de partida hoy", maxLines = 1, style = Type2.body(13.sp, p.ink2))
+                Text(sessionClock(seconds), maxLines = 1, style = Type2.num(30.sp, p.ink))
+                Text("de partida", maxLines = 1, style = Type2.body(12.sp, p.ink2))
             }
         }
     }
@@ -893,28 +1074,48 @@ private fun Dock2(x: LayoutArgs, p: Pal) {
             Key2(
                 label = s.label, icon = a.icon, bitmap = m.icons[a.id], accent = accent, p = p, live = s.live, enabled = x.canAct,
                 confirming = ui.pending?.id == a.id, secondsLeft = x.secondsLeft, onClick = { x.press(a.id) }, modifier = Modifier.weight(1f).fillMaxHeight(),
+                // Apagar y reiniciar se ven distintos (en rojo suave), como en el diseño: no se confunden con lo demás.
+                tone = if (a.power == "shutdown" || a.power == "restart") KeyTone.DANGER else KeyTone.PLAIN,
             )
         }
-        Key2(label = "Mesa", icon = "sliders", bitmap = null, accent = p.sky, p = p, live = false, enabled = true, confirming = false, secondsLeft = 0, onClick = x.onMesa, modifier = Modifier.weight(0.7f).fillMaxHeight().testTag("dock-mesa"))
-        Key2(label = "Más", icon = "more", bitmap = null, accent = p.ink2, p = p, live = false, enabled = true, confirming = false, secondsLeft = 0, onClick = x.onMore, modifier = Modifier.weight(0.7f).fillMaxHeight())
+        Key2(label = "Mesa", icon = "sliders", bitmap = null, accent = p.sky, p = p, live = false, enabled = true, confirming = false, secondsLeft = 0, onClick = x.onMesa, modifier = Modifier.weight(0.8f).fillMaxHeight().testTag("dock-mesa"))
+        Key2(label = "Más y ajustes", icon = "more", bitmap = null, accent = p.ink2, p = p, live = false, enabled = true, confirming = false, secondsLeft = 0, onClick = x.onMore, modifier = Modifier.weight(1f).fillMaxHeight().testTag("dock-mas"), tone = KeyTone.DARK)
     }
 }
+
+/** El aire de una tecla: normal, de peligro (apagar, reiniciar: rojo suave) u oscura (la de «Más y ajustes»). */
+internal enum class KeyTone { PLAIN, DANGER, DARK }
 
 /** Una tecla: una pastilla con relieve (un labio más oscuro debajo), su icono en un círculo de color y su nombre. */
 @Composable
 internal fun Key2(
     label: String, icon: String, bitmap: ImageBitmap?, accent: Color, p: Pal, live: Boolean, enabled: Boolean,
-    confirming: Boolean, secondsLeft: Int, onClick: () -> Unit, modifier: Modifier,
+    confirming: Boolean, secondsLeft: Int, onClick: () -> Unit, modifier: Modifier, tone: KeyTone = KeyTone.PLAIN,
 ) {
     val pressed = remember { mutableStateOf(false) }
     val down = pressed.value
     val dip by animateFloatAsState(if (down) 3f else 0f, spring(dampingRatio = 0.6f, stiffness = 1800f), label = "hundir")
     val shape = RoundedCornerShape(24.dp)
-    val lip = if (confirming) p.red.copy(alpha = 0.6f) else p.tile2
+    val dangerFace = if (p.night) p.red.copy(alpha = 0.22f).compositeOver(p.tile) else Color(0xFFFFE4DD)
+    val dangerLip = if (p.night) p.red.copy(alpha = 0.45f).compositeOver(p.tile) else Color(0xFFF2B9A9)
+    val darkFace = if (p.night) p.ink else Color(0xFF211D17)
+    val lip = when {
+        confirming -> p.red.copy(alpha = 0.6f)
+        tone == KeyTone.DANGER -> dangerLip
+        tone == KeyTone.DARK -> if (p.night) p.ink2 else Color.Black
+        else -> p.tile2
+    }
     val face = when {
         confirming -> p.red
+        tone == KeyTone.DANGER -> if (down) dangerLip else dangerFace
+        tone == KeyTone.DARK -> if (down) darkFace.copy(alpha = 0.85f).compositeOver(p.tile) else darkFace
         down -> p.tile2
         else -> p.tile
+    }
+    val labelInk = when (tone) {
+        KeyTone.DANGER -> p.readable(p.red)
+        KeyTone.DARK -> if (p.night) p.bg else Color(0xFFFBF8F1)
+        KeyTone.PLAIN -> p.ink
     }
     Box(modifier.graphicsLayer { alpha = if (enabled || confirming) 1f else 0.4f }) {
         Box(
@@ -932,14 +1133,18 @@ internal fun Key2(
                 }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    if (bitmap != null) {
+                    if (tone == KeyTone.DARK) {
+                        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { Icon2(icon, labelInk, 18.dp) }
+                    } else if (tone == KeyTone.DANGER && bitmap == null) {
+                        Box(Modifier.size(26.dp).background(p.coral, CircleShape), contentAlignment = Alignment.Center) { Icon2(icon, Color.White, 15.dp) }
+                    } else if (bitmap != null) {
                         Image(bitmap, null, Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
                     } else {
                         Box(Modifier.size(26.dp).background(accent.copy(alpha = if (p.night) 0.22f else 0.2f), CircleShape), contentAlignment = Alignment.Center) {
                             Icon2(icon, if (accent.luminance() > 0.6f && !p.night) p.ink else accent, 15.dp)
                         }
                     }
-                    Text(label, maxLines = 1, style = Type2.body(12.sp, p.ink))
+                    Text(label, maxLines = 1, style = Type2.body(12.sp, labelInk, if (tone == KeyTone.DANGER) FontWeight.Bold else FontWeight.Medium))
                 }
                 if (live) Box(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 12.dp).size(7.dp).background(accent, CircleShape))
             }

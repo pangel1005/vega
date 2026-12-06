@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,8 +36,8 @@ import com.asistente.personal.ui.Text
 
 /*
  * Las fichas del inicio (diseño «Vega viva»): hasta cuatro cosas que eliges tú en «Más» (Moodle, gastos, estudio, gimnasio, el PC).
- * Cada una dice lo suyo de un vistazo y, al tocarla, abre su pantalla. Ocupan el hueco del PC mientras el PC va tranquilo; si hay
- * un juego o algo se calienta, ese hueco vuelve a ser el de las barras del PC.
+ * Van en fila bajo «Ahora»: cada una dice lo suyo de un vistazo (nombre, valor y una línea), con una raya de su color abajo, y al
+ * tocarla abre su pantalla. El PC ya va en la pastilla de arriba, así que de entrada no sale como ficha (se puede poner).
  */
 
 internal enum class Ficha(val key: String, val label: String) {
@@ -49,7 +50,7 @@ internal enum class Ficha(val key: String, val label: String) {
 
 /** Las fichas que se ven: como mucho 4, al menos 1. */
 internal const val MAX_FICHAS = 4
-internal val DEFAULT_FICHAS = listOf(Ficha.PC, Ficha.MOODLE, Ficha.GASTOS, Ficha.ESTUDIO)
+internal val DEFAULT_FICHAS = listOf(Ficha.MOODLE, Ficha.GASTOS, Ficha.ESTUDIO, Ficha.GYM)
 
 /**
  * Pone o quita una ficha. No se queda nunca sin ninguna; si ya hay 4 y se elige otra, sale la que lleva más tiempo puesta.
@@ -79,15 +80,19 @@ internal object HomeTiles {
     private const val KEY = "fichas_inicio"
 }
 
-private class FichaLook(val name: String, val icon: String, val accent: Color, val value: String, val alert: Boolean, val onOpen: () -> Unit)
+private class FichaLook(
+    val name: String, val icon: String, val accent: Color, val value: String, val sub: String, val alert: Boolean,
+    /** Cuánto se llena la raya de color de abajo (0–1). */
+    val meter: Float, val onOpen: () -> Unit,
+)
 
 /** Cada ficha con su forma (como en el diseño: no todas iguales). */
 private fun shapeOf(f: Ficha) = when (f) {
     Ficha.MOODLE -> RoundedCornerShape(22.dp, 22.dp, 22.dp, 8.dp)
     Ficha.GASTOS -> RoundedCornerShape(22.dp)
-    Ficha.ESTUDIO -> RoundedCornerShape(28.dp)
+    Ficha.ESTUDIO -> RoundedCornerShape(30.dp)
     Ficha.GYM -> RoundedCornerShape(22.dp, 8.dp, 22.dp, 22.dp)
-    Ficha.PC -> RoundedCornerShape(16.dp)
+    Ficha.PC -> RoundedCornerShape(18.dp)
 }
 
 @Composable
@@ -106,70 +111,92 @@ private fun lookOf(f: Ficha, x: LayoutArgs, p: Pal): FichaLook {
                 next != null -> dueLabel(next.due, now).substringBefore(" · ").let { if (it.startsWith("mañana")) "mañana" else it }
                 else -> "al día"
             }
-            FichaLook(f.label, "cap", p.sun, value, overdue > 0, x.onTablero)
+            val sub = when {
+                overdue > 0 -> "$overdue vencida${if (overdue == 1) "" else "s"}"
+                next != null -> next.title
+                else -> "sin entregas"
+            }
+            // La raya se llena según se acerca la entrega (vacía a una semana, llena al cerrar).
+            val meter = next?.let { 1f - ((it.due - now) / (7 * 86_400f)).coerceIn(0f, 1f) } ?: 0f
+            FichaLook(f.label, "cap", p.sky, value, sub, overdue > 0, meter, x.onTablero)
         }
         Ficha.GASTOS -> {
             val e = ui.expenses
-            FichaLook(f.label, "wallet", p.mint, e?.let { rd(it.total) } ?: "—", (e?.pending?.size ?: 0) > 0, x.onExpenses)
+            val pending = e?.pending?.size ?: 0
+            val sub = when {
+                e == null -> ""
+                pending > 0 -> "$pending por confirmar"
+                else -> "7 días: " + rd(e.week)
+            }
+            val meter = if (e != null && e.total > 0) (e.week / e.total).toFloat().coerceIn(0f, 1f) else 0f
+            FichaLook(f.label, "wallet", p.mint, e?.let { rd(it.total) } ?: "—", sub, pending > 0, meter, x.onExpenses)
         }
         Ficha.ESTUDIO -> {
             val s = ui.study
             val now = rememberStudyClock(m, s)
+            val running = s != null && s.phase != "idle"
             val value = when {
                 s == null -> "—"
-                s.phase == "idle" -> "hoy " + minutesLabel(s.todayMin)
+                !running -> minutesLabel(s.todayMin)
                 else -> mmss(studyLeft(s, ui.studyAt, now))
             }
-            FichaLook(f.label, "book", p.lilac, value, false, x.onStudy)
+            val sub = when {
+                s == null -> ""
+                running -> s.course.ifEmpty { studyLook(s, p).first }
+                else -> "hoy"
+            }
+            val meter = when {
+                s == null -> 0f
+                running && s.lengthS > 0 -> 1f - studyLeft(s, ui.studyAt, now) / s.lengthS.toFloat()
+                else -> (s.todayMin / (s.focusMin * 4f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+            }
+            FichaLook(f.label, "book", p.lilac, value, sub, false, meter, x.onStudy)
         }
         Ficha.GYM -> {
             val s = ui.streak
-            val value = when {
-                s == null -> "—"
-                else -> "${s.count} día${if (s.count == 1) "" else "s"}" + if (s.today) " ✓" else ""
+            val value = s?.let { "${it.count} día${if (it.count == 1) "" else "s"}" } ?: "—"
+            val sub = when {
+                s == null -> ""
+                s.today -> "hoy fuiste"
+                else -> "hoy toca"
             }
-            FichaLook(f.label, "flame", p.coral, value, false, x.onRacha)
+            FichaLook(f.label, "flame", p.coral, value, sub, s != null && !s.today, s?.heat ?: 0f, x.onRacha)
         }
         Ficha.PC -> {
             val t = ui.telemetry
-            val value = t?.let { "${it.cpu} %" + (it.gpuTemp?.let { g -> " · $g°" } ?: "") } ?: "—"
-            FichaLook(f.label, "chip", p.sky, value, false, x.onMesa)
+            val calm = pcCalm(t, ui.game != null)
+            val numbers = t?.let { "${it.cpu} %" + (it.gpuTemp?.let { g -> " · $g°" } ?: "") } ?: ""
+            FichaLook(f.label, "chip", p.mint, if (t == null) "—" else if (calm) "va bien" else "atento", numbers, t != null && !calm, (t?.cpu ?: 0) / 100f, x.onMesa)
         }
     }
 }
 
-/** El hueco de arriba a la derecha con las fichas elegidas: de dos en dos por fila. */
+/** La fila de fichas elegidas (hasta 4), debajo de «Ahora». */
 @Composable
-internal fun FichasTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
-    val list = HomeTiles.list
-    Column(modifier.testTag("fichas"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        list.chunked(2).forEach { row ->
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { f -> FichaCell(f, lookOf(f, x, p), p, Modifier.weight(1f).fillMaxHeight()) }
-            }
-        }
+internal fun FichasRow(x: LayoutArgs, p: Pal, modifier: Modifier) {
+    Row(modifier.testTag("fichas"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HomeTiles.list.forEach { f -> FichaCell(f, lookOf(f, x, p), p, Modifier.weight(1f).fillMaxHeight()) }
     }
 }
 
 @Composable
 private fun FichaCell(f: Ficha, l: FichaLook, p: Pal, modifier: Modifier) {
-    val iconColor = if (l.accent.luminance() > 0.6f && !p.night) p.ink else l.accent
+    // El nombre va en el color de la ficha, oscurecido lo justo para leerse; la raya de abajo, en el color tal cual.
+    val nameInk = p.readable(l.accent, 3.5f)
     Box(
         modifier.clip(shapeOf(f)).background(p.tile).clickable(onClick = l.onOpen)
             .semantics { contentDescription = "${l.name}: ${l.value}" }.testTag("ficha-${f.key}"),
     ) {
-        Column(Modifier.padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(22.dp).background(l.accent.copy(alpha = if (p.night) 0.22f else 0.2f), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon2(l.icon, iconColor, 13.dp)
-                }
-                Spacer(Modifier.width(7.dp))
-                Text(l.name, maxLines = 1, style = Type2.body(12.sp, p.ink2))
+        Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalArrangement = Arrangement.Center) {
+            Row(Modifier.height(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon2(l.icon, nameInk, 13.dp)
+                Spacer(Modifier.width(5.dp))
+                Text(l.name, maxLines = 1, style = Type2.body(11.sp, nameInk, FontWeight.Bold))
             }
-            Spacer(Modifier.weight(1f))
-            Text(l.value, maxLines = 1, style = Type2.body(17.sp, p.ink, FontWeight.SemiBold))
+            Text(l.value, maxLines = 1, style = Type2.body(16.sp, p.ink, FontWeight.Bold, 19.sp))
+            if (l.sub.isNotEmpty()) Text(l.sub, maxLines = 1, style = Type2.body(11.sp, if (l.alert) p.readable(p.coral) else p.ink3))
         }
-        if (l.alert) Box(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 10.dp).size(8.dp).background(p.coral, CircleShape))
+        if (l.meter > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(l.meter.coerceIn(0.06f, 1f)).height(4.dp).background(l.accent))
     }
 }
 

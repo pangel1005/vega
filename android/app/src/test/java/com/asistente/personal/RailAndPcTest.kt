@@ -120,6 +120,7 @@ class RailAndPcTest {
         open(linked())
         // El PC tranquilo cede su hueco a las fichas del inicio (una de ellas, la del PC, con lo justo).
         compose.onNodeWithTag("fichas").assertIsDisplayed()
+        compose.onNodeWithText("PC bien").assertIsDisplayed()
         compose.onNodeWithText("21 % · 47°").assertIsDisplayed()
         compose.onNodeWithText("CPU").assertDoesNotExist()
     }

@@ -70,30 +70,30 @@ class Touch2Test {
     @Test fun aLongDragMovesToTheNextPage() {
         open(base)
         compose.onNodeWithText("PRÓXIMO AVISO").assertIsDisplayed()
-        compose.onRoot().performTouchInput { swipe(Offset(1450f, 420f), Offset(900f, 420f), 250) }
+        compose.onRoot().performTouchInput { swipe(Offset(1450f, 300f), Offset(900f, 300f), 250) }
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNodeWithText("Sin juegos ahora mismo").assertIsDisplayed()
     }
 
     @Test fun aSmallGrazeDoesNotMoveThePage() {
         open(base)
-        compose.onRoot().performTouchInput { swipe(Offset(1300f, 420f), Offset(1265f, 420f), 250) }
+        compose.onRoot().performTouchInput { swipe(Offset(1300f, 300f), Offset(1265f, 300f), 250) }
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNodeWithText("PRÓXIMO AVISO").assertIsDisplayed()
     }
 
     @Test fun aQuickFlickMovesEvenIfShort() {
         open(base)
-        compose.onRoot().performTouchInput { swipe(Offset(1400f, 420f), Offset(1250f, 420f), 70) }
+        compose.onRoot().performTouchInput { swipe(Offset(1400f, 300f), Offset(1250f, 300f), 70) }
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNodeWithText("Sin juegos ahora mismo").assertIsDisplayed()
     }
 
     @Test fun draggingBackComesBack() {
         open(base)
-        compose.onRoot().performTouchInput { swipe(Offset(1450f, 420f), Offset(900f, 420f), 250) }
+        compose.onRoot().performTouchInput { swipe(Offset(1450f, 300f), Offset(900f, 300f), 250) }
         compose.mainClock.advanceTimeBy(1_200)
-        compose.onRoot().performTouchInput { swipe(Offset(900f, 420f), Offset(1450f, 420f), 250) }
+        compose.onRoot().performTouchInput { swipe(Offset(900f, 300f), Offset(1450f, 300f), 250) }
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNodeWithText("PRÓXIMO AVISO").assertIsDisplayed()
     }

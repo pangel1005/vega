@@ -212,9 +212,11 @@ class TableroTest {
         compose.onNodeWithContentDescription("Moodle").performClick() // el punto de la página
         compose.mainClock.advanceTimeBy(900)
         compose.onNodeWithTag("now-tasks").assertIsDisplayed()
-        compose.onNodeWithText("PRÓXIMA ENTREGA").assertIsDisplayed()
-        compose.onNodeWithText("2 vencidas").assertIsDisplayed()
-        compose.onNodeWithText("3 h 30 min").assertIsDisplayed()
+        compose.onNodeWithText("LO SIGUIENTE · MOODLE").assertIsDisplayed()
+        // En la tarjeta: lo que falta (corto, en el cuadrado) y cuántas van vencidas (también lo dice la ficha de Moodle).
+        val inCard = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("now-tasks"))
+        compose.onNode(androidx.compose.ui.test.hasText("2 vencidas") and inCard, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(androidx.compose.ui.test.hasText("3 h") and inCard, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("now-tasks").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(600)
         compose.onNodeWithText("Tablero · Moodle").assertIsDisplayed()

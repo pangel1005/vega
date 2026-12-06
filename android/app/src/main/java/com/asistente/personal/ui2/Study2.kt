@@ -253,7 +253,7 @@ internal fun NowStudy(m: ScreenModel, p: Pal, onOpen: () -> Unit) {
                 Text("Toca para empezar", maxLines = 1, style = Type2.body(22.sp, p.ink, FontWeight.SemiBold))
                 Text("Hoy ${minutesLabel(s.todayMin)} · semana ${minutesLabel(s.weekMin)}", maxLines = 1, style = Type2.body(13.sp, p.ink2))
             } else {
-                Text(mmss(studyLeft(s, m.ui.studyAt, now)), maxLines = 1, style = Type2.num(54.sp, p.ink), modifier = Modifier.testTag("now-study-left"))
+                Text(mmss(studyLeft(s, m.ui.studyAt, now)), maxLines = 1, style = Type2.num(42.sp, p.ink), modifier = Modifier.testTag("now-study-left"))
                 Text("Hoy ${minutesLabel(s.todayMin)}", maxLines = 1, style = Type2.body(13.sp, p.ink2))
             }
         }

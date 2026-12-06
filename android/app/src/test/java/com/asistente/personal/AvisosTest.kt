@@ -124,8 +124,8 @@ class AvisosTest {
 
     /** La página de avisos se asoma sola a lo nuevo; si no está delante, se toca su punto. */
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onNodeWithContentDescriptionOrPage() {
-        val dot = onAllNodes(androidx.compose.ui.test.hasContentDescription("PC")).fetchSemanticsNodes()
-        if (dot.isNotEmpty()) onNode(androidx.compose.ui.test.hasContentDescription("PC")).performTouchInput { click() }
+        val dot = onAllNodes(androidx.compose.ui.test.hasContentDescription("Avisos")).fetchSemanticsNodes()
+        if (dot.isNotEmpty()) onNode(androidx.compose.ui.test.hasContentDescription("Avisos")).performTouchInput { click() }
         waitForIdle()
         mainClock.advanceTimeBy(900)
     }

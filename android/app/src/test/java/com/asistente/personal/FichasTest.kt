@@ -19,5 +19,5 @@ class FichasTest {
         assertEquals(listOf(Ficha.PC, Ficha.GYM), toggleFicha(listOf(Ficha.PC), Ficha.GYM))
 
     @Test fun whenFullTheOldestMakesRoom() =
-        assertEquals(listOf(Ficha.MOODLE, Ficha.GASTOS, Ficha.ESTUDIO, Ficha.GYM), toggleFicha(DEFAULT_FICHAS, Ficha.GYM))
+        assertEquals(listOf(Ficha.GASTOS, Ficha.ESTUDIO, Ficha.GYM, Ficha.PC), toggleFicha(DEFAULT_FICHAS, Ficha.PC))
 }
