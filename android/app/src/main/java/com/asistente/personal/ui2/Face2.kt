@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.dp
 import com.asistente.personal.ui.led.Glance
 import com.asistente.personal.ui.led.Mood
 import kotlinx.coroutines.delay
@@ -149,16 +151,31 @@ internal class FaceState {
     }
 }
 
-private class FaceIn(val mood: Mood, val hot: Boolean, val low: Boolean, val game: Boolean)
+/**
+ * Lo que Vega lleva puesto según lo que pasa (el diseño «Vega viva»): cascos con la música, auriculares con micro al jugar, gafas al
+ * estudiar… Va encima de la cara de siempre, sin cambiarla. Las fichas pequeñas de cada pantalla usan también birrete, cinta, moneda y luz.
+ */
+internal enum class Outfit { NONE, HEADPHONES, HEADSET, GLASSES, CAP, BAND, COIN, LED }
+
+/** Qué se pone Vega en el inicio: el juego manda, luego el estudio en marcha y luego la música que suena. */
+internal fun outfitFor(gaming: Boolean, studying: Boolean, playing: Boolean): Outfit = when {
+    gaming -> Outfit.HEADSET
+    studying -> Outfit.GLASSES
+    playing -> Outfit.HEADPHONES
+    else -> Outfit.NONE
+}
+
+private class FaceIn(val mood: Mood, val hot: Boolean, val low: Boolean, val game: Boolean, val bob: Boolean)
 
 @Composable
 internal fun Face2(
     mood: Mood, pulse: Int, pulseAmount: Float, glance: Glance?, ink: Color, night: Boolean,
     hot: Boolean, low: Boolean, game: Boolean, modifier: Modifier = Modifier,
+    outfit: Outfit = Outfit.NONE, bob: Boolean = false,
 ) {
     val st = remember { FaceState() }
     val tick = remember { mutableIntStateOf(0) }
-    val input = rememberUpdatedState(FaceIn(mood, hot, low, game))
+    val input = rememberUpdatedState(FaceIn(mood, hot, low, game, bob))
     LaunchedEffect(pulse) { if (pulse > 0) st.level = max(st.level, pulseAmount) }
     LaunchedEffect(glance?.seq) { glance?.let { st.glance(it.x, it.y) } }
     val clock = remember { floatArrayOf(0f) }
@@ -172,7 +189,8 @@ internal fun Face2(
                 clock[0] = now / 1000f
                 st.level *= exp(-dt * 5f)
                 val cur = input.value
-                changed = st.step(dt, clock[0], cur.mood, cur.hot, cur.low, cur.game)
+                // Con la música, la cabeza sigue el ritmo: eso se mueve en cada cuadro.
+                changed = st.step(dt, clock[0], cur.mood, cur.hot, cur.low, cur.game) || cur.bob
                 // Si algo se mueve, se dibuja en cada cuadro de la pantalla: a 30 por segundo la cara se veía a tirones.
                 if (changed) tick.intValue++
             }
@@ -182,7 +200,104 @@ internal fun Face2(
     }
     Canvas(modifier) {
         tick.intValue // se vuelve a dibujar con cada cuadro nuevo
-        drawFace(st, clock[0], ink, night)
+        val t = clock[0]
+        if (bob) {
+            // Asiente con la música (un vaivén suave, como el de «Vega viva»).
+            val ph = sin(t * 2f * PI.toFloat() / 0.9f)
+            rotate(ph * 3f, Offset(size.width / 2f, size.height * 0.6f)) {
+                translate(top = abs(ph) * 2.dp.toPx()) {
+                    drawFace(st, t, ink, night)
+                    drawOutfit(outfit, t, ink)
+                }
+            }
+        } else {
+            drawFace(st, t, ink, night)
+            drawOutfit(outfit, t, ink)
+        }
+    }
+}
+
+/** Dibuja lo que lleva puesto, en las mismas «unidades de cara» que `drawFace` (la cara mide 1,0 de ancho). */
+internal fun DrawScope.drawOutfit(outfit: Outfit, t: Float, ink: Color) {
+    if (outfit == Outfit.NONE) return
+    val s = min(size.width * 1.08f, size.height / 0.58f)
+    val ox = (size.width - s) / 2f
+    val oy = (size.height - s * 0.58f) / 2f
+    fun px(v: Float) = ox + v * s
+    fun py(v: Float) = oy + v * s
+    fun rr(color: Color, x: Float, y: Float, w: Float, h: Float, r: Float) =
+        drawRoundRect(color, Offset(px(x), py(y)), Size(w * s, h * s), CornerRadius(r * s))
+    val cream = Color(0xFFFDF8EE)
+    fun band(x0: Float, x1: Float, top: Float, bottom: Float, width: Float) {
+        // Una diadema: dos lados rectos y un arco por arriba.
+        // Arco aplastado (no medio círculo): la diadema no sube hasta la cabecera del mosaico.
+        val r = 0.16f
+        val path = Path().apply {
+            moveTo(px(x0), py(bottom))
+            lineTo(px(x0), py(top + r))
+            arcTo(androidx.compose.ui.geometry.Rect(px(x0), py(top), px(x1), py(top + 2 * r)), 180f, 180f, false)
+            lineTo(px(x1), py(bottom))
+        }
+        drawPath(path, ink, style = Stroke(width = width * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+    when (outfit) {
+        Outfit.HEADPHONES -> {
+            band(0.18f, 0.82f, 0.0f, 0.26f, 0.04f)
+            rr(ink, 0.12f, 0.21f, 0.13f, 0.27f, 0.065f)
+            rr(ink, 0.75f, 0.21f, 0.13f, 0.27f, 0.065f)
+            rr(Color(0xFFFFE7A0), 0.205f, 0.26f, 0.032f, 0.17f, 0.016f)
+            rr(Color(0xFFFFE7A0), 0.763f, 0.26f, 0.032f, 0.17f, 0.016f)
+        }
+        Outfit.HEADSET -> {
+            band(0.19f, 0.81f, 0.01f, 0.24f, 0.03f)
+            rr(ink, 0.12f, 0.21f, 0.13f, 0.23f, 0.05f)
+            rr(ink, 0.75f, 0.21f, 0.13f, 0.23f, 0.05f)
+            // La luz del auricular parpadea despacio.
+            val led = 0.65f + 0.35f * sin(t * 3f)
+            drawCircle(Color(0xFF5BFFB0).copy(alpha = led), 0.025f * s, Offset(px(0.18f), py(0.275f)))
+            val boom = Path().apply {
+                moveTo(px(0.185f), py(0.43f))
+                lineTo(px(0.185f), py(0.46f))
+                quadraticBezierTo(px(0.185f), py(0.53f), px(0.25f), py(0.53f))
+                lineTo(px(0.31f), py(0.53f))
+            }
+            drawPath(boom, ink, style = Stroke(width = 0.02f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            rr(ink, 0.3f, 0.5f, 0.065f, 0.055f, 0.027f)
+        }
+        Outfit.GLASSES -> {
+            val w = 0.025f * s
+            for (x in floatArrayOf(0.27f, 0.5f)) {
+                rr(Color.White.copy(alpha = 0.22f), x, 0.09f, 0.23f, 0.36f, 0.1f)
+                drawRoundRect(ink, Offset(px(x) + w / 2, py(0.09f) + w / 2), Size(0.23f * s - w, 0.36f * s - w), CornerRadius(0.1f * s), style = Stroke(w))
+            }
+            drawLine(ink, Offset(px(0.15f), py(0.2f)), Offset(px(0.27f), py(0.2f)), w, StrokeCap.Round)
+            drawLine(ink, Offset(px(0.73f), py(0.2f)), Offset(px(0.85f), py(0.2f)), w, StrokeCap.Round)
+        }
+        Outfit.CAP -> {
+            val board = Path().apply {
+                moveTo(px(0.27f), py(0.02f)); lineTo(px(0.5f), py(-0.06f)); lineTo(px(0.73f), py(0.02f)); lineTo(px(0.5f), py(0.1f)); close()
+            }
+            drawPath(board, ink)
+            rr(ink, 0.38f, 0.03f, 0.24f, 0.08f, 0.03f)
+            drawLine(ink, Offset(px(0.68f), py(0.03f)), Offset(px(0.68f), py(0.15f)), 0.012f * s, StrokeCap.Round)
+            drawCircle(cream, 0.018f * s, Offset(px(0.68f), py(0.16f)))
+        }
+        Outfit.BAND -> {
+            rr(ink, 0.2f, 0.04f, 0.6f, 0.06f, 0.03f)
+            rr(cream, 0.2f, 0.064f, 0.6f, 0.012f, 0.006f)
+            drawLine(ink, Offset(px(0.79f), py(0.07f)), Offset(px(0.88f), py(0.12f)), 0.025f * s, StrokeCap.Round)
+            drawLine(ink, Offset(px(0.79f), py(0.07f)), Offset(px(0.86f), py(0.16f)), 0.025f * s, StrokeCap.Round)
+        }
+        Outfit.COIN -> {
+            drawCircle(Color(0xFFFFD166), 0.06f * s, Offset(px(0.86f), py(0.06f)))
+            drawCircle(ink, 0.06f * s, Offset(px(0.86f), py(0.06f)), style = Stroke(0.016f * s))
+            drawCircle(ink, 0.03f * s, Offset(px(0.86f), py(0.06f)), style = Stroke(0.012f * s))
+        }
+        Outfit.LED -> {
+            drawCircle(ink, 0.04f * s, Offset(px(0.87f), py(0.05f)))
+            drawCircle(Color(0xFF5BFFB0).copy(alpha = 0.7f + 0.3f * sin(t * 2.4f)), 0.027f * s, Offset(px(0.87f), py(0.05f)))
+        }
+        Outfit.NONE -> {}
     }
 }
 

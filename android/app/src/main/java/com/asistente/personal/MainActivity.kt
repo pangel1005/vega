@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.asistente.personal.ui2.VegaDress.load(getSharedPreferences("asistente", MODE_PRIVATE))
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Pantalla completa: sin barras del sistema (aparecen deslizando desde el borde).

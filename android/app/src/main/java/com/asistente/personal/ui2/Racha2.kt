@@ -187,7 +187,13 @@ internal fun RachaSheet2(m: ScreenModel, a: ScreenActions, p: Pal, onClose: () -
             Text("Racha", maxLines = 1, style = Type2.body(20.sp, p.ink, FontWeight.Bold))
             Spacer(Modifier.width(10.dp))
             Text("del gimnasio", maxLines = 1, style = Type2.body(14.sp, p.ink2))
-            Spacer(Modifier.weight(1f))
+            val line = when {
+                s == null -> ""
+                s.today -> "Hoy ya fuiste. ¡Así se hace!"
+                s.count > 0 -> "Llevas ${s.count} día${if (s.count == 1) "" else "s"}: hoy toca seguir"
+                else -> "¿Empezamos la racha hoy?"
+            }
+            VegaSays(Outfit.BAND, p.coral, line, p, Modifier.weight(1f).padding(start = 12.dp, end = 8.dp))
             RoundBtn("cancel", 34.dp, p.tile2, p.ink, onClose, Modifier.testTag("racha-close"))
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

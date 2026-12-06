@@ -73,7 +73,8 @@ internal fun MesaSheet2(m: ScreenModel, a: ScreenActions, p: Pal, onClose: () ->
     val linkOpen = ui.link == LinkStatus.OPEN
     Column(modifier.clip(RoundedCornerShape(34.dp)).background(p.bg).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Mesa", maxLines = 1, style = Type2.body(20.sp, p.ink, FontWeight.Bold), modifier = Modifier.weight(1f))
+            Text("Mesa", maxLines = 1, style = Type2.body(20.sp, p.ink, FontWeight.Bold))
+            VegaSays(Outfit.LED, p.sky, "", p, Modifier.weight(1f).padding(end = 8.dp))
             RoundBtn("cancel", 34.dp, p.tile2, p.ink, onClose, Modifier.testTag("mesa-close"))
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

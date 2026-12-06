@@ -80,7 +80,8 @@ internal fun TableroSheet2(m: ScreenModel, a: ScreenActions, p: Pal, onClose: ()
                     maxLines = 1, style = Type2.body(13.sp, if (overdue > 0) p.readable(p.red) else p.ink2),
                 )
             }
-            Spacer(Modifier.weight(1f))
+            val next = items.orEmpty().filter { it.due > now }.minByOrNull { it.due }
+            VegaSays(Outfit.CAP, p.sun, next?.let { "Lo siguiente: ${it.title}" } ?: "", p, Modifier.weight(1f).padding(start = 12.dp, end = 8.dp))
             RoundBtn("cancel", 34.dp, p.tile2, p.ink, onClose, Modifier.testTag("tablero-close"))
         }
         if (items.isNullOrEmpty()) {

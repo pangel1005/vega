@@ -94,7 +94,7 @@ internal fun AvisosSheet2(m: ScreenModel, a: ScreenActions, p: Pal, onClose: () 
                 if (notes.isEmpty()) "ninguno" else "${notes.size} aviso${if (notes.size == 1) "" else "s"} · ${groups.size} app${if (groups.size == 1) "" else "s"}",
                 maxLines = 1, style = Type2.body(13.sp, p.ink2),
             )
-            Spacer(Modifier.weight(1f))
+            VegaSays(Outfit.NONE, p.coral, "", p, Modifier.weight(1f).padding(end = 10.dp))
             if (notes.isNotEmpty() && canAct) {
                 Text(
                     if (armed) "¿Borrar los ${notes.size}? Toca" else "Borrar todos",

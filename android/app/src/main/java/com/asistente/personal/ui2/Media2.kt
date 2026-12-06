@@ -177,7 +177,7 @@ internal fun MusicScreen2(m: ScreenModel, a: ScreenActions, p: Pal, startWithLyr
                 Box(Modifier.size(8.dp).background(tint, CircleShape))
                 Spacer(Modifier.width(7.dp))
                 Text((if (media.playing) "SONANDO EN " else "EN PAUSA · ") + media.app.uppercase(), maxLines = 1, style = Type2.label(p.ink2))
-                Spacer(Modifier.weight(1f))
+                VegaSays(Outfit.HEADPHONES, tint, "", p, Modifier.weight(1f).padding(horizontal = 12.dp))
                 Text(m.clock, maxLines = 1, style = Type2.num(22.sp, p.ink2))
                 Spacer(Modifier.width(14.dp))
                 if (hasLyrics) {
@@ -302,7 +302,7 @@ internal fun GameScreen2(
                 Box(Modifier.size(8.dp).background(p.red, CircleShape))
                 Spacer(Modifier.width(7.dp))
                 Text("JUGANDO EN " + game.source.uppercase(), maxLines = 1, style = Type2.label(p.ink2))
-                Spacer(Modifier.weight(1f))
+                VegaSays(Outfit.HEADSET, accent, "¡Suerte en la partida!", p, Modifier.weight(1f).padding(horizontal = 12.dp))
                 Text(m.clock, maxLines = 1, style = Type2.num(22.sp, p.ink2))
                 Spacer(Modifier.width(14.dp))
                 RoundBtn("cancel", 36.dp, p.tile2, p.ink, onClose)

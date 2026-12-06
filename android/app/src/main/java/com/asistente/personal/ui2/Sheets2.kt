@@ -111,7 +111,8 @@ internal fun DeckSheet2(m: ScreenModel, a: ScreenActions, p: Pal, secondsLeft: I
                 Text("Ajustes", maxLines = 1, style = Type2.body(20.sp, p.ink, FontWeight.Bold), modifier = Modifier.weight(1f))
                 RoundBtn("cancel", 34.dp, p.tile2, p.ink, onClose)
             }
-            Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(p.tile).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Se desliza si no cabe todo (con la cámara, las filas de abajo no entraban).
+            Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(p.tile).verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("DÓNDE PIENSA VEGA", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(start = 2.dp))
                 Segmented(listOf("En el PC", "En el teléfono"), if (m.brainOnPhone) 1 else 0, p, { a.toggleBrain() }, Modifier.fillMaxWidth())
                 val status = m.brainLabel.removePrefix("IA: ").takeIf { it != "PC" && it != "teléfono" }
@@ -124,9 +125,10 @@ internal fun DeckSheet2(m: ScreenModel, a: ScreenActions, p: Pal, secondsLeft: I
                     Text("CÁMARA", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(start = 2.dp))
                     Segmented(listOf("Frontal", "Trasera"), if (ui.camera.facing == "back") 1 else 0, p, { a.cameraFacing(if (it == 1) "back" else "front") }, Modifier.fillMaxWidth())
                 }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(6.dp))
                 ui.voices.firstOrNull { it.id == ui.voice }?.label?.let { SettingRow("Voz", it, p, p.sky, a.nextVoice) }
                 SettingRow("Toque", m.touchFeel.label, p, p.ink, a.nextTouchFeel)
+                SettingRow("Vega", if (VegaDress.on) "Con accesorios" else "Sin accesorios", p, p.coral) { VegaDress.on = !VegaDress.on }
                 SettingRow("Android", "Abrir ajustes", p, p.ink2, a.openAndroid)
             }
         }

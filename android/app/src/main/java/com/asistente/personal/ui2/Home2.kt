@@ -225,10 +225,14 @@ private fun FaceTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
             }
         }
         }
+        val outfit = if (!VegaDress.on) Outfit.NONE else outfitFor(ui.game != null, ui.study?.phase.let { it != null && it != "idle" }, ui.media?.playing == true)
         Face2(
             mood = x.mood, pulse = m.pulse, pulseAmount = m.pulseAmount, glance = x.glance, ink = ink, night = p.night,
             hot = (ui.telemetry?.gpuTemp ?: 0) >= 78, low = lowBattery(m.battery, m.charging), game = ui.game != null,
             modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 38.dp, bottom = 78.dp),
+            // Se viste según lo que pasa: auriculares al jugar, gafas al estudiar, cascos con la música (y asiente con ella).
+            outfit = outfit,
+            bob = outfit == Outfit.HEADPHONES && x.mood == com.asistente.personal.ui.led.Mood.IDLE,
         )
         // La racha del gimnasio vive en la cara: una llama con los días; al tocarla, Vega en el gimnasio.
         FaceFlame(ui.streak, text, x.onRacha, Modifier.align(Alignment.CenterEnd).padding(end = 6.dp, bottom = 22.dp))

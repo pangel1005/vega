@@ -143,9 +143,14 @@ internal fun StudyScreen2(m: ScreenModel, a: ScreenActions, p: Pal, onClose: () 
             // ── Derecha: lo estudiado y la llama ──
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon2("book", p.ink, 22.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Estudio", maxLines = 1, style = Type2.body(20.sp, p.ink, FontWeight.Bold), modifier = Modifier.weight(1f))
+                    Text("Estudio", maxLines = 1, style = Type2.body(20.sp, p.ink, FontWeight.Bold))
+                    val line = when (s.phase) {
+                        "focus" -> "A concentrarse"
+                        "break" -> "Descansa un poco"
+                        "paused" -> "En pausa"
+                        else -> "¿Empezamos?"
+                    }
+                    VegaSays(Outfit.GLASSES, p.lilac, line, p, Modifier.weight(1f).padding(start = 10.dp, end = 8.dp))
                     RoundBtn("cancel", 34.dp, p.tile2, p.ink, onClose, Modifier.testTag("study-close"))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
