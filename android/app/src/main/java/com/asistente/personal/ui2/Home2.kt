@@ -346,9 +346,10 @@ private fun PcPill(x: LayoutArgs, p: Pal, onPc: () -> Unit) {
         if (notes > 0) {
             Spacer(Modifier.width(7.dp))
             val fresh = ui.pcNotes.any { it.id in ui.freshNotes }
+            val badge = if (fresh) p.coral else p.sun
             Text(
-                "$notes", maxLines = 1, style = Type2.body(11.sp, if (fresh) Color.White else p.ink, FontWeight.Bold),
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (fresh) p.coral else p.sun).clickable(onClick = x.onOpenNotes)
+                "$notes", maxLines = 1, style = Type2.body(11.sp, if (badge.luminance() > 0.3f) Color(0xFF211D17) else Color.White, FontWeight.Bold),
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(badge).clickable(onClick = x.onOpenNotes)
                     .semantics { contentDescription = "Avisos del PC: $notes" }.padding(horizontal = 7.dp, vertical = 1.dp),
             )
         }
