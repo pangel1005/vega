@@ -102,7 +102,8 @@ private fun lookOf(f: Ficha, x: LayoutArgs, p: Pal): FichaLook {
             val overdue = items.orEmpty().count { it.due <= now }
             val value = when {
                 items == null -> "—"
-                next != null -> dueLabel(next.due, now)
+                // En la ficha solo cabe lo corto: «en 3 h», «mañana», «lun 7» (la hora se ve al abrir el tablero).
+                next != null -> dueLabel(next.due, now).substringBefore(" · ").let { if (it.startsWith("mañana")) "mañana" else it }
                 else -> "al día"
             }
             FichaLook(f.label, "cap", p.sun, value, overdue > 0, x.onTablero)
