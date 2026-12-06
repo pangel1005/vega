@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -115,11 +116,11 @@ class RailAndPcTest {
         assertTrue(pcCalm(calm.copy(gpuTemp = null, vramUsed = null, vramTotal = null), false))
     }
 
-    @Test fun whenAllIsWellItSaysSoInsteadOfDrawingFourBars() {
+    @Test fun whenAllIsWellTheChosenTilesTakeThePlaceOfTheFourBars() {
         open(linked())
-        compose.onNodeWithText("PC bien").assertIsDisplayed()
-        compose.onNodeWithText("21 %").assertIsDisplayed()
-        compose.onNodeWithText("GPU 47° · vídeo 5,7 de 8 GB").assertIsDisplayed()
+        // El PC tranquilo cede su hueco a las fichas del inicio (una de ellas, la del PC, con lo justo).
+        compose.onNodeWithTag("fichas").assertIsDisplayed()
+        compose.onNodeWithText("21 % · 47°").assertIsDisplayed()
         compose.onNodeWithText("CPU").assertDoesNotExist()
     }
 

@@ -76,7 +76,7 @@ internal fun studyLook(s: StudyInfo, p: Pal): Pair<String, Color> = when (s.phas
 }
 
 @Composable
-private fun rememberStudyClock(m: ScreenModel, s: StudyInfo?): Long {
+internal fun rememberStudyClock(m: ScreenModel, s: StudyInfo?): Long {
     var now by remember { mutableLongStateOf(m.clockMs()) }
     LaunchedEffect(s?.phase, s?.leftS) {
         while (s?.phase == "focus" || s?.phase == "break") {

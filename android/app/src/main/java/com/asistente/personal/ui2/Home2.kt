@@ -123,7 +123,11 @@ internal fun ColumnScope.HomeLayout2(x: LayoutArgs) {
         Column(Modifier.weight(0.58f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.weight(0.47f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ClockTile(x, p, Modifier.weight(0.46f).fillMaxHeight().cached())
-                PcTile(x, p, Modifier.weight(0.54f).fillMaxHeight().cached())
+                // Mientras el PC va tranquilo, este hueco es de tus fichas (se eligen en «Más»). Si hay un juego o algo se
+                // calienta, vuelven las barras del PC, que enseñan qué sube.
+                val t = x.m.ui.telemetry
+                if (x.m.ui.game != null || (t != null && !pcCalm(t, false))) PcTile(x, p, Modifier.weight(0.54f).fillMaxHeight().cached())
+                else FichasTile(x, p, Modifier.weight(0.54f).fillMaxHeight())
             }
             NowTile(x, p, Modifier.weight(0.53f).fillMaxWidth().cached())
         }

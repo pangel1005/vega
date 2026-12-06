@@ -118,6 +118,9 @@ internal fun DeckSheet2(m: ScreenModel, a: ScreenActions, p: Pal, secondsLeft: I
                 val status = m.brainLabel.removePrefix("IA: ").takeIf { it != "PC" && it != "teléfono" }
                 if (status != null) Text(status, maxLines = 1, style = Type2.body(12.sp, p.readable(p.sun), FontWeight.SemiBold), modifier = Modifier.padding(start = 2.dp))
                 Spacer(Modifier.height(4.dp))
+                Text("FICHAS DEL INICIO · HASTA 4", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(start = 2.dp))
+                FichasPicker(p, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
                 Text("TEMA", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(start = 2.dp))
                 Segmented(listOf("Auto", "Día", "Noche"), ThemeMode.mode, p, { ThemeMode.mode = it }, Modifier.fillMaxWidth())
                 if (ui.camera.available) {

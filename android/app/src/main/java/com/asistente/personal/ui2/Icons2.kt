@@ -118,6 +118,33 @@ internal fun DrawScope.icon2(name: String, c: Color) {
             line(9f, 17f, 9f, 5f); line(9f, 5f, 19f, 3.5f); line(19f, 3.5f, 19f, 15f)
             drawCircle(c, 2.8f * u, o(6.5f, 17.5f)); drawCircle(c, 2.8f * u, o(16.5f, 15.5f))
         }
+        "cap" -> {
+            // Un birrete: el tablero y la copa, con su borla.
+            tri(2.5f, 9f, 12f, 4.5f, 21.5f, 9f, 12f, 13.5f, fill = false)
+            line(6.5f, 11f, 6.5f, 16f)
+            drawArc(c, 0f, 180f, false, o(6.5f, 12f), Size(11f * u, 7f * u), style = st)
+            line(19.5f, 10f, 19.5f, 15f)
+        }
+        "flame" -> {
+            val f = Path().apply {
+                moveTo(12f * u, 3f * u)
+                cubicTo(13f * u, 7f * u, 18.5f * u, 9.5f * u, 18.5f * u, 14.5f * u)
+                cubicTo(18.5f * u, 18.5f * u, 15.5f * u, 21f * u, 12f * u, 21f * u)
+                cubicTo(8.5f * u, 21f * u, 5.5f * u, 18.5f * u, 5.5f * u, 14.5f * u)
+                cubicTo(5.5f * u, 11.5f * u, 7.5f * u, 10f * u, 8.5f * u, 8f * u)
+                cubicTo(9.5f * u, 10f * u, 10.5f * u, 10.5f * u, 11f * u, 10.5f * u)
+                cubicTo(11f * u, 8f * u, 10.5f * u, 5.5f * u, 12f * u, 3f * u)
+                close()
+            }
+            drawPath(f, c, style = st)
+        }
+        "chip" -> {
+            drawRoundRect(c, o(6f, 6f), Size(12f * u, 12f * u), CornerRadius(2.5f * u), style = st)
+            drawRoundRect(c, o(9.5f, 9.5f), Size(5f * u, 5f * u), CornerRadius(1f * u))
+            for (k in floatArrayOf(9.5f, 14.5f)) {
+                line(k, 2.5f, k, 6f); line(k, 18f, k, 21.5f); line(2.5f, k, 6f, k); line(18f, k, 21.5f, k)
+            }
+        }
         "pad" -> {
             drawRoundRect(c, o(2f, 7f), Size(20f * u, 11f * u), CornerRadius(5.5f * u), style = st)
             line(7f, 10.5f, 7f, 14.5f); line(5f, 12.5f, 9f, 12.5f)
