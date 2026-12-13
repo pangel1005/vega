@@ -8,6 +8,9 @@ La escena de OBS («Vega»: la escena «Camara» con la ventana de scrcpy) vive 
 sola en la carpeta de OBS cada vez que se enciende la cámara si falta o está mal. Antes se creó una vez a
 mano desde la app de Claude, que la guardó en su carpeta privada: OBS, abierto por Vega o por ti, no la
 veía y emitía una escena vacía. Si OBS ya está abierto con otra escena, se reinicia con la buena.
+
+Si está instalada la cámara propia «Vega (teléfono)» (camera/vegacam), se usa esa: la imagen va del teléfono a
+la cámara sin ventana de scrcpy ni OBS (ver server/device/vcam.py).
 """
 
 from __future__ import annotations
@@ -23,7 +26,10 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from server.device.vcam import PhoneFeed
 
 log = logging.getLogger(__name__)
 
@@ -198,7 +204,9 @@ class CameraController:
         keep_obs: bool = True,
         obs_home: Path | None = None,
         obs_template: Path = OBS_TEMPLATE,
+        feed: PhoneFeed | None = None,
     ) -> None:
+        self._feed = feed  # la cámara propia: si está, no hacen falta ni la ventana de scrcpy ni OBS
         self._home = obs_home if obs_home is not None else default_obs_home()
         self._template = obs_template
         self._adb = adb
@@ -219,8 +227,15 @@ class CameraController:
 
     @property
     def available(self) -> bool:
-        """¿Están instalados scrcpy y OBS? Sin ellos no hay cámara."""
+        """¿Hay cámara? La propia, o scrcpy y OBS instalados."""
+        if self._feed is not None:
+            return True
         return self._scrcpy is not None and (self._obs_dir / "obs64.exe").exists()
+
+    @property
+    def name(self) -> str:
+        """La cámara que hay que elegir en Discord, el navegador, etc."""
+        return "Vega (teléfono)" if self._feed is not None else "OBS Virtual Camera"
 
     def _running(self, image: str) -> bool:
         try:
@@ -237,6 +252,8 @@ class CameraController:
         return image.lower() in str(out).lower()
 
     def is_on(self) -> bool:
+        if self._feed is not None:
+            return self._feed.is_on()
         return self._running("scrcpy.exe")
 
     def adjust(self, torch: bool | None = None, zoom: float | None = None) -> None:
@@ -248,13 +265,16 @@ class CameraController:
 
     def start(self, facing: Facing | None = None) -> None:
         """Enciende la cámara (o la cambia de trasera a frontal). Bloquea unos segundos: llamar en un hilo."""
-        if not self.available or self._scrcpy is None:
+        if not self.available or (self._feed is None and self._scrcpy is None):
             raise RuntimeError(
                 "Faltan scrcpy u OBS Studio (winget install Genymobile.scrcpy OBSProject.OBSStudio)."
             )
         if facing is not None:
             self.facing = facing
         self._kill("scrcpy.exe")
+        if self._feed is not None:
+            self._feed.start(self.facing, self._size, self._rotate, self.zoom, self.torch)
+            return
         env = {**os.environ, "ADB": self._adb}
         args = [
             str(self._scrcpy),
@@ -314,6 +334,9 @@ class CameraController:
                 mark.unlink(missing_ok=True)
 
     def stop(self) -> None:
+        if self._feed is not None:
+            self._feed.stop()
+            return
         self._kill("scrcpy.exe")
         if self._keep_obs:
             log.info("Cámara del teléfono apagada (OBS se queda en la bandeja)")
@@ -350,14 +373,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("action", choices=["on", "off", "status"])
     parser.add_argument("--facing", choices=["front", "back"])
     args = parser.parse_args(argv)
+    from server.device.vcam import make_feed
+
     cam = load_settings().camera
+    adb = find_adb() or "adb"
+    feed = make_feed(adb, find_scrcpy()) if cam.backend != "obs" else None
     ctl = CameraController(
-        find_adb() or "adb", rotate=cam.rotate, size=cam.size, facing=cam.facing, keep_obs=cam.keep_obs
+        adb, rotate=cam.rotate, size=cam.size, facing=cam.facing, keep_obs=cam.keep_obs, feed=feed
     )
     if args.action == "on":
         ctl.start(args.facing)
         side = "frontal" if ctl.facing == "front" else "trasera"
-        print(f"Cámara {side} encendida: elige «OBS Virtual Camera».")
+        print(f"Cámara {side} encendida: elige «{ctl.name}».")
+        if feed is not None:  # la imagen la pasa este proceso: se queda abierto hasta Ctrl+C
+            try:
+                while ctl.is_on():
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                ctl.stop()
     elif args.action == "off":
         ctl.stop()
         print("Cámara apagada.")

@@ -15,10 +15,11 @@ from server.core.config import ROOT, ConfigError, Settings, load_settings
 from server.core.logs import setup_logging
 from server.core.maintenance import Maintenance
 from server.core.token import load_or_create_token
-from server.device.camera import CameraController
+from server.device.camera import CameraController, find_scrcpy
 from server.device.media import MediaWatcher
 from server.device.notifications import NotificationReader
 from server.device.usb import UsbWatcher, find_adb
+from server.device.vcam import make_feed
 from server.device.wake import detect as wake_target
 from server.speech.base import SttUnavailable
 from server.speech.tts import KokoroTTS, PiperTTS, TtsUnavailable, VoiceRouter
@@ -124,13 +125,14 @@ def main() -> int:
     token = load_or_create_token()
     usb = build_usb_watcher(settings, token)
     cam = settings.camera
+    adb = settings.device.adb_path or find_adb() or "adb"
+    # La cámara propia «Vega (teléfono)», si está instalada; si no, la de OBS.
+    feed = make_feed(adb, find_scrcpy()) if cam.enabled and cam.backend != "obs" else None
+    if feed is not None:
+        log.info("Cámara: la propia «Vega (teléfono)», sin OBS")
     camera = (
         CameraController(
-            settings.device.adb_path or find_adb() or "adb",
-            rotate=cam.rotate,
-            size=cam.size,
-            facing=cam.facing,
-            keep_obs=cam.keep_obs,
+            adb, rotate=cam.rotate, size=cam.size, facing=cam.facing, keep_obs=cam.keep_obs, feed=feed
         )
         if cam.enabled
         else None

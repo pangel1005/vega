@@ -124,6 +124,9 @@ class CameraSettings(_Section):
     # y al encenderla otra vez la imagen vuelve sola. Con false se cierra todo, pero esos programas se quedan
     # con el logotipo de OBS hasta que vuelvas a elegir la cámara en ellos.
     keep_obs: bool = True
+    # «auto»: la cámara propia «Vega (teléfono)» si está instalada (camera/vegacam), y si no, OBS.
+    # «obs»: siempre OBS (la ventana de scrcpy y «OBS Virtual Camera»).
+    backend: Literal["auto", "obs"] = "auto"
 
 
 class LoggingSettings(_Section):

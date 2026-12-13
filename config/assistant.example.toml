@@ -162,6 +162,9 @@ size = "1280x720"  # tamaño de la imagen que ven los programas
 # otra vez la imagen vuelve sola. false = se cierra todo, pero esos programas se quedan con el logotipo de OBS
 # hasta que vuelvas a elegir la cámara en ellos.
 keep_obs = true
+# «auto»: si está instalada la cámara propia «Vega (teléfono)» (camera/vegacam/install.ps1, como
+# administrador), se usa esa, sin ventana de scrcpy ni OBS. «obs»: siempre OBS.
+backend = "auto"
 
 [intents]
 # Entender por significado: además de las frases exactas, Vega entiende «apágame la compu» o «súbele a la
