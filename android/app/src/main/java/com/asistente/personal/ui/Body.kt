@@ -66,6 +66,22 @@ fun keyState(action: com.asistente.personal.net.DeckAction, media: com.asistente
 /** Batería a punto de acabarse y sin cargador. */
 fun lowBattery(battery: Int, charging: Boolean): Boolean = battery in 0..15 && !charging
 
+/** Cómo va de temperatura la batería del teléfono (enchufado al PC todo el día). */
+enum class BatteryHeat { OK, WARM, HOT }
+
+/**
+ * La batería según su temperatura: templada desde 40 °C y caliente desde 45 °C (por encima de eso no conviene cargar una
+ * batería de litio), o si Android dice que se ha sobrecalentado. Para no ir y venir por un grado, solo se vuelve atrás
+ * con 2 °C de margen (de caliente a templada por debajo de 43 °C; de templada a bien por debajo de 38 °C).
+ */
+fun batteryHeat(tempC: Int?, overheat: Boolean, before: BatteryHeat): BatteryHeat = when {
+    overheat -> BatteryHeat.HOT
+    tempC == null -> BatteryHeat.OK
+    tempC >= 45 || before == BatteryHeat.HOT && tempC >= 43 -> BatteryHeat.HOT
+    tempC >= 40 || before != BatteryHeat.OK && tempC >= 38 -> BatteryHeat.WARM
+    else -> BatteryHeat.OK
+}
+
 /** El próximo aviso que no es un temporizador (una alarma o un recordatorio): qué es y cuándo, en hora real (ms desde 1970). */
 data class NextAlert(val text: String, val atMs: Long)
 

@@ -226,7 +226,8 @@ private fun FaceTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
                 )
                 Face2(
                     mood = x.mood, pulse = m.pulse, pulseAmount = m.pulseAmount, glance = x.glance, ink = ink, night = p.night,
-                    hot = (ui.telemetry?.gpuTemp ?: 0) >= 78, low = lowBattery(m.battery, m.charging), game = ui.game != null,
+                    hot = (ui.telemetry?.gpuTemp ?: 0) >= 78 || m.batteryHeat == com.asistente.personal.ui.BatteryHeat.HOT,
+                    low = lowBattery(m.battery, m.charging), game = ui.game != null,
                     modifier = Modifier.fillMaxSize().padding(start = 6.dp, end = 10.dp, top = faceTop, bottom = 6.dp),
                     // Se viste según lo que pasa: auriculares al jugar, gafas al estudiar, cascos con la música (y asiente con ella).
                     outfit = outfit,

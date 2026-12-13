@@ -100,6 +100,8 @@ sealed interface Action {
     data class StreakDay(val day: String, val on: Boolean, val isToday: Boolean) : Action
     data class Sent(val text: String) : Action
     data class LocalError(val text: String) : Action
+    /** Un aviso del propio teléfono (p. ej. «el teléfono está caliente»): sale en lo que dice Vega. */
+    data class LocalNotice(val text: String, val ok: Boolean) : Action
     data class ConfirmExpired(val nonce: String) : Action
     data class NoticeExpired(val seq: Int) : Action
     data class Telemetry(val data: com.asistente.personal.net.Telemetry, val at: Long) : Action
@@ -159,6 +161,7 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
     }
     is Action.Sent -> s.push(Role.USER, action.text)
     is Action.LocalError -> s.push(Role.ERROR, action.text).notify(action.text, ok = false)
+    is Action.LocalNotice -> s.notify(action.text, action.ok, reminder = true) // un aviso que se lee con calma, sin cara de «hecho»
     is Action.ConfirmExpired -> if (s.pending?.nonce == action.nonce) s.copy(pending = null) else s
     is Action.NoticeExpired -> if (s.notice?.seq == action.seq) s.copy(notice = null) else s
     is Action.Telemetry -> s.copy(telemetry = action.data, telemetryAt = action.at)

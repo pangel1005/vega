@@ -119,6 +119,9 @@ data class ScreenModel(
     val touchFeel: TouchFeel = TouchFeel.SOFT,
     /** Dormida a mano (botón o «duérmete»): pantalla de noche hasta que se toca. */
     val sleeping: Boolean = false,
+    /** Temperatura de la batería (°C, null si no se sabe) y si está templada o caliente. */
+    val batteryTemp: Int? = null,
+    val batteryHeat: BatteryHeat = BatteryHeat.OK,
 )
 
 class ScreenActions(

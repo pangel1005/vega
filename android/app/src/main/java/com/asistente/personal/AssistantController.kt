@@ -896,12 +896,34 @@ class AssistantController(context: Context) {
     var usbPlugged by mutableStateOf(true)
         private set
 
+    /** Temperatura de la batería en °C (null si el teléfono no la da) y cómo va: templada, caliente… */
+    var batteryTemp by mutableStateOf<Int?>(null)
+        private set
+    var batteryHeat by mutableStateOf(com.asistente.personal.ui.BatteryHeat.OK)
+        private set
+
     private fun readBattery() {
         val bm = batteryManager ?: return
         battery = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 } ?: -1
         charging = bm.isCharging
         val sticky = appContext.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
         usbPlugged = ((sticky?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) and android.os.BatteryManager.BATTERY_PLUGGED_USB) != 0
+        // El teléfono vive enchufado: si la batería se calienta, Vega lo dice y baja el brillo (la pantalla es lo que más calienta).
+        val raw = sticky?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+        val temp = if (raw == Int.MIN_VALUE) null else Math.round(raw / 10f)
+        val overheat = sticky?.getIntExtra(android.os.BatteryManager.EXTRA_HEALTH, 0) == android.os.BatteryManager.BATTERY_HEALTH_OVERHEAT
+        batteryTemp = temp
+        val heat = com.asistente.personal.ui.batteryHeat(temp, overheat, batteryHeat)
+        if (heat != batteryHeat) {
+            val degrees = temp?.let { " ($it °C)" } ?: ""
+            when {
+                heat == com.asistente.personal.ui.BatteryHeat.HOT ->
+                    dispatch(Action.LocalNotice("El teléfono está caliente$degrees. Bajo el brillo hasta que se enfríe.", ok = true))
+                batteryHeat == com.asistente.personal.ui.BatteryHeat.HOT ->
+                    dispatch(Action.LocalNotice("El teléfono ya se ha enfriado$degrees. Vuelvo al brillo normal.", ok = true))
+            }
+            batteryHeat = heat
+        }
     }
 
     /** Un toque muy corto: ha llegado una notificación del PC. */

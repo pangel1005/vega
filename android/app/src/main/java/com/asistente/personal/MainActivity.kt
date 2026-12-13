@@ -85,7 +85,15 @@ class MainActivity : ComponentActivity() {
 
         controller = VegaRuntime.controller(applicationContext)
         takeToken(intent)
-        setContent { AssistantScreen(controller, ::openAndroid, ::dimScreen) }
+        setContent {
+            AssistantScreen(controller, ::openAndroid, ::dimScreen)
+            // La batería caliente baja el brillo; al enfriarse, vuelve el de siempre.
+            val hot = controller.batteryHeat == com.asistente.personal.ui.BatteryHeat.HOT
+            androidx.compose.runtime.LaunchedEffect(hot) {
+                heatDim = hot
+                applyBrightness()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -140,6 +148,9 @@ class MainActivity : ComponentActivity() {
 
     private var sleepDim = false
 
+    /** Con la batería caliente, la pantalla baja a un brillo fijo y suave hasta que se enfría. */
+    private var heatDim = false
+
     /** Con Vega dormida (PC apagado) la pantalla baja casi al mínimo; al despertar, vuelve a la normal. */
     private fun dimScreen(dim: Boolean) {
         sleepDim = dim
@@ -150,6 +161,7 @@ class MainActivity : ComponentActivity() {
         window.attributes = window.attributes.apply {
             screenBrightness = when {
                 sleepDim -> 0.02f
+                heatDim -> 0.2f
                 else -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             }
         }
@@ -242,6 +254,8 @@ private fun AssistantScreen(c: AssistantController, openAndroid: () -> Unit, sle
             micOn = c.micOn,
             battery = c.battery,
             charging = c.charging,
+            batteryTemp = c.batteryTemp,
+            batteryHeat = c.batteryHeat,
             usbPlugged = c.usbPlugged,
             wallpaperThumbs = c.wallpaperThumbs,
             updateAvailable = c.updateAvailable,

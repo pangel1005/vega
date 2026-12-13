@@ -99,17 +99,27 @@ internal fun StatusRail2(m: ScreenModel, p: Pal, modifier: Modifier = Modifier) 
                 }
             }
         }
-        BatteryMark(m.battery, m.charging, p)
+        BatteryMark(m.battery, m.charging, m.batteryTemp, m.batteryHeat, p)
     }
 }
 
 /** La batería del teléfono: una pila que se vacía, un rayo si carga y el número. */
 @Composable
-private fun BatteryMark(level: Int, charging: Boolean, p: Pal) {
+private fun BatteryMark(level: Int, charging: Boolean, temp: Int?, hotness: com.asistente.personal.ui.BatteryHeat, p: Pal) {
     val f = if (level >= 0) level / 100f else null
-    val color = heat(p, f ?: 0f, if (charging) p.mint else p.lilac, invert = true)
+    // Templada, la pila se pone ámbar; caliente, roja (y debajo se ve la temperatura en vez del porcentaje).
+    val warm = hotness != com.asistente.personal.ui.BatteryHeat.OK
+    val heatColor = if (hotness == com.asistente.personal.ui.BatteryHeat.HOT) p.red else p.sun
+    val color = if (warm) heatColor else heat(p, f ?: 0f, if (charging) p.mint else p.lilac, invert = true)
     Column(
-        Modifier.semantics { contentDescription = "Batería del teléfono " + (if (level >= 0) "$level %" else "sin datos") + if (charging) ", cargando" else "" },
+        Modifier.semantics {
+            contentDescription = "Batería del teléfono " + (if (level >= 0) "$level %" else "sin datos") + (if (charging) ", cargando" else "") +
+                (temp?.let { ", $it grados" } ?: "") + when (hotness) {
+                    com.asistente.personal.ui.BatteryHeat.HOT -> ", caliente"
+                    com.asistente.personal.ui.BatteryHeat.WARM -> ", templada"
+                    else -> ""
+                }
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Canvas(Modifier.size(width = 16.dp, height = 26.dp)) {
@@ -135,6 +145,11 @@ private fun BatteryMark(level: Int, charging: Boolean, p: Pal) {
                 drawPath(bolt, if (p.night) Color.White else p.ink)
             }
         }
-        Text(if (level >= 0) "$level" else "–", maxLines = 1, style = Type2.body(12.sp, p.ink2, FontWeight.SemiBold).copy(textAlign = TextAlign.Center), modifier = Modifier.padding(top = 3.dp))
+        val label = when {
+            warm && temp != null -> "$temp°"
+            level >= 0 -> "$level"
+            else -> "–"
+        }
+        Text(label, maxLines = 1, style = Type2.body(12.sp, if (warm) p.readable(heatColor) else p.ink2, FontWeight.SemiBold).copy(textAlign = TextAlign.Center), modifier = Modifier.padding(top = 3.dp))
     }
 }
