@@ -363,6 +363,13 @@ class PhoneControl(_Msg):
     command: PhoneCommandName
 
 
+class Announce(_Msg):
+    """Un programa del PC (la app de escritorio o Claude por MCP) pide que Vega diga algo en el teléfono."""
+
+    type: Literal["announce"] = "announce"
+    text: str = Field(min_length=1, max_length=500)
+
+
 class ReloadActions(_Msg):
     """Vuelve a leer config/actions.toml (la app del PC lo edita) y reparte los botones."""
 
@@ -442,6 +449,7 @@ AnyClientMessage = (
     | PhoneState
     | PhoneControl
     | ReloadActions
+    | Announce
     | ReloadCar
     | MaintenanceRequest
 )

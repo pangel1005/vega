@@ -34,6 +34,7 @@ from server.ws.protocol import (
     ActionConfirm,
     ActionRequest,
     ActionResultEvent,
+    Announce,
     Attention,
     Brain,
     CameraSet,
@@ -84,6 +85,8 @@ from server.ws.protocol import (
 log = logging.getLogger(__name__)
 
 # Lo que pasa en el teléfono y se ve también en la app del PC.
+SAID_ON_PHONE = "Vega lo ha dicho en el teléfono."
+NO_PHONE = "El teléfono no está conectado."
 MIRRORED = (StateEvent, TranscriptEvent, TokenEvent, DoneEvent, ErrorEvent, ConfirmEvent, ActionResultEvent)
 
 HELLO_TIMEOUT_S = 5.0
@@ -369,6 +372,10 @@ def register_ws(
                         await orchestrator.import_memory(msg)
                     elif isinstance(msg, PhoneState) and hub is not None and role == "phone":
                         await hub.set_phone_state(msg)
+                    elif isinstance(msg, Announce) and hub is not None and desktop:
+                        said = await hub.announce(msg.text)
+                        text = SAID_ON_PHONE if said else NO_PHONE
+                        await emit(ActionResultEvent(id="announce", ok=said, message=text))
                     elif isinstance(msg, PhoneControl) and hub is not None and desktop:
                         await hub.control_phone(msg.command)
                     elif isinstance(msg, ReloadActions) and actions is not None and desktop:

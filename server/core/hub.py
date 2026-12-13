@@ -231,6 +231,20 @@ class Hub:
             )  # sin el texto: lo dijiste en voz alta
         return len(due)
 
+    async def announce(self, text: str) -> bool:
+        """Vega dice un texto en el teléfono (sale como aviso y en voz alta). False si no hay teléfono."""
+        said = False
+        for client in self._with_role("phone"):
+            greet = getattr(client, "greet", None)
+            if greet is None:
+                continue
+            try:
+                await greet(text)
+                said = True
+            except Exception:
+                log.exception("No pude decir el aviso en el teléfono")
+        return said
+
     async def send_morning(self) -> bool:
         """Buenos días automáticos: a su hora, o al conectarse el teléfono poco después. True si se dieron."""
         if self._morning is None or self._briefing is None or not self._clients:
