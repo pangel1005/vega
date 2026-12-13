@@ -80,6 +80,16 @@ if (-not (Get-ChildItem (Join-Path $root 'android\app\libs') -Filter 'sherpa-onn
     if ($LASTEXITCODE -ne 0) { throw 'No pude bajar la librería sherpa-onnx.' }
 }
 
+# El aspecto «Cristal» está hecho con Flutter (vega_flutter/): hace falta su kit y preparar el módulo antes de compilar.
+$flutter = @((Get-Command flutter -ErrorAction SilentlyContinue).Source, (Join-Path $env:USERPROFILE 'flutter\bin\flutter.bat')) |
+    Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if (-not $flutter) { throw 'Falta Flutter: descomprímelo en %USERPROFILE%\flutter (https://docs.flutter.dev/install).' }
+Push-Location (Join-Path $root 'vega_flutter')
+try {
+    & $flutter pub get
+    if ($LASTEXITCODE -ne 0) { throw 'flutter pub get falló en vega_flutter.' }
+} finally { Pop-Location }
+
 $variant = if ($DebugBuild) { 'Debug' } else { 'Release' }
 Write-Host "Compilando ($variant)... la primera vez tarda varios minutos (baja Gradle y las librerías)."
 Push-Location (Join-Path $root 'android')

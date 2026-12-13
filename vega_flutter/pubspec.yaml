@@ -1,0 +1,32 @@
+name: vega_flutter
+description: "La pantalla de Vega con aspecto «Cristal» (estilo iOS), dibujada con Flutter dentro de la app de Android."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Los símbolos de estilo iOS (licencia MIT).
+  cupertino_icons: ^1.0.8
+  cupertino_ui: ^1.1.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: false
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+
+  # Lo que hace falta para meter este módulo en la app de Android (ver `android/settings.gradle.kts`).
+  module:
+    androidX: true
+    androidPackage: com.asistente.personal.vega_flutter
+    iosBundleIdentifier: com.asistente.personal.vegaFlutter

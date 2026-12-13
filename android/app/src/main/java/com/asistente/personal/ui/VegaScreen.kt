@@ -50,6 +50,7 @@ import com.asistente.personal.ui2.GameScreen2
 import com.asistente.personal.ui2.Grow
 import com.asistente.personal.ui2.GymScreen2
 import com.asistente.personal.ui2.HomeLayout2
+import com.asistente.personal.ui2.ActionEditor2
 import com.asistente.personal.ui2.LocalRailInset
 import com.asistente.personal.ui2.MesaSheet2
 import com.asistente.personal.ui2.MusicScreen2
@@ -60,6 +61,9 @@ import com.asistente.personal.ui2.TableroSheet2
 import com.asistente.personal.ui2.palFor
 import com.asistente.personal.ui3.Aspect
 import com.asistente.personal.ui3.CristalEdge
+import com.asistente.personal.ui3.CristalFlutter
+import com.asistente.personal.ui3.CristalNav
+import com.asistente.personal.ui3.VegaFlutter
 import com.asistente.personal.ui3.CristalHome
 import com.asistente.personal.ui3.CristalMore
 import com.asistente.personal.ui3.CristalSheet
@@ -346,11 +350,14 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
 
     // Aspecto «Cristal» (como iOS): un fondo de pantalla detrás del cristal y la hoja de ajustes que empuja el inicio atrás.
     val cristal = Aspect.cristal
+    // Con Flutter (en el teléfono) lo dibuja Flutter entero; en las pruebas, la versión de Compose.
+    val flutter = cristal && VegaFlutter.available
+    var editing by remember { mutableStateOf<String?>(null) }
     val ios = iosFor(m.clock)
     val backdrop = rememberBackdrop()
-    val pushed by animateFloatAsState(if (cristal && showMore) 1f else 0f, Springs.smooth(), label = "empujar")
+    val pushed by animateFloatAsState(if (cristal && !flutter && showMore) 1f else 0f, Springs.smooth(), label = "empujar")
     Box(modifier.fillMaxSize().background(if (cristal) Color.Black else pal.bg)) {
-        if (cristal) {
+        if (cristal && !flutter) {
             val tint = when {
                 ui.game != null -> m.gameAccent
                 ui.media != null -> m.mediaAccent
@@ -369,9 +376,34 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                 }
             },
         ) {
+            if (flutter) {
+                // Flutter ocupa toda la pantalla (dibuja su propio fondo) y deja libre la franja del riel.
+                val railInset = LocalRailInset.current?.value ?: 0f
+                CristalFlutter(
+                    LayoutArgs(
+                        m, a, mood, glance, elapsed, secondsLeft, canAct, press,
+                        onMore = {
+                            look(0.6f, 1f)
+                            showMore = true
+                        },
+                        onChat = { if (recentChat(ui.messages).isNotEmpty()) showChat = true },
+                        onOpenMusic = { showMusic = true },
+                        onOpenGame = { showGame = true },
+                        onMesa = { showMesa = true },
+                        onTablero = { showTablero = true },
+                        onRacha = { showRacha = true },
+                        onStudy = { showStudy = true },
+                        onExpenses = { showExpenses = true },
+                        onOpenNotes = { showAvisos = true },
+                        confirmFraction = null,
+                    ),
+                    CristalNav(showMore, { showMore = it }, { editing = it }, railInset, sleepFade),
+                    Modifier.fillMaxSize(),
+                )
+            }
             // El riel de estado vive en la franja que deja el hueco de la cámara.
             RailHost(m)
-            Column(
+            if (!flutter) Column(
                 Modifier.fillMaxSize().safeDrawingPadding()
                     .then(LocalRailInset.current?.let { Modifier.padding(end = it) } ?: Modifier)
                     .padding(10.dp),
@@ -505,7 +537,16 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
             }
         }
         // La hoja de ajustes del aspecto «Cristal» va fuera del inicio: el inicio se encoge detrás y ella no.
-        if (cristal && sleepFade == 0f) {
+        // Editar un botón (mantenerlo pulsado en Flutter): el mismo cuadro que en «Vega viva».
+        editing?.let { id ->
+            val act = ui.actions.firstOrNull { it.id == id }
+            if (act == null) editing = null
+            else ActionEditor2(act, pal, onDismiss = { editing = null }) { label, color, confirm ->
+                a.editAction(act.id, label, color, confirm)
+                editing = null
+            }
+        }
+        if (cristal && !flutter && sleepFade == 0f) {
             CristalEdge(mood, Modifier.fillMaxSize())
             CristalSheet(showMore, ios, backdrop, onClose = { showMore = false }) {
                 CristalMore(m, a, ios, secondsLeft, canAct, onClose = { showMore = false })

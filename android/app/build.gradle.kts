@@ -51,6 +51,8 @@ kotlin {
 }
 
 dependencies {
+    // El aspecto «Cristal» (vega_flutter/).
+    implementation(project(":flutter"))
     val composeBom = platform("androidx.compose:compose-bom:2026.08.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
