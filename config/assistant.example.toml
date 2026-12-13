@@ -114,6 +114,9 @@ friends = true
 # tiempo y tus estadísticas. Rocket League trae su API desactivada: pon PacketSendRate=10 en
 # <instalación>/TAGame/Config/DefaultStatsAPI.ini y reinicia el juego (tools/rocket_league_stats.py lo hace).
 match = true
+# «Jugadas»: tus últimos clips de NVIDIA (Vídeos\NVIDIA) en el teléfono, con una miniatura que ffmpeg saca con la
+# CPU; al tocar uno se reproduce en el PC. El vídeo no sale del PC.
+clips = true
 rocket_port = 49123
 # Forza Horizon: activa «Data Out» en los ajustes del juego con IP 127.0.0.1 y este puerto UDP.
 forza_port = 5300

@@ -42,6 +42,7 @@ from server.core.telegram import (
 from server.device.audio_capture import SpotifyTap
 from server.device.audio_meter import AudioMeter
 from server.device.camera import CameraController
+from server.device.clips import ClipShelf
 from server.device.cs2 import Cs2State, cfg_installed, load_token
 from server.device.forza import ForzaTelemetry
 from server.device.games import GameWatcher, epic_manifests, steam_id64, steam_libraries, steam_root
@@ -74,6 +75,7 @@ from server.tools.actions import ActionRunner
 from server.tools.app_icons import AppIcons
 from server.web import (
     register_app_icons,
+    register_clip_thumbs,
     register_game_art,
     register_gsi,
     register_home,
@@ -295,6 +297,8 @@ def create_app(
         spectrum=SpotifyTap().poll if media is not None and settings.media.spectrum else None,
         morning=morning,
         briefing=skills.briefing_text,
+        # Sin «media» (pruebas) no hay nada del PC que mirar.
+        clips=ClipShelf(cache=ROOT / "data" / "clips") if media and settings.games.clips else None,
     )
 
     bridge = telegram
@@ -439,6 +443,7 @@ def create_app(
         register_app_icons(app, app_icons)
     register_media_art(app, hub.media_art)
     register_game_art(app, hub.game_art)
+    register_clip_thumbs(app, hub.clip_thumb)
     if desk is not None:
         register_wallpaper_art(app, desk.wallpaper_thumbnail)
     if cs2_state:

@@ -16,6 +16,7 @@ from datetime import date, datetime
 from typing import Protocol
 
 from server.core.morning import Morning
+from server.device.clips import ClipShelf
 from server.device.games import Game, GameWatcher
 from server.device.match import Match
 from server.device.media import Command, MediaWatcher, NowPlaying
@@ -28,6 +29,8 @@ from server.skills.streak import GymLog
 from server.skills.study import StudyCoach
 from server.ws.protocol import (
     CategoryTotalInfo,
+    ClipItem,
+    ClipsEvent,
     ExpenseItemInfo,
     ExpensesEvent,
     GameEvent,
@@ -101,7 +104,10 @@ class Hub:
         expenses: ExpenseBook | None = None,
         morning: Morning | None = None,
         briefing: Callable[[], str] | None = None,
+        clips: ClipShelf | None = None,
     ) -> None:
+        self._clips = clips  # tus jugadas (clips de NVIDIA)
+        self._clips_sent: ClipsEvent | None = None
         self._morning = morning  # los buenos días automáticos: a qué hora y qué días
         self._briefing = briefing  # el texto del resumen del día
         self._expenses = expenses  # los gastos (y los consumos que avisa el banco)
@@ -146,6 +152,7 @@ class Hub:
         self._game_known = False  # y el juego
         self._notes_sent = None  # y las notificaciones
         self._tasks_sent = None  # y las entregas
+        self._clips_sent = None  # y tus clips
         self._streak_sent = None  # y la racha
         self._study_sent = None  # y el modo estudio
         self._expenses_sent = None  # y los gastos
@@ -505,6 +512,31 @@ class Hub:
         self._streak_sent = event
         await self.broadcast("phone", event)
 
+    def _clips_event(self) -> ClipsEvent:
+        assert self._clips is not None
+        return ClipsEvent(
+            items=[
+                ClipItem(id=c.id, game=c.game, at=c.at.timestamp(), mb=round(c.size / 1_000_000))
+                for c in self._clips.clips()
+            ]
+        )
+
+    async def send_clips(self, force: bool = False) -> None:
+        """Manda al teléfono la lista de clips si cambió (la carpeta se mira como mucho cada 30 s)."""
+        if self._clips is None or not self._with_role("phone"):
+            return
+        event = await asyncio.to_thread(self._clips_event)
+        if not force and event == self._clips_sent:
+            return
+        self._clips_sent = event
+        await self.broadcast("phone", event)
+
+    def clip_thumb(self, clip: str) -> bytes | None:
+        return self._clips.thumb(clip) if self._clips is not None else None
+
+    async def play_clip(self, clip: str) -> bool:
+        return self._clips is not None and await asyncio.to_thread(self._clips.play, clip)
+
     async def streak(self, action: str, day: str | None = None) -> None:
         """Lo que pide la hoja «Racha» del teléfono: encender o apagar un día (hoy si no se dice)."""
         if self._gym is not None and action in ("light", "out"):
@@ -662,6 +694,10 @@ class Hub:
                 await self.send_streak()
             except Exception:
                 log.exception("Fallo al leer la racha")
+            try:
+                await self.send_clips()
+            except Exception:
+                log.exception("Fallo al leer los clips")
             try:
                 await self.send_study()
             except Exception:

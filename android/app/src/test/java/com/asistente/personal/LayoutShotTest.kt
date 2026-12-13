@@ -157,6 +157,23 @@ class LayoutShotTest {
     @Test fun d_juegos() = shotTap("D_juegos", withRecents(day(model(base))), "Juegos")
     @Test fun d_sin_juegos() = shotTap("D_sin_juegos", day(model(base)), "Juegos")
 
+    // ── la página «Jugadas»: tus últimos clips de NVIDIA ──
+    private fun withClips(m: ScreenModel) = m.copy(
+        ui = m.ui.copy(clips = listOf(
+            com.asistente.personal.net.Clip("0000000000000001", "Tom Clancy's Rainbow Six Siege", 1_000.0, 76),
+            com.asistente.personal.net.Clip("0000000000000002", "Rocket League", 1_000.0 - 86_400, 56),
+            com.asistente.personal.net.Clip("0000000000000003", "Escritorio", 1_000.0 - 86_400 * 3, 61),
+        )),
+        clipThumbs = mapOf(
+            "0000000000000001" to art(0xFF3A4A5A.toInt(), 0xFFE0A050.toInt()),
+            "0000000000000002" to art(0xFF2EC5FF.toInt(), 0xFF1B2B6B.toInt()),
+        ),
+        wallMs = 1_000_000L,
+    )
+
+    @Test fun d_jugadas() = shotTap("D_jugadas", withClips(day(model(base))), "Jugadas")
+    @Test fun n_jugadas() = shotTap("N_jugadas", withClips(model(base)), "Jugadas")
+
     // ── lo que faltaba traer: avisos del PC, «Actualizar» y la carga de la IA del teléfono ──
     private val notes = listOf(
         com.asistente.personal.net.PcNote(1, "WhatsApp", "Marta", "¿Cenamos hoy fuera? Te escribo luego con el sitio", 990.0, "wa"),

@@ -617,6 +617,7 @@ class AssistantController(context: Context) {
             }
             if (event is ServerEvent.PhoneControl) mainThread.post { obey(event.command) }
             if (event is ServerEvent.Wake) mainThread.post { rememberWake(event.mac, event.broadcast) }
+            if (event is ServerEvent.Clips) loadClipThumbs(event.items)
             if (event is ServerEvent.PhoneReply) pcAnswer?.complete(event)
             if (event is ServerEvent.PhoneChatReply) pcChat?.complete(event)
             if (event is ServerEvent.Heard && event.id == pcHeardId) pcHeard?.complete(event)
@@ -772,6 +773,20 @@ class AssistantController(context: Context) {
 
     /** Carátulas de los últimos juegos (pestaña «Juego» sin juego abierto), por id. */
     val recentArts = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
+
+    /** Miniaturas de tus clips (las saca el PC una vez y las guarda). */
+    val clipThumbs = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
+
+    private fun loadClipThumbs(clips: List<com.asistente.personal.net.Clip>) {
+        for (id in clips.take(6).map { it.id }.filter { it !in clipThumbs }) {
+            scope.launch { updater.clipThumb(id)?.let { clipThumbs[id] = it } }
+        }
+    }
+
+    /** Reproduce un clip en el PC (el PC contesta con un aviso). */
+    fun playClip(id: String) {
+        if (ui.link == LinkStatus.OPEN) socket.send(Protocol.clip(id))
+    }
 
     private fun loadRecentArts(recent: List<com.asistente.personal.net.RecentGame>) {
         for (id in recent.map { it.art }.filter { it.isNotEmpty() && it !in recentArts }) {

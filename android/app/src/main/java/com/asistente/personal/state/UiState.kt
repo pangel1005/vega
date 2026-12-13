@@ -82,6 +82,8 @@ data class UiState(
     val gameAt: Long = 0,
     /** Los últimos juegos jugados (para la pestaña «Juego» cuando no hay ninguno abierto) y si hay cuenta de Steam. */
     val recentGames: List<com.asistente.personal.net.RecentGame> = emptyList(),
+    /** Tus últimos clips de NVIDIA (página «Jugadas»). */
+    val clips: List<com.asistente.personal.net.Clip> = emptyList(),
     val steamAccount: Boolean = false,
 )
 
@@ -170,6 +172,7 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
     is Action.Game -> s.copy(game = action.game, gameAt = action.at, recentGames = action.recent, steamAccount = action.account)
     is Action.Server -> when (val e = action.event) {
         is ServerEvent.Ready -> s.copy(assistant = e.assistant, model = e.model)
+        is ServerEvent.Clips -> s.copy(clips = e.items)
         is ServerEvent.Wake -> s // lo guarda el controlador (para encender el PC con él apagado)
         is ServerEvent.History -> e.messages.fold(s.copy(messages = emptyList())) { acc, m ->
             when (m.role) {

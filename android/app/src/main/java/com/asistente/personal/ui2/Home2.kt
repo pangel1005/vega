@@ -69,6 +69,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -615,7 +617,7 @@ internal fun Capsule(f: Float, color: Color, track: Color, modifier: Modifier = 
 /** Lo que ocupan los puntos de página arriba a la derecha del mosaico: los títulos de cada página dejan ese hueco. */
 private val LocalDotsInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
 
-private enum class NowPage(val label: String) { AVISO("Aviso"), TAREAS("Moodle"), ESTUDIO("Estudio"), GASTOS("Gastos"), NOTAS("Avisos"), JUEGOS("Juegos"), PC("El PC"), MUSICA("Música"), JUEGO("Juego") }
+private enum class NowPage(val label: String) { AVISO("Aviso"), TAREAS("Moodle"), ESTUDIO("Estudio"), GASTOS("Gastos"), NOTAS("Avisos"), JUEGOS("Juegos"), JUGADAS("Jugadas"), PC("El PC"), MUSICA("Música"), JUEGO("Juego") }
 
 /**
  * El mosaico de «lo de ahora»: páginas (aviso, avisos del PC, tus últimos juegos, música, juego) que se deslizan con el dedo:
@@ -632,6 +634,7 @@ private fun NowTile(x: LayoutArgs, p: Pal, ask: NowPage?, onAsked: () -> Unit, m
         if (!ui.tasks.isNullOrEmpty()) add(NowPage.TAREAS)
         if (ui.pcNotes.isNotEmpty()) add(NowPage.NOTAS)
         if (ui.game == null) add(NowPage.JUEGOS)
+        if (ui.game == null && ui.clips.isNotEmpty()) add(NowPage.JUGADAS)
         add(NowPage.ESTUDIO)
         if (ui.expenses != null) add(NowPage.GASTOS)
         if (ui.telemetry != null && ui.game == null) add(NowPage.PC)
@@ -706,6 +709,7 @@ private fun NowTile(x: LayoutArgs, p: Pal, ask: NowPage?, onAsked: () -> Unit, m
                 NowPage.MUSICA -> NowMusic(x, p)
                 NowPage.JUEGO -> NowGame(x, p)
                 NowPage.JUEGOS -> NowGames(x, p)
+                NowPage.JUGADAS -> NowClips(x, p)
                 NowPage.NOTAS -> NowNotes(x, p)
                 NowPage.TAREAS -> NowTasks(x, p)
                 NowPage.ESTUDIO -> NowStudy(x.m, p, x.onStudy)
@@ -904,6 +908,44 @@ private fun NowGames(x: LayoutArgs, p: Pal) {
             }
         }
         Spacer(Modifier.weight(1f))
+    }
+}
+
+/** Tus jugadas: los tres últimos clips de NVIDIA con su miniatura; al tocar uno, se reproduce en el PC. */
+@Composable
+private fun NowClips(x: LayoutArgs, p: Pal) {
+    val m = x.m
+    val wall = m.wallMs / 1000
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp).testTag("now-clips")) {
+        Text("TUS JUGADAS · SE VEN EN EL PC", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(end = LocalDotsInset.current))
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            m.ui.clips.take(3).forEach { c ->
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable { x.a.playClip(c.id) }
+                        .semantics(mergeDescendants = true) { contentDescription = "Clip de ${c.game}, ${agoLabel(c.at, wall)}. Tocar para verlo en el PC" },
+                ) {
+                    Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(p.tile2), contentAlignment = Alignment.Center) {
+                        val thumb = m.clipThumbs[c.id]
+                        if (thumb != null) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        // El triángulo de «reproducir», pequeño y en una pastilla para que se lea sobre cualquier imagen.
+                        Canvas(Modifier.size(30.dp)) {
+                            drawCircle(Color.Black.copy(alpha = 0.45f))
+                            val t = Path().apply {
+                                moveTo(size.width * 0.40f, size.height * 0.30f)
+                                lineTo(size.width * 0.72f, size.height * 0.50f)
+                                lineTo(size.width * 0.40f, size.height * 0.70f)
+                                close()
+                            }
+                            drawPath(t, Color.White)
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(c.game, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Type2.body(12.sp, p.ink, FontWeight.SemiBold))
+                    Text(agoLabel(c.at, wall), maxLines = 1, style = Type2.body(11.sp, p.ink3))
+                }
+            }
+        }
     }
 }
 

@@ -228,6 +228,13 @@ class StudyCommand(_Msg):
     break_min: int = Field(default=5, ge=1, le=30)
 
 
+class ClipCommand(_Msg):
+    """Reproducir en el PC uno de tus clips (de la lista que mandó el PC)."""
+
+    type: Literal["clip"] = "clip"
+    id: str = Field(pattern=r"^[0-9a-f]{16}$")
+
+
 class ExpensesCommand(_Msg):
     """La pantalla «Gastos» del teléfono: pedir el resumen, apuntar, confirmar uno del banco o borrar."""
 
@@ -425,6 +432,7 @@ AnyClientMessage = (
     | DeskCommand
     | TasksCommand
     | StreakCommand
+    | ClipCommand
     | StudyCommand
     | ExpensesCommand
     | Hear
@@ -695,6 +703,20 @@ class CameraStateEvent(_Msg):
     facing: Literal["front", "back"] = "front"
 
 
+class ClipItem(BaseModel):
+    id: str
+    game: str
+    at: float  # segundos desde 1970 (hora del PC)
+    mb: int
+
+
+class ClipsEvent(_Msg):
+    """Tus últimos clips de NVIDIA (el más nuevo primero); la miniatura, en /app/clips/<id>.jpg."""
+
+    type: Literal["clips"] = "clips"
+    items: list[ClipItem]
+
+
 class StreakEvent(_Msg):
     type: Literal["streak"] = "streak"
     count: int
@@ -869,6 +891,7 @@ ServerEvent = (
     | DeskStateEvent
     | TasksEvent
     | StreakEvent
+    | ClipsEvent
     | StudyEvent
     | ExpensesEvent
     | HeardEvent

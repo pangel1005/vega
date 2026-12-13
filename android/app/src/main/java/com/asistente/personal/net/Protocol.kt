@@ -172,6 +172,9 @@ data class GameNews(val title: String, val at: Double)
 /** Un juego de los que jugaste hace poco (cuando no hay ninguno abierto). */
 data class RecentGame(val name: String, val art: String, val hours: Double?, val lastPlayed: Double)
 
+/** Uno de tus clips de NVIDIA: juego, cuándo se grabó (s desde 1970) y cuánto ocupa; la miniatura, en /app/clips/<id>.jpg. */
+data class Clip(val id: String, val game: String, val at: Double, val mb: Int)
+
 /** Una línea de la letra: `t` = segundo en que empieza (-1 si la letra no está sincronizada). */
 data class LyricLine(val t: Double, val text: String)
 
@@ -229,6 +232,8 @@ sealed interface ServerEvent {
     data class Reminder(val kind: String, val text: String) : ServerEvent
     /** Cómo encender el PC por red (su MAC y la difusión de la red de casa). */
     data class Wake(val mac: String, val broadcast: String) : ServerEvent
+    /** Tus últimos clips (el más nuevo primero). */
+    data class Clips(val items: List<Clip>) : ServerEvent
     data class Stats(val telemetry: Telemetry) : ServerEvent
     /** Lo que suena en el PC; null = nada. */
     data class Media(val media: MediaInfo?) : ServerEvent
@@ -317,6 +322,12 @@ object Protocol {
             "audio_end" -> ServerEvent.AudioEnd
             "reminder" -> ServerEvent.Reminder(o.getString("kind"), o.getString("text"))
             "wake" -> ServerEvent.Wake(o.getString("mac"), o.getString("broadcast"))
+            "clips" -> {
+                val arr = o.getJSONArray("items")
+                ServerEvent.Clips(List(arr.length()) { i ->
+                    arr.getJSONObject(i).let { Clip(it.getString("id"), it.getString("game"), it.getDouble("at"), it.optInt("mb")) }
+                })
+            }
             "music_spectrum" -> ServerEvent.MusicSpectrum(
                 o.optJSONArray("bands")?.let { arr -> List(minOf(arr.length(), MAX_BANDS)) { i -> arr.optDouble(i, 0.0).toFloat().coerceIn(0f, 1f) } }.orEmpty(),
             )
@@ -520,6 +531,9 @@ object Protocol {
     fun expenses(action: String, amount: Double = 0.0, category: String = "otros", id: Int? = null): String =
         JSONObject().put("type", "expenses").put("action", action).put("amount", amount).put("category", category)
             .apply { if (id != null) put("id", id) }.toString()
+
+    /** Reproducir uno de tus clips en el PC. */
+    fun clip(id: String): String = JSONObject().put("type", "clip").put("id", id).toString()
 
     fun streak(action: String, day: String? = null): String =
         JSONObject().put("type", "streak").put("action", action).apply { if (day != null) put("day", day) }.toString()

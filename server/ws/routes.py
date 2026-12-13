@@ -39,6 +39,7 @@ from server.ws.protocol import (
     CameraSet,
     CameraStateEvent,
     ChatRequest,
+    ClipCommand,
     ConfirmEvent,
     DeskCommand,
     DeskStateEvent,
@@ -346,6 +347,10 @@ def register_ws(
                         await hub.study(msg.action, msg.course, msg.focus_min, msg.break_min)
                     elif isinstance(msg, StreakCommand) and hub is not None and role == "phone":
                         await hub.streak(msg.action, msg.day)
+                    elif isinstance(msg, ClipCommand) and hub is not None and role == "phone":
+                        ok = await hub.play_clip(msg.id)
+                        text = "Reproduciendo el clip en el PC." if ok else "Ese clip ya no está en el PC."
+                        await emit(ActionResultEvent(id="clip", ok=ok, message=text))
                     elif isinstance(msg, TasksCommand) and hub is not None and role == "phone":
                         if msg.action == "done" and msg.uid is not None:
                             await hub.task_done(msg.uid)

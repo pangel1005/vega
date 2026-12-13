@@ -125,10 +125,13 @@ data class ScreenModel(
     /** ¿Se puede encender el PC por red desde aquí? Y qué pasó al intentarlo. */
     val canWakePc: Boolean = false,
     val wakeNote: String? = null,
+    /** Miniaturas de tus clips, por id (página «Jugadas»). */
+    val clipThumbs: Map<String, ImageBitmap> = emptyMap(),
 )
 
 class ScreenActions(
     val wakePc: () -> Unit = {},
+    val playClip: (String) -> Unit = {},
     val toggleMic: () -> Unit = {},
     val openAndroid: () -> Unit = {},
     val update: () -> Unit = {},
