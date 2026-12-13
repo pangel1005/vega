@@ -46,6 +46,7 @@ from server.device.clips import ClipShelf
 from server.device.cs2 import Cs2State, cfg_installed, load_token
 from server.device.forza import ForzaTelemetry
 from server.device.games import GameWatcher, epic_manifests, steam_id64, steam_libraries, steam_root
+from server.device.immich import ImmichGamePause
 from server.device.lyrics import LyricsFinder
 from server.device.match import MatchSource, RocketLeagueStats
 from server.device.media import MediaWatcher, blocking_pause
@@ -385,6 +386,11 @@ def create_app(
             )
             follower_task = asyncio.create_task(follower.run())
         moodle_task = asyncio.create_task(moodle.run()) if moodle else None
+        immich_task = None
+        # Immich: su reconocimiento de fotos se para mientras juegas (en las pruebas no se toca Docker).
+        if follow_gpu and games is not None and settings.games.pause_immich:
+            watched = games
+            immich_task = asyncio.create_task(ImmichGamePause(lambda: watched.current() is not None).run())
         telegram_task = None
         if bridge is not None:
             if settings.telegram.reminders != "never":
@@ -395,6 +401,8 @@ def create_app(
             telegram_task.cancel()
         if moodle_task:
             moodle_task.cancel()
+        if immich_task:
+            immich_task.cancel()
         if weather_task:
             weather_task.cancel()
         if follower_task:

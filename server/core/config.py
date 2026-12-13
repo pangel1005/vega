@@ -203,6 +203,9 @@ class GameSettings(_Section):
     match: bool = True
     # «Jugadas»: tus últimos clips de NVIDIA (Vídeos\NVIDIA) en el teléfono, con miniatura; se ven en el PC.
     clips: bool = True
+    # Immich (tus fotos en Docker): mientras juegas se para su reconocimiento de fotos (caras, búsqueda), que
+    # come procesador; vuelve al minuto de cerrar el juego. Sin Immich instalado no hace nada.
+    pause_immich: bool = True
     rocket_port: int = Field(default=49123, ge=1, le=65535)
     # Puerto UDP donde escucha la telemetría «Data Out» de Forza Horizon (el mismo que pones en el juego).
     forza_port: int = Field(default=5300, ge=1024, le=65535)

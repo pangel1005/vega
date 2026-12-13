@@ -117,6 +117,9 @@ match = true
 # «Jugadas»: tus últimos clips de NVIDIA (Vídeos\NVIDIA) en el teléfono, con una miniatura que ffmpeg saca con la
 # CPU; al tocar uno se reproduce en el PC. El vídeo no sale del PC.
 clips = true
+# Immich (tus fotos en Docker): mientras juegas se para su reconocimiento de fotos, que come procesador;
+# vuelve al minuto de cerrar el juego.
+pause_immich = true
 rocket_port = 49123
 # Forza Horizon: activa «Data Out» en los ajustes del juego con IP 127.0.0.1 y este puerto UDP.
 forza_port = 5300
