@@ -27,6 +27,60 @@ _NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
 _DETACHED = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
 
+_INPUT_KEYBOARD = 1
+_KEYEVENTF_UNICODE = 0x4
+_VK_RETURN = 0x0D
+_VK_TAB = 0x09
+
+
+class _KEYBDINPUT(ctypes.Structure):
+    _fields_ = [
+        ("wVk", ctypes.c_ushort),
+        ("wScan", ctypes.c_ushort),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _MOUSEINPUT(ctypes.Structure):  # solo para que la unión tenga el tamaño que espera Windows
+    _fields_ = [
+        ("dx", ctypes.c_long),
+        ("dy", ctypes.c_long),
+        ("mouseData", ctypes.c_ulong),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _INPUTUNION(ctypes.Union):
+    _fields_ = [("ki", _KEYBDINPUT), ("mi", _MOUSEINPUT)]
+
+
+class _INPUT(ctypes.Structure):
+    _anonymous_ = ("u",)
+    _fields_ = [("type", ctypes.c_ulong), ("u", _INPUTUNION)]
+
+
+def text_events(text: str) -> list[tuple[int, int, int]]:
+    """Las pulsaciones (tecla virtual, carácter, banderas) que escriben el texto.
+
+    Cada carácter va en UTF-16, bajada y subida; los saltos de línea y tabuladores, como Intro y Tab.
+    """
+    events: list[tuple[int, int, int]] = []
+    for ch in text.replace("\r\n", "\n"):
+        if ch in "\n\t":
+            vk = _VK_RETURN if ch == "\n" else _VK_TAB
+            events += [(vk, 0, 0), (vk, 0, _KEYEVENTF_KEYUP)]
+            continue
+        data = ch.encode("utf-16-le")
+        for i in range(0, len(data), 2):
+            unit = int.from_bytes(data[i : i + 2], "little")
+            events += [(0, unit, _KEYEVENTF_UNICODE), (0, unit, _KEYEVENTF_UNICODE | _KEYEVENTF_KEYUP)]
+    return events
+
+
 def parse_keys(combo: str) -> list[int]:
     try:
         return [VK[k] for k in combo.split("+")]
@@ -47,6 +101,10 @@ class WindowsExecutor:
             return self._keys(action)
         if action.kind == "maintenance":
             return self._clean(action.arg)
+        if action.kind == "text":
+            return self._type(action)
+        if action.kind == "url":
+            return self._open_url(action)
         if action.kind == "routine":  # las ejecuta el registro de acciones, paso a paso; nunca el ejecutor
             raise ActionFailed("Las rutinas las ejecuta el registro de acciones.")
         return self._launch(action)
@@ -113,6 +171,33 @@ class WindowsExecutor:
             flags = _KEYEVENTF_KEYUP | (_KEYEVENTF_EXTENDEDKEY if vk in EXTENDED else 0)
             user32.keybd_event(vk, 0, flags, 0)
         return f"{action.label}: hecho."
+
+    # --- Escribir un texto ---
+
+    @staticmethod
+    def _type(action: ActionDef) -> str:
+        """Escribe el texto como si se tecleara (Unicode: tildes, ñ y emojis sin depender del teclado)."""
+        events = text_events(action.arg)
+        inputs = (_INPUT * len(events))()
+        for i, (vk, scan, flags) in enumerate(events):
+            inputs[i].type = _INPUT_KEYBOARD
+            inputs[i].ki = _KEYBDINPUT(vk, scan, flags, 0, 0)
+        sent = ctypes.windll.user32.SendInput(len(events), inputs, ctypes.sizeof(_INPUT))
+        if sent != len(events):
+            raise ActionFailed(
+                "Windows no dejó escribir el texto (quizá hay una ventana de administrador delante)."
+            )
+        return f"{action.label}: escrito."
+
+    # --- Abrir una web ---
+
+    @staticmethod
+    def _open_url(action: ActionDef) -> str:
+        try:
+            os.startfile(action.arg)  # el navegador de siempre
+        except OSError as exc:
+            raise ActionFailed(f"No pude abrir {action.label}: {exc.strerror}") from exc
+        return f"Abriendo {action.label}."
 
     # --- Programas ---
 

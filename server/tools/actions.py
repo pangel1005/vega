@@ -42,6 +42,8 @@ MAX_STEPS = 8
 MAX_WAIT_S = 10
 MAX_ROUTINE_S = 60.0  # una rutina no puede tener al servidor ocupado más que esto
 _WAIT = re.compile(r"^wait:(\d{1,2})$")
+MAX_TEXT = 500
+_URL = re.compile(r"^https?://[^\s\"'<>]{1,500}$", re.I)
 
 PowerArg = Literal["shutdown", "restart", "sleep", "lock", "cancel"]
 
@@ -62,7 +64,8 @@ class ActionDef(BaseModel):
     jp: str = Field(default="", max_length=6)
     icon: str = "app"
     color: Literal["orange", "red", "amber", "green", "teal"] = "orange"
-    kind: Literal["power", "keys", "launch", "maintenance", "routine"]
+    # text: escribe ese texto donde esté el cursor; url: abre esa web (solo http/https) en el navegador.
+    kind: Literal["power", "keys", "launch", "maintenance", "routine", "text", "url"]
     arg: str = ""  # obligatorio salvo en las rutinas (que llevan `steps`)
     steps: list[str] = Field(default_factory=list, max_length=MAX_STEPS)  # solo en las rutinas
     args: list[str] = Field(default_factory=list)
@@ -91,6 +94,10 @@ class ActionDef(BaseModel):
             raise ValueError(f"acción de energía desconocida: {self.arg!r}")
         if self.kind == "maintenance" and self.arg not in ("free-ram", "clean-disk"):
             raise ValueError(f"mantenimiento desconocido: {self.arg!r} (free-ram o clean-disk)")
+        if self.kind == "text" and len(self.arg) > MAX_TEXT:
+            raise ValueError(f"el texto que se escribe va hasta {MAX_TEXT} caracteres")
+        if self.kind == "url" and not _URL.match(self.arg):
+            raise ValueError(f"la web debe empezar por https:// o http:// y no llevar espacios: {self.arg!r}")
         if self.kind == "keys" and (bad := unknown_keys(self.arg)):
             raise ValueError(f"teclas desconocidas en {self.arg!r}: {', '.join(bad)}")
         if self.kind != "launch" and self.args:

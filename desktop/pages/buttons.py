@@ -47,10 +47,12 @@ ICONS = (
     "screenshot",
 )
 COLORS = ("orange", "red", "amber", "green", "teal")
-KINDS = ("keys", "launch", "power", "maintenance", "routine")
+KINDS = ("keys", "launch", "text", "url", "power", "maintenance", "routine")
 KIND_HELP = {
     "keys": "Combinación de teclas, p. ej. «win+alt+r» o «volume_up».",
     "launch": "Ruta del programa, p. ej. «C:\\Program Files\\...\\app.exe».",
+    "text": "Texto que se escribe donde esté el cursor (hasta 500 caracteres), p. ej. tu correo o una firma.",
+    "url": "Web que se abre en el navegador, p. ej. «https://campus.ejemplo.edu».",
     "power": "shutdown, restart, sleep, lock o cancel.",
     "maintenance": "free-ram (liberar RAM) o clean-disk (limpiar lo que se regenera solo).",
     "routine": "Varios botones seguidos con una sola orden («modo noche»). Elige los pasos abajo.",

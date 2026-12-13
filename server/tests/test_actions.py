@@ -77,6 +77,11 @@ def write(tmp_path: Path, text: str) -> Path:
         ('id = "x"\nlabel = "X"\nkind = "shell"\narg = "del /s"', "kind"),
         ('id = "X Y"\nlabel = "X"\nkind = "keys"\narg = "a"', "id"),
         ('id = "x"\nlabel = "X"\nkind = "keys"\narg = "a"\ncomando = "rm"', "comando"),
+        # Una web solo puede ser http o https: nada de archivos ni programas disfrazados de web.
+        ('id = "x"\nlabel = "X"\nkind = "url"\narg = "file:///C:/Windows/System32/cmd.exe"', "https://"),
+        ('id = "x"\nlabel = "X"\nkind = "url"\narg = "javascript:alert(1)"', "https://"),
+        ('id = "x"\nlabel = "X"\nkind = "url"\narg = "https://a.com/x y"', "espacios"),
+        ('id = "x"\nlabel = "X"\nkind = "text"\narg = "' + "a" * 501 + '"', "500"),
     ],
 )
 def test_invalid_actions_are_rejected(tmp_path: Path, block: str, problem: str) -> None:
@@ -210,3 +215,23 @@ def test_panel_over_websocket() -> None:
         ws.receive_json()  # acting
         assert ws.receive_json()["ok"] is True
     assert ex.ran == ["silenciar", "apagar"]
+
+
+def test_text_and_web_buttons(tmp_path: Path) -> None:
+    block = (
+        '[[action]]\nid = "correo"\nlabel = "Mi correo"\nkind = "text"\narg = "hola@ejemplo.com"\n'
+        '[[action]]\nid = "campus"\nlabel = "Campus"\nkind = "url"\narg = "https://campus.ejemplo.edu/my/"\n'
+    )
+    text, web = load_actions(write(tmp_path, block))
+    assert (text.kind, web.kind) == ("text", "url")
+    assert "arg" not in web.public()  # lo que se escribe o la web no viajan al teléfono
+
+
+def test_typing_sends_each_character_down_and_up() -> None:
+    from server.tools.windows import text_events
+
+    down, up = 0x4, 0x4 | 0x2  # KEYEVENTF_UNICODE (y KEYUP)
+    assert text_events("ñ") == [(0, ord("ñ"), down), (0, ord("ñ"), up)]
+    assert text_events("a\n") == [(0, 97, down), (0, 97, up), (0x0D, 0, 0), (0x0D, 0, 0x2)]
+    # Un emoji son dos unidades UTF-16 (par sustituto): cuatro pulsaciones.
+    assert [scan for _, scan, _ in text_events("😀")] == [0xD83D, 0xD83D, 0xDE00, 0xDE00]
