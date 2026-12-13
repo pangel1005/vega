@@ -450,6 +450,14 @@ class Ready(_Msg):
     model: str
 
 
+class WakeEvent(_Msg):
+    """Cómo encender el PC por red: el teléfono lo guarda y, con el PC apagado, manda el paquete mágico."""
+
+    type: Literal["wake"] = "wake"
+    mac: str
+    broadcast: str
+
+
 class HistoryItem(_Msg):
     role: Literal["user", "assistant", "system"]
     content: str
@@ -869,4 +877,5 @@ ServerEvent = (
     | PhoneControlEvent
     | CarLayoutEvent
     | MaintenanceEvent
+    | WakeEvent
 )

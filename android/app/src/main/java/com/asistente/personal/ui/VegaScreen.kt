@@ -122,9 +122,13 @@ data class ScreenModel(
     /** Temperatura de la batería (°C, null si no se sabe) y si está templada o caliente. */
     val batteryTemp: Int? = null,
     val batteryHeat: BatteryHeat = BatteryHeat.OK,
+    /** ¿Se puede encender el PC por red desde aquí? Y qué pasó al intentarlo. */
+    val canWakePc: Boolean = false,
+    val wakeNote: String? = null,
 )
 
 class ScreenActions(
+    val wakePc: () -> Unit = {},
     val toggleMic: () -> Unit = {},
     val openAndroid: () -> Unit = {},
     val update: () -> Unit = {},
@@ -470,7 +474,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
         if (sleepFade > 0f) {
             SleepScreen2(
                 m,
-                Modifier.graphicsLayer { alpha = sleepFade }
+                modifier = Modifier.graphicsLayer { alpha = sleepFade }
                     // Se traga los toques (las teclas de debajo no deben pulsarse); si está dormida a
                     // mano, tocar la despierta.
                     .pointerInput(m.sleeping) {
@@ -479,6 +483,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                             if (m.sleeping) a.wake()
                         }
                     },
+                onWakePc = a.wakePc,
             )
         }
         if (ui.pending != null && sleepFade == 0f) AlertFrame()

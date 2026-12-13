@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Saber si hay Wi-Fi para encender el PC por red (Wake on LAN). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Solo mientras se mantiene pulsado el botón de hablar. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Actualizarse a sí misma con el APK que sirve el PC (el usuario confirma cada vez). -->

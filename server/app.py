@@ -142,6 +142,7 @@ def create_app(
     camera: CameraController | None = None,
     desk: Desk | None = None,
     telegram: TelegramBridge | None = None,
+    wake: Callable[[], tuple[str, str] | None] | None = None,
 ) -> FastAPI:
     """Crea la aplicación. Sin `stt` no hay voz; sin `actions`, el panel no tiene botones."""
     probe = llm_probe or ollama_probe(settings.llm.url)
@@ -424,6 +425,7 @@ def create_app(
         placement,
         camera,
         desk,
+        wake,
     )
     if settings.xiaozhi.enabled:
         register_xiaozhi(

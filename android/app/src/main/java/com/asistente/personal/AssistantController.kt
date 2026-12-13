@@ -30,6 +30,8 @@ private const val KEY_LISTEN = "escucha_continua"
 private const val KEY_BRAIN = "cerebro_telefono"
 private const val KEY_TOUCH = "vibracion_toque"
 private const val KEY_FLAT = "musica_portada_plana"
+private const val KEY_WAKE_MAC = "pc_mac"
+private const val KEY_WAKE_BROADCAST = "pc_difusion"
 
 /** Cuántas lecturas del PC se guardan para la gráfica de la sesión (a una cada ~2 s son ~2 horas). */
 const val MAX_GAME_SAMPLES = 3_600
@@ -614,6 +616,7 @@ class AssistantController(context: Context) {
                 carItems = event.items
             }
             if (event is ServerEvent.PhoneControl) mainThread.post { obey(event.command) }
+            if (event is ServerEvent.Wake) mainThread.post { rememberWake(event.mac, event.broadcast) }
             if (event is ServerEvent.PhoneReply) pcAnswer?.complete(event)
             if (event is ServerEvent.PhoneChatReply) pcChat?.complete(event)
             if (event is ServerEvent.Heard && event.id == pcHeardId) pcHeard?.complete(event)
@@ -901,6 +904,66 @@ class AssistantController(context: Context) {
         private set
     var batteryHeat by mutableStateOf(com.asistente.personal.ui.BatteryHeat.OK)
         private set
+
+    /** ¿Se sabe cómo encender el PC por red? (el PC lo cuenta al conectarse). */
+    var canWakePc by mutableStateOf(prefs.getString(KEY_WAKE_MAC, null) != null)
+        private set
+
+    /** Lo que pasó al pulsar «Encender PC» (null: nada que contar). */
+    var wakeNote by mutableStateOf<String?>(null)
+        private set
+
+    private fun rememberWake(mac: String, broadcast: String) {
+        if (com.asistente.personal.net.WakeOnLan.packet(mac) == null || !com.asistente.personal.net.WakeOnLan.okBroadcast(broadcast)) return
+        prefs.edit().putString(KEY_WAKE_MAC, mac).putString(KEY_WAKE_BROADCAST, broadcast).apply()
+        canWakePc = true
+        wakeNote = null
+    }
+
+    /** Manda el paquete mágico por el Wi-Fi de casa (tres veces, por si se pierde alguno). */
+    fun wakePc() {
+        val mac = prefs.getString(KEY_WAKE_MAC, null) ?: return
+        val broadcast = prefs.getString(KEY_WAKE_BROADCAST, null) ?: return
+        val packet = com.asistente.personal.net.WakeOnLan.packet(mac) ?: return
+        val cm = appContext.getSystemService(android.net.ConnectivityManager::class.java)
+        // Solo por Wi-Fi (o cable): por datos móviles no llegaría a casa.
+        val wifi = cm?.allNetworks?.firstOrNull { n ->
+            val caps = cm.getNetworkCapabilities(n)
+            caps != null && (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))
+        }
+        if (wifi == null) {
+            wakeNote = "Conecta el teléfono al Wi-Fi de casa para encender el PC."
+            return
+        }
+        wakeNote = "Encendiendo el PC…"
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val sent = runCatching {
+                java.net.DatagramSocket().use { socket ->
+                    wifi.bindSocket(socket)
+                    socket.broadcast = true
+                    repeat(3) {
+                        for (to in listOf(broadcast, "255.255.255.255")) {
+                            socket.send(java.net.DatagramPacket(packet, packet.size, java.net.InetAddress.getByName(to), 9))
+                        }
+                        kotlinx.coroutines.delay(300)
+                    }
+                }
+            }.isSuccess
+            mainThread.post {
+                wakeNote = if (sent) "Encendiendo el PC… tarda un minuto en arrancar." else "No pude mandar la señal al PC por el Wi-Fi."
+            }
+            if (sent) {
+                kotlinx.coroutines.delay(180_000)
+                // Si a los 3 minutos sigue sin enlace, puede que la BIOS no lo permita: se dice.
+                mainThread.post {
+                    if (ui.link != com.asistente.personal.net.LinkStatus.OPEN) {
+                        wakeNote = "El PC no se ha encendido. Puede que haya que activar «Wake on LAN» en la BIOS."
+                    }
+                }
+            }
+        }
+    }
 
     private fun readBattery() {
         val bm = batteryManager ?: return

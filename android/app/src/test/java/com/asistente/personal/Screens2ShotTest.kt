@@ -179,4 +179,7 @@ class Screens2ShotTest {
     @Test fun charla_dia() = shot("S2_charla_dia", false) { p -> ChatOverlay2(model(base, false), p) {} }
     @Test fun charla_noche() = shot("S2_charla_noche", true) { p -> ChatOverlay2(model(base, true), p) {} }
     @Test fun dormida() = shot("S2_dormida", true) { _ -> SleepScreen2(model(base, true).copy(sleeping = true)) }
+    @Test fun pc_apagado() = shot("S2_pc_apagado", true) { _ ->
+        SleepScreen2(model(base.copy(pcOff = "shutdown"), true).copy(canWakePc = true, wakeNote = "Encendiendo el PC… tarda un minuto en arrancar."))
+    }
 }

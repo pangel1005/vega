@@ -227,6 +227,8 @@ sealed interface ServerEvent {
     data object AudioEnd : ServerEvent
     /** Ha vencido un recordatorio o un temporizador. */
     data class Reminder(val kind: String, val text: String) : ServerEvent
+    /** Cómo encender el PC por red (su MAC y la difusión de la red de casa). */
+    data class Wake(val mac: String, val broadcast: String) : ServerEvent
     data class Stats(val telemetry: Telemetry) : ServerEvent
     /** Lo que suena en el PC; null = nada. */
     data class Media(val media: MediaInfo?) : ServerEvent
@@ -314,6 +316,7 @@ object Protocol {
             "audio" -> ServerEvent.Audio(o.getInt("seq"), o.getInt("rate"), o.getString("text"))
             "audio_end" -> ServerEvent.AudioEnd
             "reminder" -> ServerEvent.Reminder(o.getString("kind"), o.getString("text"))
+            "wake" -> ServerEvent.Wake(o.getString("mac"), o.getString("broadcast"))
             "music_spectrum" -> ServerEvent.MusicSpectrum(
                 o.optJSONArray("bands")?.let { arr -> List(minOf(arr.length(), MAX_BANDS)) { i -> arr.optDouble(i, 0.0).toFloat().coerceIn(0f, 1f) } }.orEmpty(),
             )

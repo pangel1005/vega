@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -207,7 +211,7 @@ internal fun ChatOverlay2(m: ScreenModel, p: Pal, onClose: () -> Unit) {
 
 /** De noche siempre, sea la hora que sea: la cara con los ojos cerrados, la hora tenue y lo que despertará a Vega. */
 @Composable
-internal fun SleepScreen2(m: ScreenModel, modifier: Modifier = Modifier) {
+internal fun SleepScreen2(m: ScreenModel, modifier: Modifier = Modifier, onWakePc: () -> Unit = {}) {
     val p = NightPal
     val message = if (m.sleeping) "Dormida · toca la pantalla para despertarme" else when (m.ui.pcOff) {
         "restart" -> "El PC se está reiniciando · vuelvo enseguida"
@@ -229,11 +233,37 @@ internal fun SleepScreen2(m: ScreenModel, modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(10.dp))
                 Text(nextAlertLabel(it, m.wallMs), style = Type2.body(14.sp, p.readable(p.sun), FontWeight.SemiBold))
             }
+            // Con el PC apagado o suspendido (no si se está reiniciando), se puede encender desde aquí por el Wi-Fi.
+            if (m.canWakePc && !m.sleeping && m.ui.pcOff != "restart") {
+                Spacer(Modifier.height(14.dp))
+                WakePcButton(p, onWakePc)
+                m.wakeNote?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, maxLines = 2, style = Type2.body(12.sp, p.ink2, FontWeight.Normal, 16.sp))
+                }
+            }
             if (m.battery >= 0) {
                 Spacer(Modifier.height(10.dp))
                 val low = m.battery <= 15 && !m.charging
                 Text("Teléfono ${m.battery} %" + if (m.charging) " · cargando" else "", style = Type2.body(12.sp, if (low) p.red else p.ink3))
             }
         }
+    }
+}
+
+/** «Encender PC»: una tecla grande y tranquila (de noche no deslumbra), con el icono de encendido. */
+@Composable
+private fun WakePcButton(p: Pal, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(p.tile2)
+            .clickable(onClick = onClick).semantics { contentDescription = "Encender el PC" }
+            .padding(start = 8.dp, end = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(p.mint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+            Icon2("power", p.readable(p.mint), 18.dp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text("Encender PC", maxLines = 1, style = Type2.body(15.sp, p.ink, FontWeight.SemiBold))
     }
 }

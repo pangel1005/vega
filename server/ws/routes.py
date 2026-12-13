@@ -75,6 +75,7 @@ from server.ws.protocol import (
     TasksCommand,
     TokenEvent,
     TranscriptEvent,
+    WakeEvent,
     WakeMode,
     client_message,
 )
@@ -165,6 +166,7 @@ def register_ws(
     placement: PlacementState | None = None,
     camera: CameraController | None = None,
     desk: Desk | None = None,
+    wake: Callable[[], tuple[str, str] | None] | None = None,
 ) -> None:
     origins = allowed_origins(settings)
 
@@ -282,6 +284,10 @@ def register_ws(
                 await hub.send_phone_state(orchestrator)
             if car is not None:
                 await emit(car.event())
+            if wake is not None and role == "phone":
+                target = await asyncio.to_thread(wake)
+                if target is not None:
+                    await emit(WakeEvent(mac=target[0], broadcast=target[1]))
             await orchestrator.send_actions()
             await orchestrator.send_voices()
             await orchestrator.send_history()

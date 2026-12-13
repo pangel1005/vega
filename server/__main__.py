@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import sys
 import threading
@@ -18,6 +19,7 @@ from server.device.camera import CameraController
 from server.device.media import MediaWatcher
 from server.device.notifications import NotificationReader
 from server.device.usb import UsbWatcher, find_adb
+from server.device.wake import detect as wake_target
 from server.speech.base import SttUnavailable
 from server.speech.tts import KokoroTTS, PiperTTS, TtsUnavailable, VoiceRouter
 from server.speech.whisper import WhisperSTT
@@ -149,6 +151,7 @@ def main() -> int:
             maintenance=maintenance,
             follow_gpu=True,
             camera=camera,
+            wake=functools.cache(wake_target),
         ),
         host=settings.server.host,
         port=settings.server.port,

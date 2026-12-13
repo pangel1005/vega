@@ -209,6 +209,7 @@ private fun AssistantScreen(c: AssistantController, openAndroid: () -> Unit, sle
     }
     val actions = remember(c) {
         ScreenActions(
+            wakePc = c::wakePc,
             toggleMic = c::toggleListening,
             openAndroid = openAndroid,
             update = c::update,
@@ -256,6 +257,8 @@ private fun AssistantScreen(c: AssistantController, openAndroid: () -> Unit, sle
             charging = c.charging,
             batteryTemp = c.batteryTemp,
             batteryHeat = c.batteryHeat,
+            canWakePc = c.canWakePc,
+            wakeNote = c.wakeNote,
             usbPlugged = c.usbPlugged,
             wallpaperThumbs = c.wallpaperThumbs,
             updateAvailable = c.updateAvailable,

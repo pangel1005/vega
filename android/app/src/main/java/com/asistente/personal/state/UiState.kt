@@ -170,6 +170,7 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
     is Action.Game -> s.copy(game = action.game, gameAt = action.at, recentGames = action.recent, steamAccount = action.account)
     is Action.Server -> when (val e = action.event) {
         is ServerEvent.Ready -> s.copy(assistant = e.assistant, model = e.model)
+        is ServerEvent.Wake -> s // lo guarda el controlador (para encender el PC con él apagado)
         is ServerEvent.History -> e.messages.fold(s.copy(messages = emptyList())) { acc, m ->
             when (m.role) {
                 "user" -> acc.push(Role.USER, m.content)
