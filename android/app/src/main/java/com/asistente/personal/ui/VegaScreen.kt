@@ -59,6 +59,7 @@ import com.asistente.personal.ui2.SleepScreen2
 import com.asistente.personal.ui2.TableroSheet2
 import com.asistente.personal.ui2.palFor
 import com.asistente.personal.ui3.Aspect
+import com.asistente.personal.ui3.CristalEdge
 import com.asistente.personal.ui3.CristalHome
 import com.asistente.personal.ui3.CristalMore
 import com.asistente.personal.ui3.CristalSheet
@@ -505,6 +506,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
         }
         // La hoja de ajustes del aspecto «Cristal» va fuera del inicio: el inicio se encoge detrás y ella no.
         if (cristal && sleepFade == 0f) {
+            CristalEdge(mood, Modifier.fillMaxSize())
             CristalSheet(showMore, ios, backdrop, onClose = { showMore = false }) {
                 CristalMore(m, a, ios, secondsLeft, canAct, onClose = { showMore = false })
             }

@@ -50,7 +50,7 @@ internal class Backdrop(internal val sharp: GraphicsLayer, internal val soft: Gr
 }
 
 @Composable
-internal fun rememberBackdrop(blur: Dp = 30.dp, saturation: Float = 1.6f): Backdrop {
+internal fun rememberBackdrop(blur: Dp = 40.dp, saturation: Float = 1.4f): Backdrop {
     val sharp = rememberGraphicsLayer()
     val soft = rememberGraphicsLayer()
     return remember(sharp, soft, blur, saturation) {
@@ -95,7 +95,7 @@ internal fun Modifier.glass(
                 drawPath(
                     path,
                     Brush.linearGradient(
-                        0f to rim, 0.45f to rim.copy(alpha = rim.alpha * 0.2f), 1f to rim.copy(alpha = rim.alpha * 0.55f),
+                        0f to rim, 0.3f to rim.copy(alpha = rim.alpha * 0.12f), 0.7f to rim.copy(alpha = rim.alpha * 0.12f), 1f to rim.copy(alpha = rim.alpha * 0.75f),
                         start = Offset.Zero, end = Offset(size.width, size.height),
                     ),
                     style = Stroke(rimWidth.toPx() * 2),

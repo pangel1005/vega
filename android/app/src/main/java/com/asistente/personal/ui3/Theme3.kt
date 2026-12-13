@@ -38,8 +38,7 @@ import com.asistente.personal.ui2.palFor
  * - Formas: esquinas «continuas» (squircle): la curva entra poco a poco desde el lado recto, sin el codo de una esquina
  *   redonda normal. Es lo que hace que los iconos y las tarjetas de iOS se vean así.
  * - Movimiento: muelles (springs) en vez de animaciones por tiempo: todo sigue al dedo y se asienta con un rebote corto.
- * - Letra: la del sistema, con el espaciado apretado en tamaños grandes como la de Apple (su letra, SF Pro, solo se puede
- *   usar en aparatos de Apple).
+ * - Letra: Inter, la libre más parecida a la de Apple (SF Pro solo se puede usar en aparatos de Apple).
  */
 
 internal class Ios(
@@ -65,7 +64,7 @@ internal val IosDay = Ios(
     separator = Color(0xFF3C3C43).copy(alpha = 0.2f),
     fill = Color(0xFF767680).copy(alpha = 0.16f), thumb = Color.White,
     card = Color.White, grouped = Color(0xFFF2F2F7),
-    glass = Color.White.copy(alpha = 0.55f), glassThick = Color(0xFFF2F2F7).copy(alpha = 0.9f), rim = Color.White.copy(alpha = 0.8f),
+    glass = Color.White.copy(alpha = 0.82f), glassThick = Color(0xFFF2F2F7).copy(alpha = 0.92f), rim = Color.White.copy(alpha = 0.9f),
     blue = Color(0xFF007AFF), green = Color(0xFF34C759), orange = Color(0xFFFF9500), red = Color(0xFFFF3B30), yellow = Color(0xFFFFCC00),
     purple = Color(0xFFAF52DE), pink = Color(0xFFFF2D55), teal = Color(0xFF30B0C7), indigo = Color(0xFF5856D6), gray = Color(0xFF8E8E93),
 )
@@ -76,7 +75,7 @@ internal val IosNight = Ios(
     separator = Color(0xFF545458).copy(alpha = 0.65f),
     fill = Color(0xFF767680).copy(alpha = 0.34f), thumb = Color(0xFF636366),
     card = Color(0xFF2C2C2E), grouped = Color(0xFF1C1C1E),
-    glass = Color(0xFF1C1C1E).copy(alpha = 0.45f), glassThick = Color(0xFF1C1C1E).copy(alpha = 0.9f), rim = Color.White.copy(alpha = 0.22f),
+    glass = Color(0xFF1C1C1E).copy(alpha = 0.62f), glassThick = Color(0xFF1C1C1E).copy(alpha = 0.92f), rim = Color.White.copy(alpha = 0.3f),
     blue = Color(0xFF0A84FF), green = Color(0xFF30D158), orange = Color(0xFFFF9F0A), red = Color(0xFFFF453A), yellow = Color(0xFFFFD60A),
     purple = Color(0xFFBF5AF2), pink = Color(0xFFFF375F), teal = Color(0xFF40C8E0), indigo = Color(0xFF5E5CE6), gray = Color(0xFF8E8E93),
 )
@@ -155,36 +154,64 @@ internal object Springs {
 
 // ───────────────────────── letra ─────────────────────────
 
-internal object T3 {
-    private val sans = FontFamily.SansSerif
+/**
+ * Inter (licencia OFL, en res/font): la letra libre más parecida a la de Apple. Es variable: el peso y el tamaño óptico se
+ * eligen al usarla. «Text» (tamaño óptico 14) para la letra pequeña y «Display» (32) para la grande, como hace Apple con
+ * SF Pro Text y SF Pro Display.
+ */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun inter(opsz: Float) = FontFamily(
+    listOf(400, 500, 600, 700).map { w ->
+        androidx.compose.ui.text.font.Font(
+            com.asistente.personal.R.font.inter, FontWeight(w),
+            variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+                androidx.compose.ui.text.font.FontVariation.weight(w),
+                androidx.compose.ui.text.font.FontVariation.Setting("opsz", opsz),
+            ),
+        )
+    },
+)
 
-    /** Sombra suave para el texto que va directamente sobre el fondo de pantalla (la hora). */
-    private val wallShadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), 12f)
+internal object T3 {
+    private val text = inter(14f)
+    private val display = inter(32f)
+    private fun family(size: TextUnit) = if (size.value >= 20f) display else text
+
+    /** El espaciado de Apple: un poco apretado en la letra de lectura, más en la grande. */
+    private fun track(size: TextUnit) = when {
+        size.value >= 40f -> (-0.03f * size.value).sp
+        size.value >= 20f -> (-0.018f * size.value).sp
+        size.value >= 15f -> (-0.012f * size.value).sp
+        else -> 0.sp
+    }
+
+    /** Sombra suave para el texto que va directamente sobre el fondo de pantalla. */
+    private val wallShadow = Shadow(Color.Black.copy(alpha = 0.25f), Offset(0f, 1.5f), 10f)
 
     /** La hora grande, como la de la pantalla de bloqueo. */
     fun clock(size: TextUnit, color: Color) = TextStyle(
-        fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size,
-        letterSpacing = (-0.04f * size.value).sp, color = color, fontFeatureSettings = "tnum", shadow = wallShadow,
+        fontFamily = display, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size,
+        letterSpacing = track(size), color = color, fontFeatureSettings = "tnum", shadow = wallShadow,
     )
 
     /** Texto sobre el fondo de pantalla (con sombra para que se lea). */
     fun onWall(size: TextUnit, color: Color, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
-        fontFamily = sans, fontWeight = weight, fontSize = size, letterSpacing = (-0.01f * size.value).sp, color = color, shadow = wallShadow,
+        fontFamily = family(size), fontWeight = weight, fontSize = size, letterSpacing = track(size), color = color, shadow = wallShadow,
     )
 
     fun title(size: TextUnit, color: Color, weight: FontWeight = FontWeight.Bold) = TextStyle(
-        fontFamily = sans, fontWeight = weight, fontSize = size, lineHeight = size * 1.15f,
-        letterSpacing = (-0.025f * size.value).sp, color = color, fontFeatureSettings = "tnum",
+        fontFamily = family(size), fontWeight = weight, fontSize = size, lineHeight = size * 1.15f,
+        letterSpacing = track(size), color = color, fontFeatureSettings = "tnum",
     )
 
     fun text(size: TextUnit, color: Color, weight: FontWeight = FontWeight.Normal, line: TextUnit = TextUnit.Unspecified) = TextStyle(
-        fontFamily = sans, fontWeight = weight, fontSize = size, lineHeight = line,
-        letterSpacing = (-0.012f * size.value).sp, color = color, fontFeatureSettings = "tnum",
+        fontFamily = family(size), fontWeight = weight, fontSize = size, lineHeight = line,
+        letterSpacing = track(size), color = color, fontFeatureSettings = "tnum",
     )
 
     /** Cabeceras de sección: versalitas pequeñas y grises. */
     fun caps(color: Color) = TextStyle(
-        fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 0.5.sp, color = color,
+        fontFamily = text, fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.2.sp, color = color,
     )
 }
 
@@ -196,20 +223,22 @@ internal object T3 {
  */
 @Composable
 internal fun Wallpaper(p: Ios, accent: Color?, modifier: Modifier = Modifier) {
-    val tone by animateColorAsState(accent ?: if (p.night) Color(0xFF5E5CE6) else Color(0xFFFF9F6B), tween(1200), label = "fondo")
+    val tone by animateColorAsState(accent ?: if (p.night) Color(0xFF3B5BFF) else Color(0xFFFF8A4C), tween(1200), label = "fondo")
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         if (p.night) {
-            drawRect(Brush.linearGradient(listOf(Color(0xFF06070E), Color(0xFF140C26)), Offset.Zero, Offset(w, h)))
-            blob(Color(0xFF2747C4), 0.08f * w, 0.12f * h, 0.5f * w, 0.75f)
-            blob(Color(0xFF7B2C8F), 0.52f * w, 0.4f * h, 0.32f * w, 0.45f)
-            blob(tone, 0.92f * w, 0.95f * h, 0.55f * w, 0.7f)
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF050814), Color(0xFF0B1433), Color(0xFF060A1C))))
+            blob(Color(0xFF1E4BFF), 0.18f * w, 1.05f * h, 0.62f * w, 0.85f)
+            blob(Color(0xFF6D35E8), 0.72f * w, 0.05f * h, 0.45f * w, 0.55f)
+            blob(tone, 0.98f * w, 0.92f * h, 0.42f * w, 0.6f)
+            blob(Color(0xFF38BDF8), 0.42f * w, 0.55f * h, 0.22f * w, 0.18f)
         } else {
-            drawRect(Brush.linearGradient(listOf(Color(0xFF3E7BFA), Color(0xFF8C6BF2)), Offset.Zero, Offset(w, h)))
-            blob(Color(0xFF6FD0FF), 0.04f * w, 0.08f * h, 0.48f * w, 0.95f)
-            blob(Color(0xFFFF7BB0), 0.5f * w, 0.8f * h, 0.34f * w, 0.7f)
-            blob(tone, 0.95f * w, 1.0f * h, 0.55f * w, 0.95f)
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF6E9BFF), Color(0xFF3D63F0), Color(0xFF2846C9))))
+            blob(Color(0xFF9FE3FF), 0.06f * w, -0.05f * h, 0.5f * w, 0.95f)
+            blob(Color(0xFFB57CFF), 0.66f * w, 0.25f * h, 0.36f * w, 0.55f)
+            blob(tone, 1.0f * w, 1.08f * h, 0.55f * w, 0.95f)
+            blob(Color(0xFFFF6FA8), 0.45f * w, 1.1f * h, 0.3f * w, 0.5f)
         }
     }
 }

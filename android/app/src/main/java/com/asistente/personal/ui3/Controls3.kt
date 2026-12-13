@@ -84,36 +84,8 @@ internal fun AppIcon(icon: String, bitmap: ImageBitmap?, color: Color, size: Dp,
         modifier.size(size).clip(shape).background(Brush.verticalGradient(listOf(color.lighter(), color))),
         contentAlignment = Alignment.Center,
     ) {
-        when {
-            bitmap != null -> Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            icon == "gear" -> Gear(glyph, size * 0.62f)
-            icon == "vega" -> Canvas(Modifier.size(size)) {
-                // Los ojos de Vega: dos cápsulas.
-                val w = this.size.width
-                val ew = w * 0.17f
-                val eh = w * 0.36f
-                drawRoundRect(glyph, Offset(w * 0.27f, w * 0.27f), Size(ew, eh), androidx.compose.ui.geometry.CornerRadius(ew / 2))
-                drawRoundRect(glyph, Offset(w * 0.56f, w * 0.27f), Size(ew, eh), androidx.compose.ui.geometry.CornerRadius(ew / 2))
-            }
-            else -> Icon2(icon, glyph, size * 0.5f)
-        }
-    }
-}
-
-/** La rueda dentada de «Ajustes». */
-@Composable
-internal fun Gear(color: Color, size: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size)) {
-        val c = center
-        val r = this.size.minDimension / 2f
-        repeat(10) { i ->
-            rotate(i * 36f, c) {
-                drawRoundRect(color, Offset(c.x - r * 0.12f, c.y - r), Size(r * 0.24f, r * 0.4f), androidx.compose.ui.geometry.CornerRadius(r * 0.06f))
-            }
-        }
-        drawCircle(color, r * 0.72f, c)
-        drawCircle(Color(0x66000000), r * 0.3f, c, style = Stroke(r * 0.12f))
-        drawCircle(color.copy(alpha = 0.55f), r * 0.24f, c)
+        if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Symbol(icon, glyph, size * if (icon == "gear") 0.7f else 0.56f)
     }
 }
 
@@ -234,6 +206,6 @@ internal fun Badge(count: Int, p: Ios, modifier: Modifier = Modifier) {
 internal fun RoundToggle(icon: String, on: Boolean, onColor: Color, p: Ios, size: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val bg by animateColorAsState(if (on) onColor else p.label.copy(alpha = if (p.night) 0.14f else 0.08f), Springs.smooth(), label = "botón")
     Box(modifier.size(size).clip(CircleShape).background(bg).tap(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon2(icon, if (on) Color.White else p.label, size * 0.48f)
+        Symbol(icon, if (on) Color.White else p.label, size * 0.5f)
     }
 }

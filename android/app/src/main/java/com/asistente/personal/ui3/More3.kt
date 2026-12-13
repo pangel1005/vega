@@ -197,7 +197,7 @@ internal fun CristalMore(m: ScreenModel, a: ScreenActions, p: Ios, secondsLeft: 
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (on) {
-                                    Icon2("check", Color.White, 12.dp)
+                                    Symbol("check", Color.White, 12.dp)
                                     Spacer(Modifier.width(4.dp))
                                 }
                                 Text(f.label, maxLines = 1, style = T3.text(13.sp, if (on) Color.White else p.label, FontWeight.Medium))
