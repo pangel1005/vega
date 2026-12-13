@@ -9,7 +9,8 @@ import pytest
 from pydantic import ValidationError
 
 from server.tests.fakes import FakeChat
-from server.tests.test_wake import TOKEN, FakeExecutor, desktop_session, until
+from server.tests.test_actions import FakeExecutor
+from server.tests.test_wake import TOKEN, desktop_session, until
 from server.tools.actions import ActionConfigError, edit_action, load_actions
 from server.ws.protocol import ActionEdit
 

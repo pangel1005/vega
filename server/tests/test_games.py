@@ -209,6 +209,7 @@ def test_hub_sends_the_game_only_when_it_changes(tmp_path: Path) -> None:
         running_appid=lambda: appid[0],
         fetch=lambda _i: STORE,
         background=False,
+        processes=lambda: [],  # sin esto mira los procesos reales: con LoL abierto la prueba fallaba
     )
     hub = Hub(PersonalMemory(ConversationStore(":memory:")), games=w)
     phone = Phone()
