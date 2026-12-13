@@ -25,6 +25,7 @@ from server.core.http import async_client
 from server.core.http import warm as warm_http
 from server.core.hub import Hub
 from server.core.maintenance import Maintenance
+from server.core.morning import Morning
 from server.core.orchestrator import Orchestrator
 from server.core.placement import GpuFollower, PlacementState, nvidia_free_mib
 from server.core.stallwatch import StallWatch
@@ -157,6 +158,8 @@ def create_app(
     )
     history = store or ConversationStore(settings.memory.path)
     memory = PersonalMemory(history)
+    # Los buenos días automáticos (hora y días), junto al historial: así las pruebas usan su carpeta temporal.
+    morning = Morning(settings.memory.path.with_name("morning.json"))
     # Las notificaciones las lee el centro de avisos (`hub`, justo debajo).
     weather = (
         WeatherService(
@@ -175,6 +178,7 @@ def create_app(
         notifications=lambda: hub.latest_notifications(),
         weather=weather.snapshot if weather else None,
         weather_ready=weather is not None,
+        morning=morning,
     )
     if semantic is None and settings.intents.semantic and actions is not None:
         run = actions
@@ -288,6 +292,8 @@ def create_app(
         notifications=notifications if settings.notifications.enabled else None,
         level=AudioMeter().poll if media is not None else None,
         spectrum=SpotifyTap().poll if media is not None and settings.media.spectrum else None,
+        morning=morning,
+        briefing=skills.briefing_text,
     )
 
     bridge = telegram

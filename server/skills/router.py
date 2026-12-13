@@ -23,6 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from server.core.morning import EVERY_DAY, Morning, days_from, describe_days, describe_time
 from server.core.text import normalize
 from server.device.notifications import PcNotification
 from server.memory.personal import PersonalMemory, Reminder, to_you
@@ -38,7 +39,7 @@ from server.skills.study import handle as study_handle
 from server.skills.weather import Forecast
 from server.skills.weather import answer as weather_answer
 from server.skills.weather import brief as weather_brief
-from server.skills.when import parse_duration, parse_when, spoken_time
+from server.skills.when import parse_at, parse_duration, parse_when, spoken_time
 
 
 @dataclass(frozen=True)
@@ -116,6 +117,20 @@ _BRIEFING = re.compile(
     r"|\bcomo va (el|mi) dia\b"
     r"|\bbuenos dias\b"
 )
+# «dame los buenos días a las 7», «dime los buenos días cada mañana», «ponme los buenos días entre semana»…
+_MORNING_SET = re.compile(
+    r"\b(dame|dime|da|di|dar|decir|darme|decirme|hazme|ponme|pon|quiero|programa|activa)\b"
+    r"[^.?]*\bbuenos dias\b"
+    r"|\bbuenos dias (automaticos|cada (dia|manana)|todos los dias|entre semana)\b"
+)
+_MORNING_OFF = re.compile(
+    r"\b(no me (des|digas)|ya no me (des|digas)|quita|desactiva|apaga|cancela|deja de dar(me)?|sin)\b"
+    r"[^.?]*\bbuenos dias\b"
+)
+_MORNING_ASK = re.compile(
+    r"\b(a que hora|cuando)\b[^.?]*\b(me )?(das|dices|daras|diras)\b[^.?]*\bbuenos dias\b"
+)
+_MORNING_EXAMPLE = "«dame los buenos días a las 7 y media entre semana»"
 _NIGHT = re.compile(
     r"^(?:vega )?(?:bueno |pues )?buenas noches\b|\bme voy a (?:dormir|acostar)\b|\bhasta manana\b"
 )
@@ -155,7 +170,9 @@ class SkillRouter:
         notifications: Callable[[], list[PcNotification]] = list,
         weather: Callable[[], Forecast | None] | None = None,
         weather_ready: bool = False,
+        morning: Morning | None = None,
     ) -> None:
+        self._morning = morning  # los buenos días automáticos (a qué hora y qué días)
         self._weather = weather
         self._weather_ready = weather_ready  # ¿está activado y con ciudad? (si no, se explica cómo)
         self._mem = memory
@@ -196,8 +213,9 @@ class SkillRouter:
 
     def handle(self, text: str) -> SkillReply | None:
         said = normalize(text)
-        for skill in (self._forget, self._what_you_know, self._remember, self._timer, self._reminders,
-                      self._notes, self._desk_skill, self._gym_skill, self._study_skill, self._tasks,
+        for skill in (self._morning_skill, self._forget, self._what_you_know, self._remember, self._timer,
+                      self._reminders, self._notes, self._desk_skill, self._gym_skill, self._study_skill,
+                      self._tasks,
                       self._pc_notifications,
                       self._status,
                       self._weather_skill, self._night, self._briefing, self._sleep,
@@ -417,6 +435,46 @@ class SkillRouter:
         skip = self._moodle.alert_ids() if self._moodle is not None else set()
         mine = (r for r in self._mem.pending() if r.kind == "reminder" and r.id not in skip)
         return sorted(mine, key=lambda r: r.due_at)
+
+    # --- Buenos días automáticos ---
+
+    def _morning_skill(self, text: str, said: str) -> SkillReply | None:
+        if self._morning is None or "buenos dias" not in said:
+            return None
+        if _MORNING_OFF.search(said):
+            self._morning.off()
+            return SkillReply("Vale, ya no te daré los buenos días yo sola. Pídemelos cuando quieras.")
+        if _MORNING_ASK.search(said):
+            plan = self._morning.plan
+            if plan is None:
+                return SkillReply(f"No te los doy sola. Si quieres, dime por ejemplo {_MORNING_EXAMPLE}.")
+            when = f"a las {describe_time(plan.at)}, {describe_days(plan.days)}"
+            return SkillReply(f"Te doy los buenos días {when}.")
+        if not _MORNING_SET.search(said):
+            return None
+        now = self._now()
+        found = parse_at(text, now)
+        said_days = days_from(said)
+        alone = re.search(r"\b(automatic[oa]s?|tu sola|sola)\b", said)
+        if found is None and said_days is None and not alone:
+            return None  # «dame los buenos días» a secas: los quiere ahora (el resumen del día)
+        plan = self._morning.plan
+        days = said_days or (plan.days if plan else EVERY_DAY)
+        if found is None and plan is None:
+            return SkillReply(f"¿A qué hora? Dime por ejemplo {_MORNING_EXAMPLE}.")
+        at = found.at.time() if found is not None else plan.at  # type: ignore[union-attr]
+        self._morning.set(at, days, now)
+        return SkillReply(
+            f"Hecho: te daré los buenos días a las {describe_time(at)}, {describe_days(days)}. "
+            "Te cuento qué tienes, las entregas y el tiempo."
+        )
+
+    def briefing_text(self, greet: bool = True) -> str:
+        """El resumen del día, también para los buenos días automáticos (los da el centro de avisos)."""
+        said = "buenos dias" if greet else "resumen del dia"
+        reply = self._briefing(said, said)
+        assert reply is not None
+        return reply.text
 
     def _briefing(self, text: str, said: str) -> SkillReply | None:
         if not _BRIEFING.search(said):

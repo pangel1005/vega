@@ -598,6 +598,12 @@ class TelegramListener:
         if not await self._bridge.notify(text):
             log.warning("Telegram: un recordatorio no pudo entregarse (no hay conexión con Telegram)")
 
+    async def greet(self, text: str) -> None:
+        if self._mode == "away" and self._has_phone():
+            return  # el teléfono lo dice en voz alta
+        if not await self._bridge.notify(f"☀️ {text}"):
+            log.warning("Telegram: los buenos días no pudieron entregarse (no hay conexión con Telegram)")
+
     # El resto de lo que el centro de avisos reparte (lecturas del PC, música, juego…) no es para Telegram.
     async def send_telemetry(self, event: object) -> None: ...
     async def send_media(self, event: object) -> None: ...

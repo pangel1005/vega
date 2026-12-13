@@ -15,6 +15,7 @@ from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from typing import Protocol
 
+from server.core.morning import Morning
 from server.device.games import Game, GameWatcher
 from server.device.match import Match
 from server.device.media import Command, MediaWatcher, NowPlaying
@@ -98,7 +99,11 @@ class Hub:
         study: StudyCoach | None = None,
         courses: Callable[[], list[str]] | None = None,
         expenses: ExpenseBook | None = None,
+        morning: Morning | None = None,
+        briefing: Callable[[], str] | None = None,
     ) -> None:
+        self._morning = morning  # los buenos días automáticos: a qué hora y qué días
+        self._briefing = briefing  # el texto del resumen del día
         self._expenses = expenses  # los gastos (y los consumos que avisa el banco)
         self._expenses_sent: ExpensesEvent | None = None
         # Quien quiera enterarse de un consumo nuevo del banco (Telegram lo ofrece con botones).
@@ -218,6 +223,26 @@ class Hub:
                 "Recordatorio %d entregado (%s)", reminder.id, reminder.kind
             )  # sin el texto: lo dijiste en voz alta
         return len(due)
+
+    async def send_morning(self) -> bool:
+        """Buenos días automáticos: a su hora, o al conectarse el teléfono poco después. True si se dieron."""
+        if self._morning is None or self._briefing is None or not self._clients:
+            return False
+        now = self._now()
+        if not self._morning.due(now):
+            return False
+        self._morning.mark(now)  # antes de hablar: si algo falla, no se repite cada segundo
+        text = await asyncio.to_thread(self._briefing)
+        for client in list(self._clients):
+            greet = getattr(client, "greet", None)  # quien no sepa dar los buenos días, no los da
+            if greet is None:
+                continue
+            try:
+                await greet(text)
+            except Exception:
+                log.exception("No pude dar los buenos días a un cliente")
+        log.info("Buenos días automáticos dados")
+        return True
 
     def telemetry(self) -> TelemetryEvent:
         """Lee el PC y los próximos avisos (bloquea un poco: llamar en un hilo)."""
@@ -617,6 +642,10 @@ class Hub:
                 await self.deliver_due()
             except Exception:
                 log.exception("Fallo al revisar recordatorios")
+            try:
+                await self.send_morning()
+            except Exception:
+                log.exception("Fallo en los buenos días")
             try:
                 await self.send_media()
             except Exception:

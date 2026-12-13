@@ -617,6 +617,12 @@ class Orchestrator:
         if not self._brain_phone:  # con la IA en el teléfono, lo dice el teléfono con su voz
             await self.speak(spoken)
 
+    async def greet(self, text: str) -> None:
+        """Los buenos días automáticos: salen en el teléfono como un aviso y Vega los dice en voz alta."""
+        await self._emit(ReminderEvent(kind="reminder", text=text))
+        if not self._brain_phone:
+            await self.speak(text)
+
     async def send_telemetry(self, event: TelemetryEvent) -> None:
         await self._emit(event)
 
