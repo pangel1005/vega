@@ -141,7 +141,7 @@ private val TileShape = RoundedCornerShape(30.dp)
 
 // ───────────────────────── la cara ─────────────────────────
 
-private fun replyOf(m: ScreenModel): Triple<String, String, Boolean> {
+internal fun replyOf(m: ScreenModel): Triple<String, String, Boolean> {
     val ui = m.ui
     val pending = ui.pending
     val notice = ui.notice

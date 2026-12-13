@@ -80,7 +80,7 @@ internal object HomeTiles {
     private const val KEY = "fichas_inicio"
 }
 
-private class FichaLook(
+internal class FichaLook(
     val name: String, val icon: String, val accent: Color, val value: String, val sub: String, val alert: Boolean,
     /** Cuánto se llena la raya de color de abajo (0–1). */
     val meter: Float, val onOpen: () -> Unit,
@@ -96,7 +96,7 @@ private fun shapeOf(f: Ficha) = when (f) {
 }
 
 @Composable
-private fun lookOf(f: Ficha, x: LayoutArgs, p: Pal): FichaLook {
+internal fun lookOf(f: Ficha, x: LayoutArgs, p: Pal): FichaLook {
     val m = x.m
     val ui = m.ui
     return when (f) {

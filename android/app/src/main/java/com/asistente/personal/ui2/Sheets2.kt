@@ -141,6 +141,12 @@ internal fun DeckSheet2(m: ScreenModel, a: ScreenActions, p: Pal, secondsLeft: I
                 Spacer(Modifier.height(4.dp))
                 Text("TEMA", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(start = 2.dp))
                 Segmented(listOf("Auto", "Día", "Noche"), ThemeMode.mode, p, { ThemeMode.mode = it }, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                Text("ASPECTO", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(start = 2.dp))
+                Segmented(
+                    listOf("Vega viva", "Cristal"), if (com.asistente.personal.ui3.Aspect.cristal) 1 else 0, p,
+                    { com.asistente.personal.ui3.Aspect.cristal = it == 1 }, Modifier.fillMaxWidth(),
+                )
                 if (ui.camera.available) {
                     Spacer(Modifier.height(4.dp))
                     Text("CÁMARA", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(start = 2.dp))

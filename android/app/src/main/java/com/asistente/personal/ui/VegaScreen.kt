@@ -58,6 +58,16 @@ import com.asistente.personal.ui2.RailHost
 import com.asistente.personal.ui2.SleepScreen2
 import com.asistente.personal.ui2.TableroSheet2
 import com.asistente.personal.ui2.palFor
+import com.asistente.personal.ui3.Aspect
+import com.asistente.personal.ui3.CristalHome
+import com.asistente.personal.ui3.CristalMore
+import com.asistente.personal.ui3.CristalSheet
+import com.asistente.personal.ui3.Springs
+import com.asistente.personal.ui3.Squircle
+import com.asistente.personal.ui3.Wallpaper
+import com.asistente.personal.ui3.glassSource
+import com.asistente.personal.ui3.iosFor
+import com.asistente.personal.ui3.rememberBackdrop
 import kotlinx.coroutines.delay
 
 /**
@@ -333,12 +343,29 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
         a.press(id)
     }
 
-    Box(modifier.fillMaxSize().background(pal.bg)) {
+    // Aspecto «Cristal» (como iOS): un fondo de pantalla detrás del cristal y la hoja de ajustes que empuja el inicio atrás.
+    val cristal = Aspect.cristal
+    val ios = iosFor(m.clock)
+    val backdrop = rememberBackdrop()
+    val pushed by animateFloatAsState(if (cristal && showMore) 1f else 0f, Springs.smooth(), label = "empujar")
+    Box(modifier.fillMaxSize().background(if (cristal) Color.Black else pal.bg)) {
+        if (cristal) {
+            val tint = when {
+                ui.game != null -> m.gameAccent
+                ui.media != null -> m.mediaAccent
+                else -> null
+            }
+            Wallpaper(ios, tint, Modifier.fillMaxSize().glassSource(backdrop))
+        }
         if (sleepFade < 1f) Box(
             Modifier.fillMaxSize().graphicsLayer {
                 alpha = 1f - sleepFade
-                scaleX = 1f - 0.05f * sleepFade
-                scaleY = 1f - 0.05f * sleepFade
+                scaleX = 1f - 0.05f * sleepFade - 0.06f * pushed
+                scaleY = 1f - 0.05f * sleepFade - 0.06f * pushed
+                if (pushed > 0f) {
+                    shape = Squircle(30.dp)
+                    clip = true
+                }
             },
         ) {
             // El riel de estado vive en la franja que deja el hueco de la cámara.
@@ -349,7 +376,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                HomeLayout2(
+                val args =
                     LayoutArgs(
                         m, a, mood, glance, elapsed, secondsLeft, canAct, press,
                         onMore = {
@@ -366,8 +393,8 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                         onExpenses = { showExpenses = true },
                         onOpenNotes = { showAvisos = true },
                         confirmFraction = ui.pending?.let { if (it.expiresIn > 0) secondsLeft.toFloat() / it.expiresIn else 0f },
-                    ),
-                )
+                    )
+                if (cristal) CristalHome(args, backdrop, ios) else HomeLayout2(args)
             }
             AnimatedVisibility(
                 visible = showMesa,
@@ -454,7 +481,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                     )
                 }
             }
-            AnimatedVisibility(
+            if (!cristal) AnimatedVisibility(
                 visible = showMore,
                 enter = fadeIn(tween(120)) + slideInVertically(spring(dampingRatio = 0.85f, stiffness = 900f)) { it / 4 },
                 exit = fadeOut(tween(120)) + slideOutVertically(tween(160)) { it / 4 },
@@ -474,6 +501,12 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                 ) {
                     DeckSheet2(m, a, pal, secondsLeft, canAct, onClose = { showMore = false })
                 }
+            }
+        }
+        // La hoja de ajustes del aspecto «Cristal» va fuera del inicio: el inicio se encoge detrás y ella no.
+        if (cristal && sleepFade == 0f) {
+            CristalSheet(showMore, ios, backdrop, onClose = { showMore = false }) {
+                CristalMore(m, a, ios, secondsLeft, canAct, onClose = { showMore = false })
             }
         }
         if (sleepFade > 0f) {

@@ -17,6 +17,7 @@ models/
 .env
 config/token.txt
 config/telegram.json
+config/immich.txt
 config/moodle.json
 *.tsbuildinfo
 
