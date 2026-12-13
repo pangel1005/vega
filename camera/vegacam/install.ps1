@@ -1,4 +1,4 @@
-# Instala la cámara «Vega (teléfono)». Ejecutar como administrador. Con -Uninstall la quita.
+﻿# Instala la cámara «Vega (teléfono)». Ejecutar como administrador. Con -Uninstall la quita.
 #
 # Copia VegaCam.dll a Program Files (el servicio de cámaras de Windows no puede leer la carpeta del usuario),
 # la registra, prepara C:\ProgramData\Vega (donde el servidor de Vega deja las imágenes) y da de alta la cámara.
@@ -22,7 +22,7 @@ if ($Uninstall) {
 
 $out = Join-Path $PSScriptRoot 'out'
 foreach ($f in 'VegaCam.dll', 'vegacam.exe') {
-    if (-not (Test-Path "$out\$f")) { throw "Falta $out\$f: compila antes con build.bat" }
+    if (-not (Test-Path "$out\$f")) { throw "Falta ${out}\${f}: compila antes con build.bat" }
 }
 New-Item -ItemType Directory -Force $target | Out-Null
 # Si la cámara está en uso, la DLL vieja está cargada: se quita la cámara un momento para poder cambiarla.

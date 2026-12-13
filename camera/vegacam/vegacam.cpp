@@ -57,6 +57,7 @@ static int Test(int seconds) {
     head->height = VEGACAM_HEIGHT;
     head->magic = VEGACAM_MAGIC;
     const int w = VEGACAM_WIDTH, h = VEGACAM_HEIGHT;
+    double due = double(GetTickCount64());
     for (int n = 0; n < seconds * int(VEGACAM_FPS); ++n) {
         uint32_t slot = (head->slot + 1) & 1;
         BYTE* y = view + sizeof(VegaCamHeader) + uint64_t(slot) * VEGACAM_FRAME_BYTES;
@@ -69,7 +70,10 @@ static int Test(int seconds) {
         }
         head->slot = slot;
         head->frame = head->frame + 1;
-        Sleep(1000 / VEGACAM_FPS);
+        // Horario fijo: Sleep(33) daría unas 21 por segundo.
+        due += 1000.0 / VEGACAM_FPS;
+        double wait = due - double(GetTickCount64());
+        if (wait > 0) Sleep(DWORD(wait));
     }
     UnmapViewOfFile(view);
     CloseHandle(map);

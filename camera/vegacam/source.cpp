@@ -232,10 +232,16 @@ public:
         if (shut_) return MF_E_SHUTDOWN;
         if (state_ != MF_STREAM_STATE_RUNNING) return MF_E_MEDIA_SOURCE_WRONGSTATE;
 
-        // Como mucho 30 imágenes por segundo aunque las pidan más deprisa.
-        ULONGLONG now = GetTickCount64();
-        ULONGLONG due = lastSample_ + 1000 / VEGACAM_FPS;
-        if (lastSample_ && now < due) Sleep(DWORD(due - now));
+        // 30 imágenes por segundo con horario fijo (en unidades de 100 ns): Sleep redondea a ~16 ms, así que se
+        // espera hasta la hora de la siguiente y no «33 ms desde la última», que daba unas 21 por segundo.
+        const LONGLONG period = 10'000'000 / VEGACAM_FPS;
+        LONGLONG now = MFGetSystemTime();
+        if (nextDue_ == 0 || now - nextDue_ > period) nextDue_ = now;  // primera, o se quedó atrás: no recupera
+        while (now < nextDue_) {
+            Sleep(DWORD((nextDue_ - now) / 10'000) > 1 ? DWORD((nextDue_ - now) / 10'000) - 1 : 0);
+            now = MFGetSystemTime();
+        }
+        nextDue_ += period;
         lastSample_ = GetTickCount64();
 
         IMFSample* sample = nullptr;
@@ -336,6 +342,7 @@ private:
     MF_STREAM_STATE state_ = MF_STREAM_STATE_STOPPED;
     bool shut_ = false;
     ULONGLONG lastSample_ = 0;
+    LONGLONG nextDue_ = 0;
     FrameFile frames_;
 };
 
