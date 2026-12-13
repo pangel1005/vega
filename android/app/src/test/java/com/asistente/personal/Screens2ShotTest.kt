@@ -174,6 +174,7 @@ class Screens2ShotTest {
     @Test fun mas_dia() = shot("S2_mas_dia", false) { p -> Box(Modifier.fillMaxSize().padding(10.dp)) { DeckSheet2(model(base, false), ScreenActions(), p, 0, true) {} } }
     @Test fun mas_noche() = shot("S2_mas_noche", true) { p -> Box(Modifier.fillMaxSize().padding(10.dp)) { DeckSheet2(model(base, true), ScreenActions(), p, 0, true) {} } }
     @Test fun mas_camara_dia() = shot("S2_mas_camara_dia", false) { p -> Box(Modifier.fillMaxSize().padding(10.dp)) { DeckSheet2(model(base.copy(actions = realActions, camera = com.asistente.personal.state.CameraInfo(true, true, "front")), false), ScreenActions(), p, 0, true) {} } }
+    @Test fun mas_camara_trasera() = shot("S2_mas_camara_trasera", false) { p -> Box(Modifier.fillMaxSize().padding(10.dp)) { DeckSheet2(model(base.copy(actions = realActions, camera = com.asistente.personal.state.CameraInfo(true, true, "back", torch = true, zoom = 2f)), false), ScreenActions(), p, 0, true) {} } }
     @Test fun mas_real_dia() = shot("S2_mas_real_dia", false) { p -> Box(Modifier.fillMaxSize().padding(10.dp)) { DeckSheet2(model(base.copy(actions = realActions), false), ScreenActions(), p, 0, true) {} } }
     @Test fun mas_real_noche() = shot("S2_mas_real_noche", true) { p -> Box(Modifier.fillMaxSize().padding(10.dp)) { DeckSheet2(model(base.copy(actions = realActions), true).copy(brainOnPhone = true, brainLabel = "IA: teléfono"), ScreenActions(), p, 0, true) {} } }
     @Test fun charla_dia() = shot("S2_charla_dia", false) { p -> ChatOverlay2(model(base, false), p) {} }

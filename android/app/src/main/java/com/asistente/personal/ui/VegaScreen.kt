@@ -161,6 +161,7 @@ class ScreenActions(
     val retryNow: () -> Unit = {},
     /** Elige la cámara: "front" o "back". */
     val cameraFacing: (String) -> Unit = {},
+    val cameraLook: (torch: Boolean?, zoom: Float?) -> Unit = { _, _ -> },
     /** La «Mesa»: pide el estado, mueve el volumen de un programa (clave, nivel 0–1, ¿al soltar?), lo silencia, y el fondo. */
     val deskRefresh: () -> Unit = {},
     val deskVolume: (String, Float, Boolean) -> Unit = { _, _, _ -> },

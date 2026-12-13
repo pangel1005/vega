@@ -208,6 +208,9 @@ class CameraSet(_Msg):
     type: Literal["camera"] = "camera"
     on: bool
     facing: Literal["front", "back"] | None = None
+    # La linterna (solo la cámara trasera tiene) y el zoom (1 = sin zoom). None = como estaban.
+    torch: bool | None = None
+    zoom: float | None = Field(default=None, ge=1.0, le=8.0)
 
 
 class StreakCommand(_Msg):
@@ -709,6 +712,8 @@ class CameraStateEvent(_Msg):
     available: bool
     on: bool
     facing: Literal["front", "back"] = "front"
+    torch: bool = False
+    zoom: float = 1.0
 
 
 class ClipItem(BaseModel):

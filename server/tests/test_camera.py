@@ -111,6 +111,34 @@ def test_switching_to_the_back_camera_restarts_scrcpy_but_not_obs(tmp_path: Path
     assert cam.facing == "back"
 
 
+def test_zoom_and_torch_restart_scrcpy_with_them_and_the_front_camera_never_gets_the_torch(
+    tmp_path: Path,
+) -> None:
+    system = FakeSystem()
+    cam = controller(system, tmp_path)
+    cam.adjust(torch=True, zoom=2)
+    cam.start("back")
+    assert "--camera-zoom=2" in system.popen_calls[-2] and "--camera-torch" in system.popen_calls[-2]
+    cam.start("front")  # la frontal no tiene linterna: no se le pide
+    last = [c for c in system.popen_calls if c[0].endswith("scrcpy.exe")][-1]
+    assert "--camera-torch" not in last and "--camera-zoom=2" in last
+    cam.adjust(zoom=1)
+    cam.start()
+    last = [c for c in system.popen_calls if c[0].endswith("scrcpy.exe")][-1]
+    assert not any(c.startswith("--camera-zoom") for c in last)
+    cam.adjust(zoom=50)
+    assert cam.zoom == 8.0
+
+
+def test_the_app_sets_zoom_and_torch(tmp_path: Path) -> None:
+    system = FakeSystem()
+    with session(controller(system, tmp_path)) as ws:
+        start(ws)
+        ws.send_json({"type": "camera", "on": True, "facing": "back", "torch": True, "zoom": 2})
+        state = until(ws, "camera_state")[-1]
+        assert (state["torch"], state["zoom"]) == (True, 2.0)
+
+
 def test_turning_off_closes_scrcpy_and_leaves_obs_in_the_tray_so_discord_keeps_the_camera(
     tmp_path: Path,
 ) -> None:
@@ -161,7 +189,9 @@ def start(ws: WebSocketTestSession) -> dict[str, Any]:
 def test_the_app_is_told_the_camera_state_when_it_connects(tmp_path: Path) -> None:
     system = FakeSystem()
     with session(controller(system, tmp_path)) as ws:
-        assert start(ws) == {"type": "camera_state", "available": True, "on": False, "facing": "front"}
+        state = start(ws)
+        expected = {"available": True, "on": False, "facing": "front", "torch": False, "zoom": 1.0}
+        assert state == {"type": "camera_state", **expected}
 
 
 def test_the_app_turns_the_camera_on_and_off_and_chooses_the_side(tmp_path: Path) -> None:
@@ -174,6 +204,8 @@ def test_the_app_turns_the_camera_on_and_off_and_chooses_the_side(tmp_path: Path
             "available": True,
             "on": True,
             "facing": "back",
+            "torch": False,
+            "zoom": 1.0,
         }
         ws.send_json({"type": "camera", "on": False})
         assert until(ws, "camera_state")[-1]["on"] is False

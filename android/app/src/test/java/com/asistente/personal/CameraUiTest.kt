@@ -85,5 +85,13 @@ class CameraUiTest {
     @Test fun theStateEventIsParsed() {
         val e = Protocol.parse("""{"type":"camera_state","available":true,"on":true,"facing":"back"}""")
         assertEquals(ServerEvent.CameraState(true, true, "back"), e)
+        val lit = Protocol.parse("""{"type":"camera_state","available":true,"on":true,"facing":"back","torch":true,"zoom":2.0}""")
+        assertEquals(ServerEvent.CameraState(true, true, "back", torch = true, zoom = 2f), lit)
+    }
+
+    @Test fun zoomAndTorchAreSentOnlyWhenChosen() {
+        val msg = JSONObject(Protocol.camera(true, null, torch = true, zoom = 2f))
+        assertTrue(msg.getBoolean("torch")); assertEquals(2.0, msg.getDouble("zoom"), 0.0); assertFalse(msg.has("facing"))
+        assertFalse(JSONObject(Protocol.camera(true)).has("zoom"))
     }
 }

@@ -131,6 +131,13 @@ internal fun DeckSheet2(m: ScreenModel, a: ScreenActions, p: Pal, secondsLeft: I
                     Spacer(Modifier.height(4.dp))
                     Text("CÁMARA", maxLines = 1, style = Type2.label(p.ink3), modifier = Modifier.padding(start = 2.dp))
                     Segmented(listOf("Frontal", "Trasera"), if (ui.camera.facing == "back") 1 else 0, p, { a.cameraFacing(if (it == 1) "back" else "front") }, Modifier.fillMaxWidth())
+                    val zooms = listOf(1f, 2f, 4f)
+                    val zoomAt = zooms.indexOfFirst { it >= ui.camera.zoom - 0.01f }.coerceAtLeast(0)
+                    Segmented(listOf("1×", "2×", "4×"), zoomAt, p, { a.cameraLook(null, zooms[it]) }, Modifier.fillMaxWidth())
+                    // Solo la cámara trasera tiene linterna.
+                    if (ui.camera.facing == "back") {
+                        Segmented(listOf("Sin linterna", "Linterna"), if (ui.camera.torch) 1 else 0, p, { a.cameraLook(it == 1, null) }, Modifier.fillMaxWidth())
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 ui.voices.firstOrNull { it.id == ui.voice }?.label?.let { SettingRow("Voz", it, p, p.sky, a.nextVoice) }

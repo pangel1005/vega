@@ -169,6 +169,15 @@ class AssistantController(context: Context) {
         if (!cam.on) dispatch(Action.Server(ServerEvent.CameraState(cam.available, false, facing)))
     }
 
+    /** Linterna y zoom de la cámara: con ella encendida, el PC la reabre con ellos (tarda un par de segundos). */
+    fun cameraLook(torch: Boolean? = null, zoom: Float? = null) {
+        val cam = ui.camera
+        if (!cam.available || cam.busy || ui.link != LinkStatus.OPEN) return
+        if (cam.on) dispatch(Action.CameraBusy)
+        socket.send(Protocol.camera(cam.on, null, torch, zoom))
+        if (!cam.on) dispatch(Action.Server(ServerEvent.CameraState(cam.available, false, cam.facing, torch ?: cam.torch, zoom ?: cam.zoom)))
+    }
+
     // --- La «Mesa»: volumen por programa y fondo de pantalla del PC ---
 
     /** Miniaturas de los fondos que ofrece la Mesa, por id. */

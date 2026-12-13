@@ -257,7 +257,7 @@ sealed interface ServerEvent {
     /** `sleep`: después de decirlo, el teléfono se duerme («buenas noches» y luego «no» a apagar el PC). */
     data class PhoneReply(val handled: Boolean, val text: String, val sleep: Boolean = false) : ServerEvent
     /** La cámara del teléfono como cámara de Windows: si se puede (scrcpy y OBS instalados), si está encendida y cuál. */
-    data class CameraState(val available: Boolean, val on: Boolean, val facing: String) : ServerEvent
+    data class CameraState(val available: Boolean, val on: Boolean, val facing: String, val torch: Boolean = false, val zoom: Float = 1f) : ServerEvent
     /** El estado de la «Mesa»: volumen por programa y fondos de pantalla. */
     data class DeskState(val desk: DeskInfo) : ServerEvent
     /** La racha del gimnasio (la llama). */
@@ -402,7 +402,10 @@ object Protocol {
             "sleep" -> ServerEvent.Sleep
             "phone_control" -> ServerEvent.PhoneControl(o.getString("command"))
             "phone_reply" -> ServerEvent.PhoneReply(o.getBoolean("handled"), o.optString("text"), o.optBoolean("sleep"))
-            "camera_state" -> ServerEvent.CameraState(o.optBoolean("available"), o.optBoolean("on"), o.optString("facing", "front"))
+            "camera_state" -> ServerEvent.CameraState(
+                o.optBoolean("available"), o.optBoolean("on"), o.optString("facing", "front"),
+                o.optBoolean("torch"), o.optDouble("zoom", 1.0).toFloat(),
+            )
             "desk_state" -> {
                 val apps = o.optJSONArray("apps")
                 val w = o.optJSONObject("wallpaper")
@@ -520,8 +523,12 @@ object Protocol {
         .put("audio", android.util.Base64.encodeToString(pcm, android.util.Base64.NO_WRAP)).toString()
     fun phoneCommand(text: String): String = JSONObject().put("type", "phone_command").put("text", text).toString()
     /** Enciende o apaga la cámara del teléfono en el PC; `facing` (front/back) es opcional. */
-    fun camera(on: Boolean, facing: String? = null): String = JSONObject().put("type", "camera").put("on", on)
-        .apply { if (facing != null) put("facing", facing) }.toString()
+    fun camera(on: Boolean, facing: String? = null, torch: Boolean? = null, zoom: Float? = null): String =
+        JSONObject().put("type", "camera").put("on", on).apply {
+            if (facing != null) put("facing", facing)
+            if (torch != null) put("torch", torch)
+            if (zoom != null) put("zoom", zoom.toDouble())
+        }.toString()
     /** La llama del gimnasio: `action` es get, light u out; `day` (AAAA-MM-DD) es opcional (hoy si falta). */
     fun study(action: String, course: String = "", focusMin: Int = 25, breakMin: Int = 5): String =
         JSONObject().put("type", "study").put("action", action).put("course", course)

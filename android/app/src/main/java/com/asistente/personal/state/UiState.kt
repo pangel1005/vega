@@ -30,7 +30,11 @@ data class PendingConfirm(val id: String, val nonce: String, val message: String
 data class Notice(val seq: Int, val text: String, val ok: Boolean, val reminder: Boolean = false)
 
 /** La cámara del teléfono como cámara de Windows. `busy`: se pidió un cambio y el PC aún no ha contestado. */
-data class CameraInfo(val available: Boolean = false, val on: Boolean = false, val facing: String = "front", val busy: Boolean = false)
+data class CameraInfo(
+    val available: Boolean = false, val on: Boolean = false, val facing: String = "front", val busy: Boolean = false,
+    /** Linterna (solo la trasera) y zoom (1 = sin zoom). */
+    val torch: Boolean = false, val zoom: Float = 1f,
+)
 
 data class UiState(
     val camera: CameraInfo = CameraInfo(),
@@ -227,7 +231,7 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
         // La contesta el puente con el PC de la IA del teléfono; la pantalla no cambia.
         is ServerEvent.PhoneReply -> s
         is ServerEvent.PhoneChatReply -> s
-        is ServerEvent.CameraState -> s.copy(camera = CameraInfo(e.available, e.on, e.facing))
+        is ServerEvent.CameraState -> s.copy(camera = CameraInfo(e.available, e.on, e.facing, torch = e.torch, zoom = e.zoom))
         is ServerEvent.Heard -> s
         is ServerEvent.DeskState -> s.copy(desk = e.desk)
         is ServerEvent.Tasks -> s.copy(tasks = e.items)

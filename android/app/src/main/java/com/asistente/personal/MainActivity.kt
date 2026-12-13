@@ -226,6 +226,7 @@ private fun AssistantScreen(c: AssistantController, openAndroid: () -> Unit, sle
             toggleCamera = c::toggleCamera,
             retryNow = c::restart,
             cameraFacing = c::cameraFacing,
+            cameraLook = c::cameraLook,
             deskRefresh = c::deskRefresh,
             deskVolume = c::deskVolume,
             deskMute = c::deskMute,

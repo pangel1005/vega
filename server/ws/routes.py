@@ -129,7 +129,11 @@ async def _run_desk(desk: Desk, emit: Callable[[ServerEvent], Awaitable[None]], 
 
 async def _camera_state(camera: CameraController) -> CameraStateEvent:
     return CameraStateEvent(
-        available=camera.available, on=await asyncio.to_thread(camera.is_on), facing=camera.facing
+        available=camera.available,
+        on=await asyncio.to_thread(camera.is_on),
+        facing=camera.facing,
+        torch=camera.torch,
+        zoom=camera.zoom,
     )
 
 
@@ -138,6 +142,7 @@ async def _set_camera(
 ) -> None:
     """Enciende o apaga la cámara (tarda unos segundos) y avisa del estado a todos los clientes."""
     try:
+        camera.adjust(msg.torch, msg.zoom)  # se recuerda aunque esté apagada: vale para la próxima vez
         if msg.on:
             await asyncio.to_thread(camera.start, msg.facing)
         else:

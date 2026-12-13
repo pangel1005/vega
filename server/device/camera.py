@@ -207,6 +207,8 @@ class CameraController:
         self._rotate = rotate
         self._size = size
         self.facing: Facing = facing
+        self.torch = False  # la linterna (solo la cámara trasera la tiene)
+        self.zoom = 1.0
         self._popen = popen
         self._run = run
         self._sleep = sleep
@@ -237,6 +239,13 @@ class CameraController:
     def is_on(self) -> bool:
         return self._running("scrcpy.exe")
 
+    def adjust(self, torch: bool | None = None, zoom: float | None = None) -> None:
+        """Linterna y zoom para la próxima vez que se encienda (scrcpy solo los toma al arrancar)."""
+        if torch is not None:
+            self.torch = torch
+        if zoom is not None:
+            self.zoom = min(max(zoom, 1.0), 8.0)
+
     def start(self, facing: Facing | None = None) -> None:
         """Enciende la cámara (o la cambia de trasera a frontal). Bloquea unos segundos: llamar en un hilo."""
         if not self.available or self._scrcpy is None:
@@ -260,6 +269,10 @@ class CameraController:
             "--window-borderless",
             f"--capture-orientation={self._rotate}",
         ]
+        if self.zoom > 1.0:
+            args.append(f"--camera-zoom={self.zoom:g}")
+        if self.torch and self.facing == "back":  # la frontal no tiene linterna: scrcpy fallaría
+            args.append("--camera-torch")
         self._popen(args, env=env, creationflags=_NO_WINDOW, startupinfo=_hidden_startup())
         # La escena buena en la carpeta de OBS (si falta o está mal). Si OBS ya está abierto con otra
         # escena (lo abrieron a mano, o arrancó sin encontrarla), se cierra para abrirlo con la buena.
