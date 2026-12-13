@@ -254,6 +254,7 @@ def test_hub_sends_the_match_but_not_every_tick_of_its_clock(tmp_path: Path) -> 
     w = GameWatcher(
         None, None, tmp_path / "g", processes=lambda: procs, now=lambda: clock[0], background=False,
         matches=MatchSource(lol=lol, now=lambda: clock[0]),
+        running_appid=lambda: 0,  # sin esto lee el registro: con un juego de Steam abierto, la prueba fallaba
     )  # fmt: skip
     hub = Hub(PersonalMemory(ConversationStore(":memory:")), games=w)
 

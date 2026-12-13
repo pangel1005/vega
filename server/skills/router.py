@@ -66,6 +66,18 @@ def _s(n: int) -> str:
     return "" if n == 1 else "s"
 
 
+# «vence en 1 hora, » de un aviso de Moodle: se escribió al crearlo y al listarlo más tarde ya no es verdad.
+_RELATIVE_DUE = re.compile(r" vence (?:en [^,]+|ahora mismo), ")
+
+
+def _pending_line(text: str, due_at: datetime, now: datetime) -> str:
+    """Un pendiente para decirlo. Si el texto ya trae su hora (los de Moodle), la del aviso va aparte:
+    «… vence hoy a las 23:00 (te aviso a las 22:00)», no «… hoy a las 23:00 a las 22:00»."""
+    if re.search(r"\ba las \d", text):
+        return f"{_RELATIVE_DUE.sub(' vence ', text)} (te aviso {spoken_time(due_at, now)})"
+    return f"{text} {spoken_time(due_at, now)}"
+
+
 def _list(items: list[str]) -> str:
     if len(items) == 1:
         return items[0]
@@ -346,9 +358,7 @@ class SkillRouter:
                 return SkillReply("No tienes recordatorios pendientes.")
             now = self._now()
             return SkillReply(
-                "Tienes pendiente: "
-                + _list([f"{r.text} {spoken_time(r.due_at, now)}" for r in pending])
-                + "."
+                "Tienes pendiente: " + _list([_pending_line(r.text, r.due_at, now) for r in pending]) + "."
             )
         if re.search(r"\b(cancela|borra|quita)\b.*\brecordatorios?\b", said):
             n = self._mem.cancel("reminder")
@@ -484,9 +494,7 @@ class SkillRouter:
         parts = [f"Hoy es {_DAYS[now.weekday()]} {now.day} de {_MONTHS[now.month - 1]}."]
         today = [r for r in self._own_reminders() if r.due_at.date() == now.date()]
         if today:
-            parts.append(
-                "Hoy tienes: " + _list([f"{r.text} {spoken_time(r.due_at, now)}" for r in today]) + "."
-            )
+            parts.append("Hoy tienes: " + _list([_pending_line(r.text, r.due_at, now) for r in today]) + ".")
         else:
             parts.append("No tienes recordatorios para hoy.")
         if self._moodle is not None and (due := self._moodle.upcoming(now, timedelta(days=2))):
@@ -516,7 +524,7 @@ class SkillRouter:
         later = [r for r in self._own_reminders() if r.due_at.date() <= tomorrow]
         if later:
             parts.append(
-                "Te queda: " + _list([f"{r.text} {spoken_time(r.due_at, now)}" for r in later[:4]]) + "."
+                "Te queda: " + _list([_pending_line(r.text, r.due_at, now) for r in later[:4]]) + "."
             )
         if self._moodle is not None:
             until = datetime.combine(tomorrow, datetime.max.time()) - now
