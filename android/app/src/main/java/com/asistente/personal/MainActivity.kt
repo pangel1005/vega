@@ -216,6 +216,7 @@ private fun AssistantScreen(c: AssistantController, openAndroid: () -> Unit, sle
             update = c::update,
             attention = c::attention,
             press = c::press,
+            editAction = c::editAction,
             nextVoice = c::nextVoice,
             confirmExpired = c::confirmExpired,
             noticeExpired = c::noticeExpired,

@@ -373,6 +373,17 @@ class Announce(_Msg):
     text: str = Field(min_length=1, max_length=500)
 
 
+class ActionEdit(_Msg):
+    """Cambia un botón desde el teléfono (manteniéndolo pulsado). Solo lo que no cambia qué hace: el nombre,
+    el color y si pide confirmación. Lo que hace (programa, teclas, web…) se edita en el PC."""
+
+    type: Literal["action_edit"] = "action_edit"
+    id: str = Field(pattern=r"^[a-z0-9-]{1,40}$")
+    label: str | None = Field(default=None, min_length=1, max_length=24)
+    color: Literal["orange", "red", "amber", "green", "teal"] | None = None
+    confirm: bool | None = None
+
+
 class ReloadActions(_Msg):
     """Vuelve a leer config/actions.toml (la app del PC lo edita) y reparte los botones."""
 
@@ -452,6 +463,7 @@ AnyClientMessage = (
     | PhoneState
     | PhoneControl
     | ReloadActions
+    | ActionEdit
     | Announce
     | ReloadCar
     | MaintenanceRequest

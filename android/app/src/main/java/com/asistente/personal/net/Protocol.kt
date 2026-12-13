@@ -505,6 +505,10 @@ object Protocol {
     fun chat(text: String): String = JSONObject().put("type", "chat").put("text", text).toString()
     fun simple(type: String): String = JSONObject().put("type", type).toString()
     fun action(id: String): String = JSONObject().put("type", "action").put("id", id).toString()
+    /** Cambia el nombre, el color y la confirmación de un botón (lo que hace solo se edita en el PC). */
+    fun actionEdit(id: String, label: String, color: String, confirm: Boolean): String =
+        JSONObject().put("type", "action_edit").put("id", id).put("label", label.trim().take(24))
+            .put("color", color).put("confirm", confirm).toString()
     /** `seek` lleva además la posición (segundos) a la que saltar. */
     fun mediaControl(command: String, position: Double? = null): String =
         JSONObject().put("type", "media_control").put("command", command).apply { if (position != null) put("position", position) }.toString()

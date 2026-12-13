@@ -1,6 +1,13 @@
 package com.asistente.personal.ui2
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -109,6 +116,13 @@ internal fun deckGroups(actions: List<DeckAction>): List<Pair<String, List<DeckA
 internal fun DeckSheet2(m: ScreenModel, a: ScreenActions, p: Pal, secondsLeft: Int, canAct: Boolean, onClose: () -> Unit) {
     val ui = m.ui
     val groups = deckGroups(ui.actions)
+    var editing by remember { mutableStateOf<DeckAction?>(null) }
+    editing?.let { act ->
+        ActionEditor2(act, p, onDismiss = { editing = null }) { label, color, confirm ->
+            a.editAction(act.id, label, color, confirm)
+            editing = null
+        }
+    }
     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(34.dp)).background(p.bg).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.width(240.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +176,7 @@ internal fun DeckSheet2(m: ScreenModel, a: ScreenActions, p: Pal, secondsLeft: I
                             Key2(
                                 label = deckLabel(act.label), icon = act.icon, bitmap = m.icons[act.id], accent = accent, p = p, live = false, enabled = canAct,
                                 confirming = ui.pending?.id == act.id, secondsLeft = secondsLeft, onClick = { a.press(act.id) },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                modifier = Modifier.weight(1f).fillMaxHeight(), onLongPress = { editing = act },
                             )
                         }
                         repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -272,5 +286,63 @@ private fun WakePcButton(p: Pal, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(10.dp))
         Text("Encender PC", maxLines = 1, style = Type2.body(15.sp, p.ink, FontWeight.SemiBold))
+    }
+}
+
+/** Los colores de un botón, en el orden del archivo del PC. */
+private val ACTION_COLORS = listOf("orange", "red", "amber", "green", "teal")
+
+/**
+ * Editar un botón manteniéndolo pulsado: nombre, color y si pide confirmación. Lo que hace (programa,
+ * teclas, web…) no se cambia desde el teléfono: así un teléfono perdido no puede poner a un botón a ejecutar otra cosa.
+ */
+@Composable
+internal fun ActionEditor2(act: DeckAction, p: Pal, onDismiss: () -> Unit, onSave: (String, String, Boolean) -> Unit) {
+    Dialog(onDismissRequest = onDismiss) { ActionEditorCard(act, p, onDismiss, onSave) }
+}
+
+/** La tarjeta del editor (aparte del diálogo para poder verla en las capturas). */
+@Composable
+internal fun ActionEditorCard(act: DeckAction, p: Pal, onDismiss: () -> Unit, onSave: (String, String, Boolean) -> Unit) {
+    var label by remember(act.id) { mutableStateOf(act.label) }
+    var color by remember(act.id) { mutableStateOf(act.color.takeIf { it in ACTION_COLORS } ?: "orange") }
+    var confirm by remember(act.id) { mutableStateOf(act.confirm) }
+    run {
+        Column(
+            Modifier.width(420.dp).clip(RoundedCornerShape(28.dp)).background(p.bg).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Editar botón", maxLines = 1, style = Type2.body(18.sp, p.ink, FontWeight.Bold))
+            BasicTextField(
+                label, { label = it.take(24) }, singleLine = true,
+                textStyle = Type2.body(16.sp, p.ink, FontWeight.Medium), cursorBrush = SolidColor(p.coral),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.tile2).padding(horizontal = 14.dp, vertical = 10.dp)
+                    .semantics { contentDescription = "Nombre del botón" },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                ACTION_COLORS.forEach { c ->
+                    val tint = when (c) { "red" -> p.red; "amber" -> p.sun; "green" -> p.mint; "teal" -> p.sky; else -> p.coral }
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(tint)
+                            .then(if (c == color) Modifier.border(3.dp, p.ink, CircleShape) else Modifier)
+                            .clickable { color = c }.semantics { contentDescription = "Color $c" },
+                    )
+                }
+            }
+            Segmented(listOf("Al tocar", "Pide confirmación"), if (confirm) 1 else 0, p, { confirm = it == 1 }, Modifier.fillMaxWidth())
+            Text("Lo que hace el botón se cambia en el PC.", maxLines = 1, style = Type2.body(12.sp, p.ink3))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                Text(
+                    "Cancelar", style = Type2.body(15.sp, p.ink2, FontWeight.SemiBold),
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onDismiss).padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+                Text(
+                    "Guardar", style = Type2.body(15.sp, Color.White, FontWeight.Bold),
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (label.isBlank()) p.ink3 else p.coral)
+                        .clickable(enabled = label.isNotBlank()) { onSave(label.trim(), color, confirm) }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                )
+            }
+        }
     }
 }

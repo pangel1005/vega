@@ -190,6 +190,43 @@ def load_actions(path: Path = ACTIONS_FILE) -> list[ActionDef]:
     return actions
 
 
+def edit_action(
+    action_id: str,
+    *,
+    label: str | None = None,
+    color: str | None = None,
+    confirm: bool | None = None,
+    path: Path = ACTIONS_FILE,
+) -> ActionDef:
+    """Cambia el nombre, el color o la confirmación de un botón en el archivo, sin tocar nada más (ni los
+    comentarios). Si el resultado no es válido no se guarda. Devuelve el botón ya cambiado."""
+    import tomlkit
+
+    text = path.read_text(encoding="utf-8-sig")
+    doc = tomlkit.parse(text)
+    item = next((t for t in doc.get("action", []) if t.get("id") == action_id), None)
+    if item is None:
+        raise ActionConfigError(f"No hay ningún botón «{action_id}».")
+    if label is not None:
+        item["label"] = label.strip()
+    if color is not None:
+        item["color"] = color
+    if confirm is not None:
+        if confirm:
+            item["confirm"] = True
+        elif "confirm" in item:
+            del item["confirm"]
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")
+    try:
+        changed = load_actions(tmp)  # lanza ActionConfigError si algo no vale
+    except ActionConfigError:
+        tmp.unlink(missing_ok=True)
+        raise
+    tmp.replace(path)
+    return next(a for a in changed if a.id == action_id)
+
+
 class Executor(Protocol):
     def run(self, action: ActionDef) -> str:
         """Ejecuta la acción y devuelve un mensaje corto para el usuario. Lanza ActionFailed."""

@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 
@@ -56,11 +57,16 @@ enum class TouchFeel(val label: String, val haptic: Int?) {
  * Pulsación inmediata: la acción salta al TOCAR (no al levantar el dedo) con una vibración
  * corta y seca, como una tecla física. `pressed` se enciende mientras el dedo está encima,
  * para el efecto visual. Las acciones peligrosas siguen pidiendo un segundo toque.
+ * Con `onLongPress`, en cambio, la acción salta al soltar si fue un toque corto, y mantener pulsado
+ * (~0,5 s) llama a `onLongPress` (editar el botón, por ejemplo) sin pulsarlo.
  */
 @Composable
-fun Modifier.instantPress(enabled: Boolean, pressed: MutableState<Boolean>, onPress: () -> Unit): Modifier {
+fun Modifier.instantPress(
+    enabled: Boolean, pressed: MutableState<Boolean>, onPress: () -> Unit, onLongPress: (() -> Unit)? = null,
+): Modifier {
     val view = LocalView.current
     val action = rememberUpdatedState(onPress)
+    val long = rememberUpdatedState(onLongPress)
     val on = rememberUpdatedState(enabled)
     // Los gestos van con pointerInput (la acción salta al tocar, no al soltar), que TalkBack no ve: se declara
     // aquí que es un botón y qué hace, para que el lector de pantalla pueda activarlo.
@@ -70,6 +76,12 @@ fun Modifier.instantPress(enabled: Boolean, pressed: MutableState<Boolean>, onPr
             onClick {
                 action.value()
                 true
+            }
+            if (onLongPress != null) {
+                onLongClick("Editar") {
+                    long.value?.invoke()
+                    true
+                }
             }
         } else {
             disabled()
@@ -81,8 +93,24 @@ fun Modifier.instantPress(enabled: Boolean, pressed: MutableState<Boolean>, onPr
             down.consume()
             pressed.value = true
             TouchFeel.current.haptic?.let(view::performHapticFeedback)
-            action.value()
-            waitForUpOrCancellation()
+            val hold = long.value
+            if (hold == null) {
+                action.value()
+                waitForUpOrCancellation()
+            } else {
+                var ended = false
+                val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    waitForUpOrCancellation().also { ended = true }
+                }
+                when {
+                    !ended -> { // sigue pulsado: editar, no pulsar
+                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        hold()
+                        waitForUpOrCancellation()
+                    }
+                    up != null -> action.value() // un toque normal
+                }
+            }
             pressed.value = false
         }
     }

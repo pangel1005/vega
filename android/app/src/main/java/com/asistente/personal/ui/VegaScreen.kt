@@ -137,6 +137,7 @@ class ScreenActions(
     val update: () -> Unit = {},
     val attention: () -> Unit = {},
     val press: (String) -> Unit = {},
+    val editAction: (id: String, label: String, color: String, confirm: Boolean) -> Unit = { _, _, _, _ -> },
     val nextVoice: () -> Unit = {},
     val confirmExpired: (String) -> Unit = {},
     val noticeExpired: (Int) -> Unit = {},

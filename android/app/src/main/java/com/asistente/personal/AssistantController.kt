@@ -1100,6 +1100,14 @@ class AssistantController(context: Context) {
      * Pulsa un botón del panel. Si ese botón está esperando confirmación, esta
      * pulsación es la confirmación (el servidor exige el código de un solo uso).
      */
+    /** Guarda los cambios de un botón (mantenerlo pulsado en «Más»); el PC contesta con los botones nuevos. */
+    fun editAction(id: String, label: String, color: String, confirm: Boolean) {
+        if (label.isBlank()) return
+        if (ui.link != LinkStatus.OPEN || !socket.send(Protocol.actionEdit(id, label, color, confirm))) {
+            dispatch(Action.LocalError("Sin conexión con el PC: el botón no se guardó."))
+        }
+    }
+
     fun press(id: String) {
         val pending = ui.pending
         if (pending != null && pending.id == id) socket.send(Protocol.confirm(pending.nonce))

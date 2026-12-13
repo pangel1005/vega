@@ -29,9 +29,10 @@ from server.skills.router import SkillRouter
 from server.skills.semantic import SemanticIntents
 from server.speech.base import BYTES_PER_SAMPLE, SAMPLE_RATE, SpeechToText, SttUnavailable
 from server.speech.tts import TextToSpeech
-from server.tools.actions import ActionRunner, load_actions, only_installed
+from server.tools.actions import ActionConfigError, ActionRunner, edit_action, load_actions, only_installed
 from server.ws.protocol import (
     ActionConfirm,
+    ActionEdit,
     ActionRequest,
     ActionResultEvent,
     Announce,
@@ -383,6 +384,25 @@ def register_ws(
                         await emit(ActionResultEvent(id="announce", ok=said, message=text))
                     elif isinstance(msg, PhoneControl) and hub is not None and desktop:
                         await hub.control_phone(msg.command)
+                    elif isinstance(msg, ActionEdit) and actions is not None:
+                        try:
+                            changed = await asyncio.to_thread(
+                                edit_action, msg.id, label=msg.label, color=msg.color, confirm=msg.confirm
+                            )
+                            actions.replace(only_installed(load_actions()))
+                        except (ActionConfigError, OSError) as exc:
+                            await emit(
+                                ActionResultEvent(id=msg.id, ok=False, message=f"No pude guardarlo: {exc}")
+                            )
+                        else:
+                            log.info("Botón «%s» cambiado desde el teléfono", msg.id)
+                            if hub is not None:
+                                await hub.refresh_actions()
+                            else:
+                                await orchestrator.send_actions()
+                            await emit(
+                                ActionResultEvent(id=msg.id, ok=True, message=f"Guardado: «{changed.label}».")
+                            )
                     elif isinstance(msg, ReloadActions) and actions is not None and desktop:
                         try:
                             actions.replace(only_installed(load_actions()))

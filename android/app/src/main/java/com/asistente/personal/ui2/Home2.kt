@@ -1135,6 +1135,7 @@ internal enum class KeyTone { PLAIN, DANGER, DARK }
 internal fun Key2(
     label: String, icon: String, bitmap: ImageBitmap?, accent: Color, p: Pal, live: Boolean, enabled: Boolean,
     confirming: Boolean, secondsLeft: Int, onClick: () -> Unit, modifier: Modifier, tone: KeyTone = KeyTone.PLAIN,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val pressed = remember { mutableStateOf(false) }
     val down = pressed.value
@@ -1167,7 +1168,7 @@ internal fun Key2(
                 .drawBehind { drawRoundRect(lip, Offset(0f, 4.dp.toPx()), size, CornerRadius(24.dp.toPx())) }
                 .graphicsLayer { translationY = dip.dp.toPx() }
                 .clip(shape).background(face)
-                .instantPress(enabled = enabled, pressed = pressed, onPress = onClick),
+                .instantPress(enabled = enabled, pressed = pressed, onPress = onClick, onLongPress = onLongPress),
             contentAlignment = Alignment.Center,
         ) {
             if (confirming) {
