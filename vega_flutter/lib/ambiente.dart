@@ -157,8 +157,11 @@ class _AmbienteState extends State<Ambiente> {
     SchedulerBinding.instance.addPostFrameCallback(_measure);
     final cards = _cards(s);
     if (page >= cards.length) page = math.max(0, cards.length - 1);
+    final asleep = s.o('sleep');
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
+      // Dormida a mano, cualquier toque la despierta.
+      onTap: asleep?.b('manual') ?? false ? () => link.act('wake') : null,
       onVerticalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
         if (v < -250) _show();
@@ -250,50 +253,60 @@ class _AmbienteState extends State<Ambiente> {
                               ),
                               SizedBox(height: h * .02),
                               Expanded(
-                                child: AnimatedOpacity(
-                                  duration: const Duration(milliseconds: 600),
-                                  opacity: sleep ? 0 : 1,
-                                  child: IgnorePointer(
-                                    ignoring: sleep,
-                                    child: Row(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        Expanded(
-                                          child: ClipRSuperellipse(
-                                            borderRadius: BorderRadius.circular(30),
-                                            child: PageView(
-                                              controller: stack,
-                                              scrollDirection: Axis.vertical,
-                                              physics: const BouncingScrollPhysics(),
-                                              onPageChanged: (i) {
-                                                HapticFeedback.selectionClick();
-                                                setState(() => page = i);
-                                              },
-                                              children: [for (final c in cards) _card(c, p)],
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    AnimatedOpacity(
+                                      duration: const Duration(milliseconds: 900),
+                                      opacity: asleep == null ? 0 : 1,
+                                      child: asleep == null ? const SizedBox() : _Asleep(link: link, info: asleep),
+                                    ),
+                                    AnimatedOpacity(
+                                      duration: const Duration(milliseconds: 600),
+                                      opacity: sleep ? 0 : 1,
+                                      child: IgnorePointer(
+                                        ignoring: sleep,
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
                                           children: [
-                                            for (var i = 0; i < cards.length; i++)
-                                              AnimatedContainer(
-                                                duration: const Duration(milliseconds: 400),
-                                                curve: spring,
-                                                margin: const EdgeInsets.symmetric(vertical: 2.5),
-                                                width: 5,
-                                                height: i == page ? 14 : 5,
-                                                decoration: BoxDecoration(
-                                                  color: i == page ? const Color(0xFFFFFFFF) : const Color(0xFF48484A),
-                                                  borderRadius: BorderRadius.circular(3),
+                                            Expanded(
+                                              child: ClipRSuperellipse(
+                                                borderRadius: BorderRadius.circular(30),
+                                                child: PageView(
+                                                  controller: stack,
+                                                  scrollDirection: Axis.vertical,
+                                                  physics: const BouncingScrollPhysics(),
+                                                  onPageChanged: (i) {
+                                                    HapticFeedback.selectionClick();
+                                                    setState(() => page = i);
+                                                  },
+                                                  children: [for (final c in cards) _card(c, p)],
                                                 ),
                                               ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                for (var i = 0; i < cards.length; i++)
+                                                  AnimatedContainer(
+                                                    duration: const Duration(milliseconds: 400),
+                                                    curve: spring,
+                                                    margin: const EdgeInsets.symmetric(vertical: 2.5),
+                                                    width: 5,
+                                                    height: i == page ? 14 : 5,
+                                                    decoration: BoxDecoration(
+                                                      color: i == page ? const Color(0xFFFFFFFF) : const Color(0xFF48484A),
+                                                      borderRadius: BorderRadius.circular(3),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
                                           ],
                                         ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ),
                               SizedBox(height: h * .035),
@@ -469,6 +482,78 @@ class _Caption extends StatelessWidget {
 }
 
 /// Lo siguiente que tienes: lo próximo del PC (recordatorios, calendario) o la entrega de Moodle más cercana.
+/// Dormida (con el PC apagado o a mano): en lugar de las tarjetas, por qué duerme, lo próximo, «Encender PC» si se puede y
+/// la batería. Todo en rojo tenue, como el modo noche de StandBy: no deslumbra en la mesilla.
+class _Asleep extends StatelessWidget {
+  const _Asleep({required this.link, required this.info});
+  final Link link;
+  final J info;
+
+  static const _red = Color(0xCCFF453A);
+  static const _dim = Color(0x80FF453A);
+
+  @override
+  Widget build(BuildContext context) {
+    final next = info.s('next');
+    final battery = info.i('battery');
+    final note = info.s('wakeNote');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(info.s('message'), maxLines: 2, style: t(17, _red, weight: FontWeight.w500)),
+        if (next.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(CupertinoIcons.alarm, size: 17, color: _dim),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  next,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t(16, _red, weight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (info.b('canWakePc')) ...[
+          const SizedBox(height: 14),
+          Press(
+            onTap: () => link.act('wakePc'),
+            child: Container(
+              height: 46,
+              padding: const EdgeInsets.fromLTRB(8, 0, 18, 0),
+              decoration: const ShapeDecoration(color: Color(0x26FF453A), shape: StadiumBorder()),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: Color(0x33FF453A), shape: BoxShape.circle),
+                    child: const Icon(CupertinoIcons.power, size: 17, color: _red),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('Encender PC', style: t(16, _red, weight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+          if (note.isNotEmpty) ...[const SizedBox(height: 6), Text(note, maxLines: 2, style: t(13, _dim))],
+        ],
+        if (battery >= 0) ...[
+          const SizedBox(height: 10),
+          Text('Teléfono $battery %${info.b('charging') ? ' · cargando' : ''}', style: t(13, _dim)),
+        ],
+      ],
+    );
+  }
+}
+
 class _Next extends StatelessWidget {
   const _Next({required this.link, required this.p});
   final Link link;

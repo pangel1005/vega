@@ -136,6 +136,8 @@ class _HomePageState extends State<HomePage> {
       'juego' => JuegoPage(link: link),
       'mesa' => MesaPage(link: link),
       'chat' => ChatPage(link: link),
+      'estudio' => EstudioPage(link: link),
+      'gimnasio' => GimnasioPage(link: link),
       _ => null,
     };
     if (page == null) return;

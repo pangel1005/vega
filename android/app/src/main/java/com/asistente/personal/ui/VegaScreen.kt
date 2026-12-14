@@ -283,12 +283,14 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
             "juego" -> showGame = true
             "mesa" -> showMesa = true
             "chat" -> showChat = true
+            "estudio" -> showStudy = true
+            "gimnasio" -> showRacha = true
             "gastos" -> showExpenses = true
             "moodle" -> showTablero = true
             "ajustes" -> showMore = true
             "cerrar" -> {
                 showAvisos = false; showMusic = false; showGame = false; showMesa = false; showChat = false
-                showExpenses = false; showTablero = false; showMore = false
+                showExpenses = false; showTablero = false; showMore = false; showStudy = false; showRacha = false
             }
         }
         OpenRequest.name = null
@@ -377,6 +379,10 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
     val cristal = Aspect.cristal
     // Con Flutter (en el teléfono) lo dibuja Flutter entero; en las pruebas, la versión de Compose.
     val flutter = cristal && VegaFlutter.available
+    // Con el inicio «Ambiente», dormir también lo dibuja Flutter (la Pompa dormida y la hora en rojo, como el modo noche de
+    // StandBy): nada de pantalla de Compose encima ni fundido.
+    val flutterSleeps = flutter && !Aspect.panel
+    val fade = if (flutterSleeps) 0f else sleepFade
     var editing by remember { mutableStateOf<String?>(null) }
     val ios = iosFor(m.clock)
     val backdrop = rememberBackdrop()
@@ -390,11 +396,11 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
             }
             Wallpaper(ios, tint, Modifier.fillMaxSize().glassSource(backdrop))
         }
-        if (sleepFade < 1f) Box(
+        if (fade < 1f) Box(
             Modifier.fillMaxSize().graphicsLayer {
-                alpha = 1f - sleepFade
-                scaleX = 1f - 0.05f * sleepFade - 0.06f * pushed
-                scaleY = 1f - 0.05f * sleepFade - 0.06f * pushed
+                alpha = 1f - fade
+                scaleX = 1f - 0.05f * fade - 0.06f * pushed
+                scaleY = 1f - 0.05f * fade - 0.06f * pushed
                 if (pushed > 0f) {
                     shape = Squircle(30.dp)
                     clip = true
@@ -430,9 +436,11 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                         confirmFraction = null,
                     ),
                     CristalNav(
-                        showMore, { showMore = it }, { editing = it }, railInset, sleepFade, safe,
+                        showMore, { showMore = it }, { editing = it }, railInset, fade, safe,
                         // Con Flutter, estas pantallas también las dibuja Flutter (con el estilo «Ambiente»).
                         page = when {
+                            // Dormida, la pantalla de dormir va encima de todo (como antes); al despertar vuelve la que hubiera.
+                            flutterSleeps && asleep -> null
                             showExpenses -> "gastos"
                             showTablero -> "moodle"
                             showAvisos -> "avisos"
@@ -440,6 +448,8 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                             showGame && ui.game != null -> "juego"
                             showMesa -> "mesa"
                             showChat -> "chat"
+                            showStudy -> "estudio"
+                            showRacha -> "gimnasio"
                             else -> null
                         },
                         closePage = {
@@ -450,7 +460,10 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                             showGame = false
                             showMesa = false
                             showChat = false
+                            showStudy = false
+                            showRacha = false
                         },
+                        asleep = flutterSleeps && asleep,
                     ),
                     Modifier.fillMaxSize(),
                 )
@@ -519,7 +532,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                 }
             }
             // El modo estudio: crece desde el mosaico «Ahora» (donde está su página).
-            Expand(visible = showStudy, origin = Origins.nowTile) {
+            Expand(visible = showStudy && !flutter, origin = Origins.nowTile) {
                 com.asistente.personal.ui2.StudyScreen2(
                     m, a, pal, onClose = { showStudy = false },
                     modifier = Modifier.fillMaxSize().pointerInput(Unit) {
@@ -537,7 +550,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                     },
                 )
             }
-            Expand(visible = showRacha, origin = Origins.flame, grow = Grow.CIRCLE) {
+            Expand(visible = showRacha && !flutter, origin = Origins.flame, grow = Grow.CIRCLE) {
                 GymScreen2(
                     m, a, onClose = { showRacha = false },
                     modifier = Modifier.fillMaxSize().pointerInput(Unit) {
@@ -607,7 +620,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                 CristalMore(m, a, ios, secondsLeft, canAct, onClose = { showMore = false })
             }
         }
-        if (sleepFade > 0f) {
+        if (sleepFade > 0f && !flutterSleeps) {
             SleepScreen2(
                 m,
                 modifier = Modifier.graphicsLayer { alpha = sleepFade }

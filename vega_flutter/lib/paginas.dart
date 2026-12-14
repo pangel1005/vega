@@ -1619,3 +1619,644 @@ class ChatPage extends StatelessWidget {
     },
   );
 }
+
+// ───────────────────────── Estudio ─────────────────────────
+
+String _minutes(int n) => n < 60 ? '$n min' : '${n ~/ 60} h${n % 60 > 0 ? ' ${n % 60} min' : ''}';
+
+/// El modo estudio (un Pomodoro que lleva el PC), como el temporizador del iPhone: un aro grande que se vacía con la cuenta
+/// atrás y los botones redondos con su nombre. Sin estudio en marcha, qué estudiar y a qué ritmo. A la derecha, lo de hoy.
+class EstudioPage extends StatefulWidget {
+  const EstudioPage({super.key, required this.link});
+  final Link link;
+
+  @override
+  State<EstudioPage> createState() => _EstudioPageState();
+}
+
+class _EstudioPageState extends State<EstudioPage> {
+  String course = '';
+  bool long = false;
+  int lastLeft = -1;
+  DateTime leftAt = DateTime.now();
+  Timer? tick;
+
+  Link get link => widget.link;
+
+  @override
+  void initState() {
+    super.initState();
+    tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      final ph = link.state.o('study')?.s('phase');
+      if (mounted && (ph == 'focus' || ph == 'break')) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    tick?.cancel();
+    super.dispose();
+  }
+
+  int _left(J st) {
+    final left = st.i('left');
+    if (left != lastLeft) {
+      lastLeft = left;
+      leftAt = DateTime.now();
+    }
+    final running = st.s('phase') == 'focus' || st.s('phase') == 'break';
+    return running ? math.max(0, left - DateTime.now().difference(leftAt).inSeconds) : left;
+  }
+
+  void _send(String op, J st, {String? c}) =>
+      link.act('study', {'op': op, 'course': c ?? '', 'focus': st.i('focusMin'), 'break': st.i('breakMin')});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: link,
+    builder: (context, _) {
+      final st = link.state.o('study') ?? const J({'phase': 'idle'});
+      final phase = st.s('phase');
+      const p = Ios.dark;
+      final (String label, Color accent) = switch (phase) {
+        'focus' => ('Enfoque', p.orange),
+        'break' => ('Descanso', p.green),
+        'paused' => ('En pausa', p.gray),
+        _ => ('', p.orange),
+      };
+      return AppPage(
+        link: link,
+        title: 'Estudio',
+        body: (context, p) => Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 125,
+              child: Tile(
+                padding: const EdgeInsets.all(18),
+                radius: 28,
+                child: phase == 'idle' ? _start(st, p) : _timer(st, p, accent, label),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(flex: 100, child: _stats(st, p)),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _timer(J st, Ios p, Color accent, String label) {
+    final left = _left(st);
+    final length = st.i('length');
+    final paused = st.s('phase') == 'paused';
+    Widget button(String text, Color bg, Color ink, VoidCallback onTap) => Press(
+      onTap: onTap,
+      scale: .9,
+      child: Container(
+        width: 64,
+        height: 64,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          shape: BoxShape.circle,
+          border: Border.all(color: bg.withValues(alpha: .55), width: 2.5, strokeAlign: BorderSide.strokeAlignOutside),
+        ),
+        child: Text(text, style: t(14, ink, weight: FontWeight.w600)),
+      ),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final side = math.min(box.maxWidth, box.maxHeight);
+              return Center(
+                child: SizedBox(
+                  width: side,
+                  height: side,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: length > 0 ? left / length : 0),
+                    duration: const Duration(milliseconds: 900),
+                    builder: (_, f, child) => CustomPaint(painter: _Ring(f, accent), child: child),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(label.toUpperCase(), style: t(13, accent, weight: FontWeight.w700).copyWith(letterSpacing: 1.2)),
+                          Text(
+                            '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}',
+                            style: t(
+                              side * .24,
+                              p.label,
+                              weight: FontWeight.w300,
+                            ).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                          ),
+                          Text(
+                            [
+                              st.s('course'),
+                              st.s('phase') == 'break' ? 'luego ${st.i('focusMin')} min más' : 'de ${length ~/ 60} min',
+                            ].where((x) => x.isNotEmpty).join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t(14, p.label2),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(width: 18),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            button(paused ? 'Seguir' : 'Pausa', accent.withValues(alpha: .25), accent, () => _send(paused ? 'resume' : 'pause', st)),
+            const SizedBox(height: 10),
+            button('Saltar', _card2, p.label, () => _send('skip', st)),
+            const SizedBox(height: 10),
+            button('Terminar', _card2, p.label, () => _send('stop', st)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _start(J st, Ios p) {
+    final linked = link.state.b('linked');
+    final courses = [...st.strings('courses'), 'Sin materia'];
+    final chosen = course.isEmpty ? 'Sin materia' : course;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('¿Qué estudias?', style: t(22, p.label, weight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        Expanded(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in courses)
+                  Pill(
+                    text: c,
+                    height: 38,
+                    color: c == chosen ? const Color(0xFFFFFFFF) : _card2,
+                    ink: c == chosen ? const Color(0xFF000000) : null,
+                    onTap: () => setState(() => course = c == 'Sin materia' ? '' : c),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            caps('Ritmo', p),
+            const SizedBox(width: 12),
+            Expanded(
+              child: CupertinoSlidingSegmentedControl<bool>(
+                groupValue: long,
+                backgroundColor: p.fill,
+                thumbColor: const Color(0xFF636366),
+                onValueChanged: (v) => setState(() => long = v ?? false),
+                children: {
+                  false: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text('25 · 5', style: t(14, p.label, weight: FontWeight.w600)),
+                  ),
+                  true: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text('50 · 10', style: t(14, p.label, weight: FontWeight.w600)),
+                  ),
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Press(
+          onTap: linked
+              ? () => link.act('study', {'op': 'start', 'course': course, 'focus': long ? 50 : 25, 'break': long ? 10 : 5})
+              : null,
+          child: Container(
+            height: 52,
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(color: linked ? p.orange : _card2, shape: const StadiumBorder()),
+            child: Text(
+              linked ? 'Empezar' : 'Sin conexión con el PC',
+              style: t(17, linked ? const Color(0xFFFFFFFF) : p.label3, weight: FontWeight.w700),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _stats(J st, Ios p) {
+    final by = st.list('byCourse');
+    final top = by.fold<int>(1, (a, c) => math.max(a, c.i('min')));
+    Widget stat(String label, String value) => Expanded(
+      child: Tile(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        radius: 20,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            caps(label, p),
+            Text(value, maxLines: 1, style: t(24, p.label, weight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
+    final streak = st.i('streak');
+    final today = st.b('streakToday');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [stat('Hoy', _minutes(st.i('todayMin'))), const SizedBox(width: 10), stat('Semana', _minutes(st.i('weekMin')))]),
+        const SizedBox(height: 10),
+        Tile(
+          padding: const EdgeInsets.fromLTRB(12, 9, 14, 9),
+          radius: 20,
+          child: Row(
+            children: [
+              SizedBox(width: 28, height: 34, child: CustomPaint(painter: FlamePainter(streak == 0 ? 0 : (today ? 1 : .55)))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      streak > 0 ? '$streak ${streak == 1 ? 'día' : 'días'} de racha' : 'Sin racha de estudio',
+                      style: t(16, p.label, weight: FontWeight.w600),
+                    ),
+                    Text(
+                      today ? 'Hoy ya ardió (25 min o más)' : 'Estudia 25 min hoy para encenderla',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t(13, p.label2),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Tile(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            radius: 20,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                caps('Esta semana por materia', p),
+                const SizedBox(height: 6),
+                if (by.isEmpty) Text('Aún nada esta semana.', style: t(15, p.label2)),
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    physics: const BouncingScrollPhysics(),
+                    children: [
+                      for (final c in by)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(c.s('course'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(14, p.label)),
+                                  ),
+                                  Text(_minutes(c.i('min')), style: t(14, p.label2)),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: SizedBox(
+                                  height: 6,
+                                  child: Stack(
+                                    children: [
+                                      const Positioned.fill(child: ColoredBox(color: _card2)),
+                                      FractionallySizedBox(
+                                        widthFactor: c.i('min') / top,
+                                        child: ColoredBox(color: p.orange),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// El aro del temporizador: la pista gris y lo que queda, de su color, con las puntas redondas.
+class _Ring extends CustomPainter {
+  _Ring(this.f, this.c);
+  final double f;
+  final Color c;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.shortestSide * .065;
+    final r = Offset.zero & size;
+    final rect = r.deflate(w / 2);
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w
+        ..color = _card2,
+    );
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      math.pi * 2 * f.clamp(0, 1),
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w
+        ..strokeCap = StrokeCap.round
+        ..color = c,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => old.f != f || old.c != c;
+}
+
+// ───────────────────────── la llama ─────────────────────────
+
+/// Una llama dibujada (original): tres capas, roja, naranja y amarilla, con el corazón claro. `heat` (0–1) dice lo viva que
+/// está: a 1 arde alta; con poco, brasas bajas; a 0, apagada (solo el contorno).
+class FlamePainter extends CustomPainter {
+  FlamePainter(this.heat);
+  final double heat;
+
+  Path _flame(Size s, double scale, double lean) {
+    final w = s.width * scale, h = s.height * scale;
+    final x0 = (s.width - w) / 2, y0 = s.height - h;
+    Offset o(double fx, double fy) => Offset(x0 + w * fx, y0 + h * fy);
+    return Path()
+      ..moveTo(o(.5, 1).dx, o(.5, 1).dy)
+      ..cubicTo(o(.06, 1).dx, o(.06, 1).dy, o(-.02, .64).dx, o(-.02, .64).dy, o(.2, .42).dx, o(.2, .42).dy)
+      ..cubicTo(o(.3, .32).dx, o(.3, .32).dy, o(.3 + lean, .18).dx, o(.3 + lean, .18).dy, o(.44 + lean, 0).dx, o(.44 + lean, 0).dy)
+      ..cubicTo(o(.6, .2).dx, o(.6, .2).dy, o(.84, .3).dx, o(.84, .3).dy, o(.9, .54).dx, o(.9, .54).dy)
+      ..cubicTo(o(1.0, .78).dx, o(1.0, .78).dy, o(.88, 1).dx, o(.88, 1).dy, o(.5, 1).dx, o(.5, 1).dy)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (heat < .05) {
+      canvas.drawPath(
+        _flame(size, .9, 0),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.5, size.width * .04)
+          ..color = const Color(0x40FFFFFF),
+      );
+      return;
+    }
+    final k = .55 + .45 * heat.clamp(0.0, 1.0);
+    final rect = Offset.zero & size;
+    LinearGradient g(List<Color> c) => LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: c);
+    canvas.drawPath(_flame(size, k, 0), Paint()..shader = g(const [Color(0xFFFF6A1A), Color(0xFFE0261B)]).createShader(rect));
+    canvas.drawPath(_flame(size, k * .72, -.04), Paint()..shader = g(const [Color(0xFFFFC23A), Color(0xFFFF7A1A)]).createShader(rect));
+    canvas.drawPath(_flame(size, k * .42, .02), Paint()..color = const Color(0xFFFFF1C4));
+  }
+
+  @override
+  bool shouldRepaint(FlamePainter old) => old.heat != heat;
+}
+
+// ───────────────────────── Gimnasio ─────────────────────────
+
+/// La racha del gimnasio: una llama grande (tocarla al volver del gimnasio la enciende), los días seguidos en grande, lo que
+/// toca hacer y la semana, donde cada día se enciende o se apaga con un toque.
+class GimnasioPage extends StatelessWidget {
+  const GimnasioPage({super.key, required this.link});
+  final Link link;
+
+  static const _days = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+  String _iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: link,
+    builder: (context, _) {
+      const p = Ios.dark;
+      final s = link.state;
+      final st = s.o('streak');
+      final lit = st?.b('today') ?? false;
+      final canAct = s.b('linked');
+      final count = st?.i('count') ?? 0;
+      final heat = lit ? 1.0 : (st?.d('heat') ?? 0);
+      final warn = !lit && (st?.b('alive') ?? false) && st?.i('restLeft') == 0;
+      final chip = lit
+          ? p.orange
+          : warn
+          ? p.red
+          : p.indigo;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final monday = today.subtract(Duration(days: today.weekday - 1));
+      final on = (st?.strings('days') ?? const <String>[]).toSet();
+      return _frame(
+        context,
+        link,
+        background: _Glow(color: lit ? p.orange : p.indigo),
+        top: _TopBar(p: p, dot: lit ? p.orange : p.gray, label: 'Racha del gimnasio'),
+        body: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Press(
+                      onTap: !lit && canAct ? () => link.act('streakLight') : null,
+                      scale: .92,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: heat),
+                        duration: const Duration(milliseconds: 1400),
+                        curve: Curves.easeOutBack,
+                        builder: (_, h, _) => AspectRatio(
+                          aspectRatio: .78,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: const Alignment(0, .25),
+                                radius: .5,
+                                colors: [
+                                  const Color(0xFFFF6A1A).withValues(alpha: .32 * h.clamp(0, 1)),
+                                  const Color(0xFFFF6A1A).withValues(alpha: 0),
+                                ],
+                              ),
+                            ),
+                            child: CustomPaint(painter: FlamePainter(h)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    lit
+                        ? '¡Encendida hoy!'
+                        : canAct
+                        ? 'Toca la llama al volver del gimnasio'
+                        : 'Sin conexión con el PC',
+                    style: t(15, lit ? p.orange : p.label2, weight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 24),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('$count', style: t(96, p.label, weight: FontWeight.w800, height: 96)),
+                      const SizedBox(width: 10),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(count == 1 ? 'día' : 'días', style: t(22, p.label, weight: FontWeight.w700)),
+                            Text('seguidos', style: t(15, p.label2)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: ShapeDecoration(color: chip.withValues(alpha: .2), shape: const StadiumBorder()),
+                          child: Text(
+                            st?.s('status') ?? 'Leyendo tu racha…',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t(14, const Color(0xFFFFFFFF), weight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                      if (lit && canAct) ...[
+                        const SizedBox(width: 6),
+                        Press(
+                          onTap: () => link.act('streakOut'),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                            child: Text('Apagar hoy', style: t(14, p.label2, weight: FontWeight.w500)),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  caps('Esta semana', p),
+                  const SizedBox(height: 6),
+                  Tile(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+                    radius: 20,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (var i = 0; i < 7; i++)
+                          Builder(
+                            builder: (_) {
+                              final day = monday.add(Duration(days: i));
+                              final iso = _iso(day);
+                              final isOn = on.contains(iso);
+                              final isToday = day == today;
+                              final future = day.isAfter(today);
+                              return Press(
+                                onTap: future || !canAct ? null : () => link.act(isOn ? 'streakOut' : 'streakLight', iso),
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: isOn ? const Color(0x38FF7A1A) : Color.fromRGBO(255, 255, 255, future ? .03 : .07),
+                                        border: isToday ? Border.all(color: isOn ? p.orange : const Color(0xB3FFFFFF), width: 2) : null,
+                                      ),
+                                      child: isOn
+                                          ? Padding(
+                                              padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
+                                              child: CustomPaint(painter: FlamePainter(1)),
+                                            )
+                                          : null,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      _days[i],
+                                      style: t(11, isToday ? p.label : p.label2, weight: isToday ? FontWeight.w700 : FontWeight.w500),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: 'Mejor ', style: t(14, p.label2)),
+                        TextSpan(
+                          text: '${st?.i('best') ?? 0} ${(st?.i('best') ?? 0) == 1 ? 'día' : 'días'}',
+                          style: t(14, p.label, weight: FontWeight.w700),
+                        ),
+                        TextSpan(text: '  ·  ', style: t(14, p.label3)),
+                        TextSpan(
+                          text: '${st?.i('total') ?? 0} ',
+                          style: t(14, p.label, weight: FontWeight.w700),
+                        ),
+                        TextSpan(text: (st?.i('total') ?? 0) == 1 ? 'entreno' : 'entrenos', style: t(14, p.label2)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}

@@ -96,6 +96,8 @@ internal class CristalNav(
     val page: String? = null,
     /** Cerrar esa pantalla (atrás de iOS o deslizar desde el borde). */
     val closePage: () -> Unit = {},
+    /** Vega duerme y lo dibuja Flutter (con el inicio «Ambiente»). */
+    val asleep: Boolean = false,
 )
 
 /** La pantalla de inicio (y su hoja de Ajustes) dibujada por Flutter. */
@@ -178,7 +180,8 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     o.put("night", palFor(m.clock).night)
     o.put("clock", m.clock)
     o.put("date", m.date.replaceFirstChar { it.uppercase() })
-    o.put("mood", x.mood.name)
+    o.put("mood", if (nav.asleep) "SLEEP" else x.mood.name)
+    putSleep(o, x, nav.asleep)
     o.put("moodLabel", moodLabel(x.mood, ui.assistant))
     o.put("assistant", ui.assistant.ifEmpty { "Vega" })
     o.put("confirming", ui.pending != null)
@@ -399,6 +402,28 @@ private fun putPage(o: JSONObject, x: LayoutArgs, page: String?, images: Mutable
                     ),
             )
         }
+        "estudio" -> {
+            val st = ui.study ?: com.asistente.personal.net.StudyInfo()
+            // Lo que quedaba cuando llegó del PC, ya descontado lo que pasó desde entonces (Flutter sigue contando).
+            val left = com.asistente.personal.ui2.studyLeft(st, ui.studyAt, m.clockMs())
+            o.put(
+                "study",
+                JSONObject().put("phase", st.phase).put("course", st.course).put("left", left).put("length", st.lengthS).put("round", st.round)
+                    .put("focusMin", st.focusMin).put("breakMin", st.breakMin).put("todayMin", st.todayMin).put("weekMin", st.weekMin)
+                    .put("byCourse", JSONArray(st.byCourse.map { (c, min) -> JSONObject().put("course", c).put("min", min) }))
+                    .put("streak", st.streak).put("streakToday", st.streakToday).put("courses", JSONArray(st.courses)),
+            )
+        }
+        "gimnasio" -> {
+            val st = ui.streak
+            o.put(
+                "streak",
+                if (st == null) JSONObject.NULL
+                else JSONObject().put("count", st.count).put("best", st.best).put("total", st.total).put("today", st.today)
+                    .put("alive", st.alive).put("restLeft", st.restLeft).put("heat", st.heat.toDouble())
+                    .put("status", com.asistente.personal.ui2.rachaStatus(st)).put("days", JSONArray(st.days)),
+            )
+        }
         "chat" -> o.put(
             "chat",
             JSONArray(
@@ -408,6 +433,28 @@ private fun putPage(o: JSONObject, x: LayoutArgs, page: String?, images: Mutable
             ),
         )
     }
+}
+
+/** Vega dormida (lo dibuja Flutter): qué la despierta, lo próximo y si se puede encender el PC desde aquí. */
+private fun putSleep(o: JSONObject, x: LayoutArgs, asleep: Boolean) {
+    if (!asleep) {
+        o.put("sleep", JSONObject.NULL)
+        return
+    }
+    val m = x.m
+    val message = if (m.sleeping) "Dormida · toca la pantalla para despertarme" else when (m.ui.pcOff) {
+        "restart" -> "El PC se está reiniciando · vuelvo enseguida"
+        "sleep" -> "El PC está en suspensión · me despierto cuando lo despiertes"
+        else -> "El PC está apagado · me despierto cuando lo enciendas"
+    }
+    val next = com.asistente.personal.ui.nextAlert(m.ui.telemetry?.upcoming.orEmpty(), m.ui.telemetryAt, m.nowMs, m.wallMs, m.localNext)
+    o.put(
+        "sleep",
+        JSONObject().put("message", message).put("manual", m.sleeping)
+            .put("next", next?.let { com.asistente.personal.ui.nextAlertLabel(it, m.wallMs) } ?: "")
+            .put("canWakePc", m.canWakePc && !m.sleeping && m.ui.pcOff != "restart").put("wakeNote", m.wakeNote ?: "")
+            .put("battery", m.battery).put("charging", m.charging),
+    )
 }
 
 /** Los gastos del mes, para la pantalla «Gastos» de Flutter. */
@@ -499,5 +546,14 @@ private fun actionsFor(x: LayoutArgs, nav: CristalNav): Map<String, (Any?) -> Un
         "deskRandom" to { _ -> a.deskRandom() },
         "deskMore" to { _ -> a.deskMore() },
         "deskPause" to { v -> a.deskPause(v == true) },
+        "study" to { v ->
+            (v as? Map<*, *>)?.let {
+                a.study(it["op"] as? String ?: "", it["course"] as? String ?: "", (it["focus"] as? Number)?.toInt() ?: 25, (it["break"] as? Number)?.toInt() ?: 5)
+            }
+        },
+        "streakLight" to { v -> a.streakLight(v as? String) },
+        "streakOut" to { v -> a.streakOut(v as? String) },
+        "wake" to { _ -> a.wake() },
+        "wakePc" to { _ -> a.wakePc() },
     )
 }

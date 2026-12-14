@@ -484,4 +484,82 @@ void main() {
       ],
     }, page: 'chat'),
   );
+
+  testWidgets(
+    'ambiente: estudio en marcha',
+    (t) => shot(t, 'F_pag_estudio', {
+      ...amb,
+      'study': {
+        'phase': 'focus',
+        'course': 'Cálculo II',
+        'left': 1122,
+        'length': 1500,
+        'round': 2,
+        'focusMin': 25,
+        'breakMin': 5,
+        'todayMin': 75,
+        'weekMin': 310,
+        'streak': 4,
+        'streakToday': true,
+        'byCourse': [
+          {'course': 'Cálculo II', 'min': 140},
+          {'course': 'Física I', 'min': 95},
+          {'course': 'Programación', 'min': 75},
+        ],
+        'courses': ['Cálculo II', 'Física I', 'Programación'],
+      },
+    }, page: 'estudio'),
+  );
+  testWidgets(
+    'ambiente: estudio sin empezar',
+    (t) => shot(t, 'F_pag_estudio_elegir', {
+      ...amb,
+      'study': {
+        'phase': 'idle',
+        'todayMin': 0,
+        'weekMin': 120,
+        'streak': 3,
+        'streakToday': false,
+        'focusMin': 25,
+        'breakMin': 5,
+        'byCourse': [
+          {'course': 'Física I', 'min': 120},
+        ],
+        'courses': ['Cálculo II', 'Física I', 'Programación', 'Inglés técnico'],
+      },
+    }, page: 'estudio'),
+  );
+  testWidgets(
+    'ambiente: gimnasio',
+    (t) => shot(t, 'F_pag_gimnasio', {
+      ...amb,
+      'streak': {
+        'count': 6,
+        'best': 11,
+        'total': 42,
+        'today': false,
+        'alive': true,
+        'restLeft': 1,
+        'heat': .6,
+        'status': 'Puedes descansar 1 día más',
+        'days': <String>[],
+      },
+    }, page: 'gimnasio'),
+  );
+  testWidgets(
+    'ambiente: dormida con el PC apagado',
+    (t) => shot(t, 'F_ambiente_pc_apagado', {
+      ...sb(_base(night: true)),
+      'mood': 'SLEEP',
+      'sleep': {
+        'message': 'El PC está apagado · me despierto cuando lo enciendas',
+        'manual': false,
+        'next': 'Alarma mañana 07:00',
+        'canWakePc': true,
+        'wakeNote': '',
+        'battery': 64,
+        'charging': true,
+      },
+    }),
+  );
 }
