@@ -248,6 +248,7 @@ void main() {
         'pc': {'load': 96, 'temp': 71, 'ram': 0.73},
         'game': {'name': 'Counter-Strike 2', 'source': 'Steam', 'session': '1:06:30', 'score': '', 'match': '', 'gpu': 96, 'gpuTemp': 71, 'accent': 0xFFE0475B},
       })));
+  testWidgets('standby fichas', (t) => shot(t, 'F_standby_fichas', sb({..._base(night: true), 'standbyPage': 1})));
   testWidgets('standby confirmando', (t) => shot(t, 'F_standby_confirmar', sb({
         ..._base(),
         'mood': 'ALERT',

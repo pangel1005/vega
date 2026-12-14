@@ -48,7 +48,8 @@ class _StandByState extends State<StandBy> {
     link.addListener(_follow);
     lastNow = link.state.s('now');
     // Si ya suena música o hay un juego, se empieza por «ahora»; si hay algo por confirmar, con el dock fuera.
-    page = 0;
+    // (las pruebas pueden empezar en otra página)
+    page = link.state.i('standbyPage');
     stack = PageController(initialPage: page);
     dock = link.state.s('pendingId').isNotEmpty;
   }
@@ -614,7 +615,7 @@ class _GameTile extends StatelessWidget {
   }
 }
 
-/// Las fichas (Moodle, Gastos…), en fila como widgets pequeños.
+/// Las fichas (Moodle, Gastos…) en una rejilla de 2 × 2: su icono redondo, el nombre en su color, el valor grande y una nota.
 class _FichasTile extends StatelessWidget {
   const _FichasTile({required this.link, required this.p});
   final Link link;
@@ -623,35 +624,63 @@ class _FichasTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fichas = link.state.list('fichas').take(4).toList();
-    return _Tile(
-      padding: const EdgeInsets.all(8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final f in fichas)
-            Expanded(
-              child: Press(
-                onTap: () => link.act('ficha', f.s('key')),
-                scale: 0.95,
-                child: Container(
-                  margin: const EdgeInsets.all(4),
-                  padding: const EdgeInsets.fromLTRB(13, 12, 10, 12),
-                  decoration: ShapeDecoration(color: const Color(0xFF232326), shape: squircle(24)),
+    Widget cell(J f) {
+      final color = fichaColor(f.s('key'), p);
+      return Expanded(
+        child: Press(
+          onTap: () => link.act('ficha', f.s('key')),
+          scale: 0.96,
+          child: Container(
+            margin: const EdgeInsets.all(4),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            decoration: ShapeDecoration(color: const Color(0xFF232326), shape: squircle(22)),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighter(color), color]),
+                  ),
+                  child: Center(child: Glyph(symbol(f.s('icon')), size: 19, color: const Color(0xFFFFFFFF), weight: 0.8)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      WidgetTitle(icon: f.s('icon'), text: f.s('name'), color: fichaColor(f.s('key'), p)),
-                      const Spacer(),
+                      Text(
+                        f.s('name'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t(13, color, weight: FontWeight.w600),
+                      ),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(f.s('value'), maxLines: 1, style: t(24, p.label, weight: FontWeight.w700)),
+                        child: Text(f.s('value'), maxLines: 1, style: t(21, p.label, weight: FontWeight.w700, height: 25)),
                       ),
-                      WholeOrNothing(f.s('sub'), style: t(13, f.b('alert') ? p.red : p.label2)),
+                      if (f.s('sub').isNotEmpty)
+                        Text(f.s('sub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, f.b('alert') ? p.red : p.label2)),
                     ],
                   ),
                 ),
-              ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _Tile(
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        children: [
+          for (var i = 0; i < fichas.length; i += 2)
+            Expanded(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final f in fichas.skip(i).take(2)) cell(f)]),
             ),
         ],
       ),
