@@ -106,9 +106,25 @@ internal object Aspect {
     fun load(p: android.content.SharedPreferences) {
         prefs = p
         state = p.getBoolean(KEY, false)
+        loadPanel(p)
     }
 
     private const val KEY = "aspecto_cristal"
+
+    /** El inicio del aspecto «Cristal»: StandBy (como un iPhone tumbado en su soporte, por defecto) o el panel de tarjetas. */
+    private var panelState by mutableStateOf(false)
+    var panel: Boolean
+        get() = panelState
+        set(v) {
+            panelState = v
+            prefs?.edit()?.putBoolean(PANEL_KEY, v)?.apply()
+        }
+
+    fun loadPanel(p: android.content.SharedPreferences) {
+        panelState = p.getBoolean(PANEL_KEY, false)
+    }
+
+    private const val PANEL_KEY = "inicio_panel"
 }
 
 // ───────────────────────── formas ─────────────────────────

@@ -286,7 +286,7 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
         JSONObject().put("brainOnPhone", m.brainOnPhone)
             .put("brainStatus", m.brainLabel.removePrefix("IA: ").takeIf { it != "PC" && it != "teléfono" } ?: "")
             .put("voice", ui.voices.firstOrNull { it.id == ui.voice }?.label ?: "")
-            .put("touch", m.touchFeel.label).put("dress", VegaDress.on).put("theme", ThemeMode.mode)
+            .put("touch", m.touchFeel.label).put("dress", VegaDress.on).put("theme", ThemeMode.mode).put("standby", !Aspect.panel)
             .put("tiles", JSONArray(HomeTiles.list.map { it.key }))
             .put("allTiles", JSONArray(Ficha.entries.map { JSONObject().put("key", it.key).put("label", it.label) })),
     )
@@ -360,6 +360,7 @@ private fun actionsFor(x: LayoutArgs, nav: CristalNav): Map<String, (Any?) -> Un
         "touch" to { _ -> a.nextTouchFeel() },
         "dress" to { v -> VegaDress.on = v == true },
         "aspect" to { v -> Aspect.cristal = v == true },
+        "standby" to { v -> Aspect.panel = v != true },
         "theme" to { v -> (v as? Number)?.let { ThemeMode.mode = it.toInt() } },
         "tile" to { v -> Ficha.of(v as? String ?: "")?.let(HomeTiles::toggle) },
         "facing" to { v -> (v as? String)?.let(a.cameraFacing) },

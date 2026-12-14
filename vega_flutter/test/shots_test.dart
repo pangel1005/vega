@@ -227,6 +227,35 @@ void main() {
   testWidgets('gastos de noche', (t) => shot(t, 'F_gastos_noche', _paginas(night: true), page: 'gastos'));
   testWidgets('moodle de día', (t) => shot(t, 'F_moodle_dia', _paginas(), page: 'moodle'));
   testWidgets('moodle de noche', (t) => shot(t, 'F_moodle_noche', _paginas(night: true), page: 'moodle'));
+  // El inicio StandBy (el de por defecto).
+  Map<String, dynamic> sb(Map<String, dynamic> m) => {
+        ...m,
+        'safe': [0, 0, 47, 0],
+        'settings': {...(m['settings'] as Map<String, dynamic>), 'standby': true},
+      };
+  testWidgets('standby', (t) => shot(t, 'F_standby', sb(_base(night: true))));
+  testWidgets('standby de día', (t) => shot(t, 'F_standby_dia', sb({..._base(), 'mood': 'LISTEN', 'moodLabel': 'Te escucho', 'timer': '5:00'})));
+  testWidgets('standby con música', (t) => shot(t, 'F_standby_musica', sb({
+        ..._base(night: true),
+        'now': 'music',
+        'face': {'outfit': 'HEADPHONES', 'accent': 0xFF6E5BFF},
+        'media': {'title': 'Costa Azul', 'artist': 'Luces de Neón', 'playing': true, 'pos': 197.0, 'dur': 293.0, 'accent': 0xFF6E5BFF},
+      })));
+  testWidgets('standby jugando', (t) => shot(t, 'F_standby_juego', sb({
+        ..._base(night: true),
+        'now': 'game',
+        'face': {'outfit': 'HEADSET', 'game': true, 'accent': 0xFFE0475B},
+        'pc': {'load': 96, 'temp': 71, 'ram': 0.73},
+        'game': {'name': 'Counter-Strike 2', 'source': 'Steam', 'session': '1:06:30', 'score': '', 'match': '', 'gpu': 96, 'gpuTemp': 71, 'accent': 0xFFE0475B},
+      })));
+  testWidgets('standby confirmando', (t) => shot(t, 'F_standby_confirmar', sb({
+        ..._base(),
+        'mood': 'ALERT',
+        'confirming': true,
+        'pendingId': 'off',
+        'secondsLeft': 13,
+        'reply': {'who': 'Confirma', 'line': 'Voy a apagar el PC. Toca la tecla otra vez o di «sí».', 'bad': true},
+      })));
   testWidgets('ajustes de día', (t) => shot(t, 'F_ajustes_dia', _base(), sheet: true));
   testWidgets('ajustes de noche', (t) => shot(t, 'F_ajustes_noche', _base(night: true), sheet: true));
 }

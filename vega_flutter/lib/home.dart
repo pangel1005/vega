@@ -708,7 +708,7 @@ class Gauge extends StatelessWidget {
           tween: Tween(end: (f ?? 0).clamp(0, 1)),
           duration: const Duration(milliseconds: 600),
           curve: Curves.easeOutCubic,
-          builder: (_, v, child) => CustomPaint(painter: _Ring(v, color, p.label.withValues(alpha: 0.1)), child: child),
+          builder: (_, v, child) => CustomPaint(painter: Ring(v, color, p.label.withValues(alpha: 0.1)), child: child),
           child: SizedBox(width: 42, height: 42, child: Icon(symbol(icon), size: 18, color: p.label)),
         ),
         const SizedBox(height: 3),
@@ -718,14 +718,14 @@ class Gauge extends StatelessWidget {
   }
 }
 
-class _Ring extends CustomPainter {
-  _Ring(this.v, this.color, this.track);
-  final double v;
+class Ring extends CustomPainter {
+  Ring(this.v, this.color, this.track, {this.width = 4});
+  final double v, width;
   final Color color, track;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const w = 4.0;
+    final w = width;
     final r = Rect.fromLTWH(w / 2, w / 2, size.width - w, size.height - w);
     canvas.drawArc(
       r,
@@ -753,7 +753,7 @@ class _Ring extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Ring old) => old.v != v || old.color != color || old.track != track;
+  bool shouldRepaint(Ring old) => old.v != v || old.color != color || old.track != track;
 }
 
 // ───────────────────────── ahora ─────────────────────────
@@ -776,7 +776,7 @@ class NowWidget extends StatelessWidget {
           child: switch (now) {
             'game' => _NowGame(link: link, p: p),
             'music' => _NowMusic(link: link, p: p),
-            _ => _NowAlerts(link: link, p: p),
+            _ => NowAlerts(link: link, p: p),
           },
         ),
       ),
@@ -995,8 +995,8 @@ class _NowGame extends StatelessWidget {
   }
 }
 
-class _NowAlerts extends StatelessWidget {
-  const _NowAlerts({required this.link, required this.p});
+class NowAlerts extends StatelessWidget {
+  const NowAlerts({super.key, required this.link, required this.p});
   final Link link;
   final Ios p;
 

@@ -219,6 +219,7 @@ class _List extends StatelessWidget {
         ]),
         _section(p, 'Pantalla', [
           _Block(p: p, title: 'Aspecto', child: _segmented(p, ['Vega viva', 'Cristal'], 1, (i) => link.act('aspect', i == 1))),
+          _Block(p: p, title: 'Inicio', child: _segmented(p, ['StandBy', 'Panel'], st.b('standby') ? 0 : 1, (i) => link.act('standby', i == 0))),
           _Block(p: p, title: 'Tema', child: _segmented(p, ['Auto', 'Día', 'Noche'], st.i('theme'), (i) => link.act('theme', i))),
           _Block(
             p: p,

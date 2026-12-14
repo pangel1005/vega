@@ -9,6 +9,7 @@ import 'ios.dart';
 import 'link.dart';
 import 'moodle.dart';
 import 'settings.dart';
+import 'standby.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -157,7 +158,11 @@ class _HomePageState extends State<HomePage> {
           // Tapado: sin relojes (la cara se queda quieta) y pintado como una foto.
           child: TickerMode(
             enabled: _covers == 0,
-            child: SnapshotWidget(controller: _snapshot, child: Home(link: link, p: p)),
+            child: SnapshotWidget(
+              controller: _snapshot,
+              // StandBy (por defecto) o el panel de tarjetas, según Ajustes.
+              child: link.state.o('settings')?.b('standby') ?? true ? StandBy(link: link) : Home(link: link, p: p),
+            ),
           ),
         ),
       ),
