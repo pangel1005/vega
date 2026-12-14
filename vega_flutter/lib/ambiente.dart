@@ -1663,14 +1663,17 @@ class StandByDock extends StatelessWidget {
             label: cam.b('on') ? 'Apagar cámara' : 'Encender cámara',
           )
         : null;
-    final sleep = GestureDetector(
-      onLongPress: () {
+    // Un toque basta: el dock ya está escondido (hay que sacarlo a propósito), no hace falta mantener pulsado.
+    // Antes era un GestureDetector sobre un botón con IgnorePointer, y nunca le llegaba el dedo.
+    final sleep = CircleButton(
+      icon: 'sleep',
+      on: false,
+      color: const Color(0xFF8E8E93),
+      onTap: () {
         HapticFeedback.mediumImpact();
         link.act('sleep');
       },
-      child: const IgnorePointer(
-        child: CircleButton(icon: 'sleep', on: false, color: Color(0xFF8E8E93), label: 'Dormir (mantén pulsado)'),
-      ),
+      label: 'Dormir',
     );
     final quick = [
       for (final a in s.list('quick'))

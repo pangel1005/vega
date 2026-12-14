@@ -218,8 +218,10 @@ class FaceSide extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            // Dormir pide mantener el dedo (un roce no duerme a Vega).
+            // Mantener el dedo (un roce no duerme a Vega). `opaque`: el botón de dentro no recibe toques y,
+            // sin él, el detector tampoco (nunca se dormía).
             GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onLongPress: () => link.act('sleep'),
               child: const IgnorePointer(
                 child: CircleButton(icon: 'sleep', on: false, color: Color(0xFF8E8E93), label: 'Dormir (mantén pulsado)'),
