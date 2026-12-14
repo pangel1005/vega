@@ -48,7 +48,7 @@ class _StandByState extends State<StandBy> {
     link.addListener(_follow);
     lastNow = link.state.s('now');
     // Si ya suena música o hay un juego, se empieza por «ahora»; si hay algo por confirmar, con el dock fuera.
-    page = lastNow == 'music' || lastNow == 'game' ? 1 : 0;
+    page = 0;
     stack = PageController(initialPage: page);
     dock = link.state.s('pendingId').isNotEmpty;
   }
@@ -66,8 +66,8 @@ class _StandByState extends State<StandBy> {
     final now = link.state.s('now');
     if (now != lastNow) {
       lastNow = now;
-      if ((now == 'music' || now == 'game') && stack.hasClients && page != 1) {
-        stack.animateToPage(1, duration: const Duration(milliseconds: 520), curve: Curves.easeInOutCubic);
+      if ((now == 'music' || now == 'game') && stack.hasClients && page != 0) {
+        stack.animateToPage(0, duration: const Duration(milliseconds: 520), curve: Curves.easeInOutCubic);
       }
     }
     // Mientras se confirma algo, el dock tiene que verse (el botón lleva la cuenta atrás).
@@ -116,47 +116,70 @@ class _StandByState extends State<StandBy> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                        width: side * 0.98,
+                        width: side * 0.88,
                         child: _VegaTile(link: link, p: p),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: ClipRSuperellipse(
-                          borderRadius: BorderRadius.circular(40),
-                          child: PageView(
-                            controller: stack,
-                            scrollDirection: Axis.vertical,
-                            physics: const BouncingScrollPhysics(),
-                            onPageChanged: (i) {
-                              HapticFeedback.selectionClick();
-                              setState(() => page = i);
-                            },
-                            children: [
-                              _ClockTile(link: link, p: p),
-                              _NowTile(link: link, p: p),
-                              _PcTile(link: link, p: p),
-                              _FichasTile(link: link, p: p),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Los puntos de la pila, en vertical, como en StandBy.
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (var i = 0; i < 4; i++)
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              margin: const EdgeInsets.symmetric(vertical: 3),
-                              width: 6,
-                              height: i == page ? 16 : 6,
-                              decoration: BoxDecoration(
-                                color: i == page ? const Color(0xFFFFFFFF) : const Color(0x4DFFFFFF),
-                                borderRadius: BorderRadius.circular(3),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Arriba, siempre a la vista: la hora grande y el PC.
+                            // (con el hueco de los puntos de la pila, para que los bordes coincidan)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 13),
+                              child: SizedBox(
+                                height: side * 0.40,
+                                child: _ClockTile(link: link, p: p),
                               ),
                             ),
-                        ],
+                            const SizedBox(height: 12),
+                            // Abajo, una pila que se pasa en vertical: lo que pasa ahora y las fichas.
+                            Expanded(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: ClipRSuperellipse(
+                                      borderRadius: BorderRadius.circular(34),
+                                      child: PageView(
+                                        controller: stack,
+                                        scrollDirection: Axis.vertical,
+                                        physics: const BouncingScrollPhysics(),
+                                        onPageChanged: (i) {
+                                          HapticFeedback.selectionClick();
+                                          setState(() => page = i);
+                                        },
+                                        children: [
+                                          _NowTile(link: link, p: p),
+                                          _FichasTile(link: link, p: p),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  // Los puntos de la pila, en vertical, como en StandBy.
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      for (var i = 0; i < 2; i++)
+                                        AnimatedContainer(
+                                          duration: const Duration(milliseconds: 250),
+                                          margin: const EdgeInsets.symmetric(vertical: 3),
+                                          width: 6,
+                                          height: i == page ? 16 : 6,
+                                          decoration: BoxDecoration(
+                                            color: i == page ? const Color(0xFFFFFFFF) : const Color(0x4DFFFFFF),
+                                            borderRadius: BorderRadius.circular(3),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   );
@@ -320,51 +343,90 @@ class _VegaTile extends StatelessWidget {
 
 // ───────────────────────── la pila ─────────────────────────
 
-/// La hora, enorme, como el reloj de StandBy; debajo, la fecha y lo próximo (temporizador o recordatorio).
+/// La hora grande con la fecha en rojo (como el reloj de StandBy) y, a la derecha, el PC en tres anillos.
 class _ClockTile extends StatelessWidget {
   const _ClockTile({required this.link, required this.p});
   final Link link;
   final Ios p;
 
+  Color level(double f) => f >= 0.9
+      ? p.red
+      : f >= 0.75
+      ? p.orange
+      : p.green;
+
   @override
   Widget build(BuildContext context) {
     final s = link.state;
-    final next = s.list('upcoming').firstOrNull;
-    final nextText = next == null
-        ? ''
-        : next.s('kind') == 'timer'
-        ? 'Temporizador · ${next.s('left')}'
-        : '${next.s('text')} · ${next.s('left')}';
+    final pc = s.o('pc');
+    final load = pc?.inull('load');
+    final temp = pc?.inull('temp');
+    final ram = pc?.dn('ram');
+    final tf = temp == null ? null : ((temp - 30) / 60).clamp(0.0, 1.0);
+    final notes = s.i('notes');
+    final status = s.s('link');
     return _Tile(
-      padding: const EdgeInsets.fromLTRB(26, 18, 26, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(22, 12, 16, 12),
+      child: Row(
         children: [
-          Text(s.s('date'), style: t(20, p.red, weight: FontWeight.w600)),
           Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(s.s('clock'), style: t(132, p.label, weight: FontWeight.w700, height: 132)),
-            ),
-          ),
-          if (s.s('link').isNotEmpty)
-            Text(s.s('link'), style: t(17, p.yellow, weight: FontWeight.w600))
-          else if (nextText.isNotEmpty)
-            Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(next!.s('kind') == 'timer' ? CupertinoIcons.timer : CupertinoIcons.bell_fill, size: 17, color: p.orange),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    nextText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t(17, p.label2, weight: FontWeight.w500),
+                Text(
+                  status.isNotEmpty ? status : s.s('date'),
+                  maxLines: 1,
+                  style: t(17, status.isNotEmpty ? p.yellow : p.red, weight: FontWeight.w600),
+                ),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(s.s('clock'), style: t(96, p.label, weight: FontWeight.w700, height: 96)),
                   ),
                 ),
               ],
             ),
+          ),
+          Container(width: 0.5, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), color: p.separator),
+          GestureDetector(
+            onTap: () => link.act('mesa'),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Row(
+                  children: [
+                    Gauge(
+                      f: load == null ? null : load / 100,
+                      color: load == null ? p.gray : level(load / 100),
+                      icon: 'cpu',
+                      value: load == null ? '—' : '$load %',
+                      p: p,
+                    ),
+                    const SizedBox(width: 10),
+                    Gauge(f: tf, color: tf == null ? p.gray : level(tf), icon: 'thermo', value: temp == null ? '—' : '$temp°', p: p),
+                    const SizedBox(width: 10),
+                    Gauge(
+                      f: ram,
+                      color: ram == null ? p.gray : level(ram),
+                      icon: 'memory',
+                      value: ram == null ? '—' : '${(ram * 100).round()} %',
+                      p: p,
+                    ),
+                  ],
+                ),
+                if (notes > 0)
+                  Positioned(
+                    right: -8,
+                    top: -6,
+                    child: GestureDetector(
+                      onTap: () => link.act('notes'),
+                      child: Badge(n: notes, p: p),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -406,54 +468,53 @@ class _MusicTile extends StatelessWidget {
       onTap: () => link.act('music'),
       child: _Tile(
         // El fondo toma el color de la portada, oscurecido, como el widget de Música.
-        color: Color.lerp(_tile, accent, 0.28)!,
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Cover(image: link.image(m.m['art'] as String?), accent: accent, icon: 'note', size: 112),
-                const Spacer(),
-                Icon(CupertinoIcons.music_note_2, color: p.label2, size: 20),
-              ],
-            ),
-            const Spacer(),
-            Text(
-              m.s('title'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t(22, p.label, weight: FontWeight.w700),
-            ),
-            Text(
-              m.s('artist'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t(17, p.label2, weight: FontWeight.w500),
-            ),
-            const SizedBox(height: 10),
-            TweenAnimationBuilder<double>(
-              tween: Tween(end: dur > 0 ? (pos / dur).clamp(0, 1) : 0),
-              duration: Duration(milliseconds: playing ? 1000 : 200),
-              builder: (_, f, _) => Bar(f: f, color: const Color(0xE6FFFFFF), track: const Color(0x33FFFFFF), h: 6),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _Ctl(icon: CupertinoIcons.backward_fill, size: 28, onTap: () => link.act('media', 'previous')),
-                const SizedBox(width: 30),
-                _Ctl(
-                  icon: playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
-                  size: 38,
-                  onTap: () => link.act('media', 'play_pause'),
+        color: Color.lerp(_tile, accent, 0.3)!,
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              Cover(image: link.image(m.m['art'] as String?), accent: accent, icon: 'note', size: box.maxHeight),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      m.s('title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t(20, p.label, weight: FontWeight.w700),
+                    ),
+                    Text(
+                      m.s('artist'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t(16, p.label2, weight: FontWeight.w500),
+                    ),
+                    const Spacer(),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(end: dur > 0 ? (pos / dur).clamp(0, 1) : 0),
+                      duration: Duration(milliseconds: playing ? 1000 : 200),
+                      builder: (_, f, _) => Bar(f: f, color: const Color(0xE6FFFFFF), track: const Color(0x33FFFFFF), h: 6),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _Ctl(icon: CupertinoIcons.backward_fill, size: 26, onTap: () => link.act('media', 'previous')),
+                        _Ctl(
+                          icon: playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                          size: 34,
+                          onTap: () => link.act('media', 'play_pause'),
+                        ),
+                        _Ctl(icon: CupertinoIcons.forward_fill, size: 26, onTap: () => link.act('media', 'next')),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 30),
-                _Ctl(icon: CupertinoIcons.forward_fill, size: 28, onTap: () => link.act('media', 'next')),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -492,123 +553,68 @@ class _GameTile extends StatelessWidget {
       onTap: () => link.act('game'),
       child: _Tile(
         color: Color.lerp(_tile, accent, 0.25)!,
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Cover(image: link.image(g.m['art'] as String?), accent: accent, icon: 'pad', size: 88),
-                const Spacer(),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              Cover(image: link.image(g.m['art'] as String?), accent: accent, icon: 'pad', size: box.maxHeight),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(score.isNotEmpty ? score : g.s('session'), style: t(40, p.label, weight: FontWeight.w700)),
-                    Text(score.isNotEmpty ? g.s('match') : 'de partida', style: t(14, p.label2)),
-                  ],
-                ),
-              ],
-            ),
-            const Spacer(),
-            Text(g.s('source').toUpperCase(), style: t(13, accent, weight: FontWeight.w700)),
-            Text(
-              g.s('name'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t(22, p.label, weight: FontWeight.w700),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Text('Gráfica', style: t(14, p.label2)),
-                const Spacer(),
-                Text('${gpu == null ? '—' : '$gpu %'}${temp == null ? '' : ' · $temp°'}', style: t(14, p.label, weight: FontWeight.w600)),
-              ],
-            ),
-            const SizedBox(height: 5),
-            Bar(f: (gpu ?? 0) / 100, color: accent, track: const Color(0x26FFFFFF), h: 6),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// El PC, como el widget grande de «Baterías»: tres anillos grandes.
-class _PcTile extends StatelessWidget {
-  const _PcTile({required this.link, required this.p});
-  final Link link;
-  final Ios p;
-
-  Color level(double f) => f >= 0.9
-      ? p.red
-      : f >= 0.75
-      ? p.orange
-      : p.green;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = link.state;
-    final pc = s.o('pc');
-    final load = pc?.inull('load');
-    final temp = pc?.inull('temp');
-    final ram = pc?.dn('ram');
-    final tf = temp == null ? null : ((temp - 30) / 60).clamp(0.0, 1.0);
-    final notes = s.i('notes');
-    Widget ring(double? f, String icon, String value, String label) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        BigGauge(f: f, color: f == null ? p.gray : level(f), icon: icon, p: p),
-        const SizedBox(height: 8),
-        Text(value, style: t(22, p.label, weight: FontWeight.w700)),
-        Text(label, style: t(13, p.label2, weight: FontWeight.w500)),
-      ],
-    );
-    return GestureDetector(
-      onTap: () => link.act('mesa'),
-      child: _Tile(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(CupertinoIcons.desktopcomputer, size: 18, color: p.label2),
-                const SizedBox(width: 7),
-                Text('PC', style: t(17, p.label2, weight: FontWeight.w600)),
-                const Spacer(),
-                if (notes > 0)
-                  GestureDetector(
-                    onTap: () => link.act('notes'),
-                    child: Row(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Badge(n: notes, p: p),
-                        const SizedBox(width: 6),
-                        Text('avisos', style: t(15, p.label2)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(g.s('source').toUpperCase(), style: t(13, accent, weight: FontWeight.w700)),
+                              Text(
+                                g.s('name'),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: t(20, p.label, weight: FontWeight.w700, height: 24),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(score.isNotEmpty ? score : g.s('session'), style: t(26, p.label, weight: FontWeight.w700)),
+                            Text(score.isNotEmpty ? g.s('match') : 'de partida', style: t(13, p.label2)),
+                          ],
+                        ),
                       ],
                     ),
-                  ),
-              ],
-            ),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  ring(load == null ? null : load / 100, 'cpu', load == null ? '—' : '$load %', 'Procesador'),
-                  ring(tf, 'thermo', temp == null ? '—' : '$temp°', 'Gráfica'),
-                  ring(ram, 'memory', ram == null ? '—' : '${(ram * 100).round()} %', 'Memoria'),
-                ],
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Text('Gráfica', style: t(14, p.label2)),
+                        const Spacer(),
+                        Text(
+                          '${gpu == null ? '—' : '$gpu %'}${temp == null ? '' : ' · $temp°'}',
+                          style: t(14, p.label, weight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Bar(f: (gpu ?? 0) / 100, color: accent, track: const Color(0x26FFFFFF), h: 6),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Las fichas (Moodle, Gastos…), en una rejilla de dos por dos.
+/// Las fichas (Moodle, Gastos…), en fila como widgets pequeños.
 class _FichasTile extends StatelessWidget {
   const _FichasTile({required this.link, required this.p});
   final Link link;
@@ -617,33 +623,35 @@ class _FichasTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fichas = link.state.list('fichas').take(4).toList();
-    Widget cell(J f) => Expanded(
-      child: Press(
-        onTap: () => link.act('ficha', f.s('key')),
-        scale: 0.95,
-        child: Container(
-          margin: const EdgeInsets.all(5),
-          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-          decoration: ShapeDecoration(color: const Color(0xFF232326), shape: squircle(26)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              WidgetTitle(icon: f.s('icon'), text: f.s('name'), color: fichaColor(f.s('key'), p)),
-              const Spacer(),
-              Text(f.s('value'), maxLines: 1, style: t(24, p.label, weight: FontWeight.w700)),
-              WholeOrNothing(f.s('sub'), style: t(13, f.b('alert') ? p.red : p.label2)),
-            ],
-          ),
-        ),
-      ),
-    );
     return _Tile(
-      padding: const EdgeInsets.all(9),
-      child: Column(
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < fichas.length; i += 2)
+          for (final f in fichas)
             Expanded(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final f in fichas.skip(i).take(2)) cell(f)]),
+              child: Press(
+                onTap: () => link.act('ficha', f.s('key')),
+                scale: 0.95,
+                child: Container(
+                  margin: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.fromLTRB(13, 12, 10, 12),
+                  decoration: ShapeDecoration(color: const Color(0xFF232326), shape: squircle(24)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      WidgetTitle(icon: f.s('icon'), text: f.s('name'), color: fichaColor(f.s('key'), p)),
+                      const Spacer(),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(f.s('value'), maxLines: 1, style: t(24, p.label, weight: FontWeight.w700)),
+                      ),
+                      WholeOrNothing(f.s('sub'), style: t(13, f.b('alert') ? p.red : p.label2)),
+                    ],
+                  ),
+                ),
+              ),
             ),
         ],
       ),
@@ -728,22 +736,4 @@ class _StandByDock extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Un anillo grande con su símbolo dentro, como en el widget de «Baterías».
-class BigGauge extends StatelessWidget {
-  const BigGauge({super.key, required this.f, required this.color, required this.icon, required this.p});
-  final double? f;
-  final Color color;
-  final String icon;
-  final Ios p;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(end: (f ?? 0).clamp(0, 1)),
-    duration: const Duration(milliseconds: 700),
-    curve: Curves.easeOutCubic,
-    builder: (_, v, child) => CustomPaint(painter: Ring(v, color, const Color(0x1FFFFFFF), width: 7), child: child),
-    child: SizedBox(width: 78, height: 78, child: Icon(symbol(icon), size: 28, color: p.label)),
-  );
 }
