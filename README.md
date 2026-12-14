@@ -80,6 +80,26 @@ The phone app (Kotlin + Jetpack Compose) is Vega's face and body:
 |---|---|---|
 | ![Vega Fit](docs/capturas/vega-fit.png) | ![Moodle board](docs/capturas/moodle.png) | ![Notifications](docs/capturas/avisos.png) |
 
+### The «Cristal» look
+
+A second look, iOS-style, drawn with Flutter (`vega_flutter/`) and chosen in Settings → Look:
+
+- **«Ambiente» home:** Vega is the light of the room. A 3D soap bubble with her face inside, a big clock and a
+  stack of cards (what's playing, the timer, the PC, notifications). Opening a screen sends the bubble flying to an
+  «island» at the top, like the Dynamic Island.
+- **Its own screens:** Notifications, Music with lyrics, Game, Desk, Expenses, Moodle, Study, Gym and the chat.
+  Asleep, the clock turns red, like StandBy's night mode.
+- **Portrait, to carry it in your hand:** rotate the phone and everything is laid out like the iPhone lock screen
+  (date and time on top, Vega in the middle, the cards below).
+- **Without the PC, out of home:** the phone keeps the latest Moodle tasks, expenses, streak and notifications, and
+  says how old they are. You can log an expense, tick off a task or light the gym flame: it reaches the PC when you're
+  back.
+- **Smooth on a modest phone:** no glass effects recomputed every frame, and no drawing when nothing moves.
+
+| Ambiente | Portrait | Without the PC |
+|---|---|---|
+| ![Ambiente](vega_flutter/test/capturas/F_ambiente.png) | ![Portrait](vega_flutter/test/capturas/V_ambiente.png) | ![Without the PC](vega_flutter/test/capturas/V_calle_moodle.png) |
+
 ## The desktop app
 
 A native Windows app with the same design: Vega's face, the PC, the phone, what's playing, notifications and keys.
