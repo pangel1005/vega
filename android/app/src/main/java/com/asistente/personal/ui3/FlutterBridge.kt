@@ -13,7 +13,10 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import com.asistente.personal.net.ExpenseItem
+import com.asistente.personal.net.ExpensesInfo
 import com.asistente.personal.net.LinkStatus
+import com.asistente.personal.net.TaskItem
 import com.asistente.personal.ui.LayoutArgs
 import com.asistente.personal.ui.keyState
 import com.asistente.personal.ui.led.Mood
@@ -29,8 +32,11 @@ import com.asistente.personal.ui2.HomeTiles
 import com.asistente.personal.ui2.Outfit
 import com.asistente.personal.ui2.ThemeMode
 import com.asistente.personal.ui2.VegaDress
+import com.asistente.personal.ui2.bigCountdown
+import com.asistente.personal.ui2.board
 import com.asistente.personal.ui2.deckGroups
 import com.asistente.personal.ui2.deckLabel
+import com.asistente.personal.ui2.dueLabel
 import com.asistente.personal.ui2.lookOf
 import com.asistente.personal.ui2.outfitFor
 import com.asistente.personal.ui2.palFor
@@ -86,6 +92,10 @@ internal class CristalNav(
      * los recibe, así que se mandan a mano; si no, dibuja debajo del riel y del hueco de la cámara.
      */
     val safe: FloatArray = FloatArray(4),
+    /** La pantalla de Flutter abierta encima del inicio («gastos», «moodle») o null. */
+    val page: String? = null,
+    /** Cerrar esa pantalla (atrás de iOS o deslizar desde el borde). */
+    val closePage: () -> Unit = {},
 )
 
 /** La pantalla de inicio (y su hoja de Ajustes) dibujada por Flutter. */
@@ -192,6 +202,9 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     o.put("railInset", nav.railInset.toDouble())
     o.put("safe", JSONArray().apply { nav.safe.forEach { put(it.toDouble()) } })
     o.put("fade", nav.sleepFade.toDouble())
+    o.put("page", nav.page ?: "")
+    putExpenses(o, ui.expenses)
+    putTasks(o, ui.tasks, m.wallMs / 1000)
     ui.camera.let { c ->
         o.put("camera", JSONObject().put("available", c.available).put("on", c.on).put("busy", c.busy).put("facing", c.facing).put("torch", c.torch).put("zoom", c.zoom.toDouble()))
     }
@@ -280,6 +293,45 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     return o
 }
 
+/** Los gastos del mes, para la pantalla «Gastos» de Flutter. */
+private fun putExpenses(o: JSONObject, e: ExpensesInfo?) {
+    val x = e ?: ExpensesInfo()
+    fun item(i: ExpenseItem) = JSONObject().put("id", i.id).put("amount", i.amount).put("category", i.category).put("note", i.note).put("at", i.at)
+    o.put(
+        "expenses",
+        JSONObject()
+            .put("label", x.label)
+            .put("total", x.total)
+            .put("week", x.week)
+            .put("byCategory", JSONArray().apply { x.byCategory.forEach { (c, v) -> put(JSONObject().put("category", c).put("amount", v)) } })
+            .put("pending", JSONArray().apply { x.pending.forEach { put(item(it)) } })
+            .put("recent", JSONArray().apply { x.recent.forEach { put(item(it)) } })
+            .put("categories", JSONArray(x.categories.ifEmpty { listOf("comida", "transporte", "universidad", "ocio", "compras", "salud", "servicios", "otros") })),
+    )
+}
+
+/** Las entregas de Moodle ya repartidas (vencidas, hoy, esta semana, después) y con cuánto falta; null mientras se leen. */
+private fun putTasks(o: JSONObject, tasks: List<TaskItem>?, now: Long) {
+    if (tasks == null) {
+        o.put("tasks", JSONObject.NULL)
+        return
+    }
+    val lanes = board(tasks, now)
+    o.put(
+        "tasks",
+        JSONArray().apply {
+            lanes.forEach { (lane, list) ->
+                list.forEach { t ->
+                    put(
+                        JSONObject().put("uid", t.uid).put("title", t.title).put("course", t.course).put("lane", lane.name.lowercase())
+                            .put("left", dueLabel(t.due, now)).put("big", bigCountdown(t.due, now)),
+                    )
+                }
+            }
+        },
+    )
+}
+
 /** Cada toque que puede mandar Flutter, por nombre. */
 @Composable
 private fun actionsFor(x: LayoutArgs, nav: CristalNav): Map<String, (Any?) -> Unit> {
@@ -314,5 +366,12 @@ private fun actionsFor(x: LayoutArgs, nav: CristalNav): Map<String, (Any?) -> Un
         "zoom" to { v -> num(v)?.let { a.cameraLook(null, it) } },
         "torch" to { v -> a.cameraLook(v == true, null) },
         "android" to { _ -> a.openAndroid() },
+        "close" to { _ -> nav.closePage() },
+        "expense" to { v ->
+            (v as? Map<*, *>)?.let { e ->
+                a.expenses(e["op"] as? String ?: "", (e["amount"] as? Number)?.toDouble() ?: 0.0, e["category"] as? String ?: "", (e["id"] as? Number)?.toInt())
+            }
+        },
+        "taskDone" to { v -> (v as? String)?.let(a.taskDone) },
     )
 }

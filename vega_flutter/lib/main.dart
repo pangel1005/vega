@@ -3,9 +3,11 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'gastos.dart';
 import 'home.dart';
 import 'ios.dart';
 import 'link.dart';
+import 'moodle.dart';
 import 'settings.dart';
 
 Future<void> main() async {
@@ -73,8 +75,35 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  /// La pantalla abierta encima del inicio («gastos», «moodle»), como en Kotlin.
+  String _page = '';
+
+  /// Las pantallas (Gastos, Moodle) también las abre y cierra Kotlin. Entran con la transición de iOS: llegan desde la
+  /// derecha y se vuelve deslizando desde el borde izquierdo (o con el botón redondo de «atrás»).
+  void _syncPage() {
+    final want = link.state.s('page');
+    if (want == _page) return;
+    final nav = Navigator.of(context);
+    if (_page.isNotEmpty) nav.popUntil((r) => r.isFirst);
+    _page = want;
+    final Widget? page = switch (want) {
+      'gastos' => GastosPage(link: link),
+      'moodle' => MoodlePage(link: link),
+      _ => null,
+    };
+    if (page == null) return;
+    nav.push(CupertinoPageRoute<void>(builder: (_) => page)).then((_) {
+      if (_page == want) {
+        _page = '';
+        // Se cerró aquí (atrás o deslizando): Kotlin tiene que saberlo.
+        if (link.state.s('page') == want) link.act('close');
+      }
+    });
+  }
+
   /// La hoja de Ajustes la abre y la cierra Kotlin (para que el botón «atrás» de Android también la cierre).
   void _sync() {
+    _syncPage();
     final want = link.state.b('sheet');
     if (want && !_sheetOpen) {
       _sheetOpen = true;

@@ -110,6 +110,41 @@ Map<String, dynamic> _base({bool night = false}) => {
       },
     };
 
+/// Datos de ejemplo de Gastos y Moodle (inventados).
+Map<String, dynamic> _paginas({bool night = false}) => {
+      ..._base(night: night),
+      'safe': [0, 0, 47, 0],
+      'expenses': {
+        'label': 'diciembre 2026',
+        'total': 12480.5,
+        'week': 3150.0,
+        'categories': ['comida', 'transporte', 'universidad', 'ocio', 'compras', 'salud', 'servicios', 'otros'],
+        'byCategory': [
+          {'category': 'comida', 'amount': 5200.0},
+          {'category': 'transporte', 'amount': 2900.0},
+          {'category': 'universidad', 'amount': 2100.0},
+          {'category': 'ocio', 'amount': 1480.5},
+          {'category': 'servicios', 'amount': 800.0},
+        ],
+        'pending': [
+          {'id': 91, 'amount': 845.0, 'category': 'comida', 'note': 'Supermercado', 'at': 1797200000},
+        ],
+        'recent': [
+          {'id': 12, 'amount': 350.0, 'category': 'transporte', 'note': 'Uber', 'at': 1797190000},
+          {'id': 11, 'amount': 1250.5, 'category': 'comida', 'note': '', 'at': 1797100000},
+          {'id': 10, 'amount': 2100.0, 'category': 'universidad', 'note': 'Libro de cálculo', 'at': 1797000000},
+          {'id': 9, 'amount': 480.0, 'category': 'ocio', 'note': 'Cine', 'at': 1796900000},
+        ],
+      },
+      'tasks': [
+        {'uid': 'a', 'title': 'Práctica 2: listas enlazadas', 'course': 'Estructuras de datos', 'lane': 'overdue', 'left': 'hace 2 h', 'big': 'vencida'},
+        {'uid': 'b', 'title': 'Cuestionario del tema 4', 'course': 'Cálculo II', 'lane': 'today', 'left': 'en 3 h', 'big': '3 h'},
+        {'uid': 'c', 'title': 'Práctica 3: árboles binarios de búsqueda', 'course': 'Estructuras de datos', 'lane': 'week', 'left': 'vie 18 · 23:59', 'big': '4 d'},
+        {'uid': 'd', 'title': 'Ensayo sobre ética profesional', 'course': 'Ética', 'lane': 'week', 'left': 'dom 20 · 23:59', 'big': '6 d'},
+        {'uid': 'e', 'title': 'Proyecto final', 'course': 'Bases de datos', 'lane': 'later', 'left': 'mar 12 ene · 23:59', 'big': '29 d'},
+      ],
+    };
+
 void main() {
   setUpAll(() async {
     await LiquidGlassWidgets.initialize();
@@ -117,7 +152,7 @@ void main() {
     await _font('packages/cupertino_icons/CupertinoIcons', _pubFile('cupertino_icons', 'assets/CupertinoIcons.ttf'));
   });
 
-  Future<void> shot(WidgetTester tester, String name, Map<String, dynamic> state, {bool sheet = false}) async {
+  Future<void> shot(WidgetTester tester, String name, Map<String, dynamic> state, {bool sheet = false, String page = ''}) async {
     tester.view.physicalSize = const Size(1600, 720);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -138,6 +173,11 @@ void main() {
       }
     });
     await tester.pump(const Duration(milliseconds: 500));
+    if (page.isNotEmpty) {
+      link.set({...state, 'page': page});
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
     if (sheet) {
       link.set({...state, 'sheet': true});
       await tester.pump();
@@ -183,6 +223,10 @@ void main() {
         'upcoming': [],
         'reply': {'who': '', 'line': 'El PC no responde. ¿Está Vega encendida en el PC? · reintento en 4 s', 'bad': true},
       }));
+  testWidgets('gastos de día', (t) => shot(t, 'F_gastos_dia', _paginas(), page: 'gastos'));
+  testWidgets('gastos de noche', (t) => shot(t, 'F_gastos_noche', _paginas(night: true), page: 'gastos'));
+  testWidgets('moodle de día', (t) => shot(t, 'F_moodle_dia', _paginas(), page: 'moodle'));
+  testWidgets('moodle de noche', (t) => shot(t, 'F_moodle_noche', _paginas(night: true), page: 'moodle'));
   testWidgets('ajustes de día', (t) => shot(t, 'F_ajustes_dia', _base(), sheet: true));
   testWidgets('ajustes de noche', (t) => shot(t, 'F_ajustes_noche', _base(night: true), sheet: true));
 }

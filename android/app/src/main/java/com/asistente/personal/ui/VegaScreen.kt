@@ -408,7 +408,18 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                         onOpenNotes = { showAvisos = true },
                         confirmFraction = null,
                     ),
-                    CristalNav(showMore, { showMore = it }, { editing = it }, railInset, sleepFade, safe),
+                    CristalNav(
+                        showMore, { showMore = it }, { editing = it }, railInset, sleepFade, safe,
+                        page = when {
+                            showExpenses -> "gastos"
+                            showTablero -> "moodle"
+                            else -> null
+                        },
+                        closePage = {
+                            showExpenses = false
+                            showTablero = false
+                        },
+                    ),
                     Modifier.fillMaxSize(),
                 )
             }
@@ -485,7 +496,8 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                 )
             }
             // Los gastos: también crecen desde el mosaico «Ahora».
-            Expand(visible = showExpenses, origin = Origins.nowTile) {
+            // Con el aspecto «Cristal» de Flutter, Gastos y Moodle los dibuja Flutter (pantallas de iOS).
+            Expand(visible = showExpenses && !flutter, origin = Origins.nowTile) {
                 com.asistente.personal.ui2.ExpensesScreen2(
                     m, a, pal, onClose = { showExpenses = false },
                     modifier = Modifier.fillMaxSize().pointerInput(Unit) {
@@ -502,7 +514,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                 )
             }
             AnimatedVisibility(
-                visible = showTablero,
+                visible = showTablero && !flutter,
                 enter = fadeIn(tween(120)) + slideInVertically(spring(dampingRatio = 0.85f, stiffness = 900f)) { it / 4 },
                 exit = fadeOut(tween(120)) + slideOutVertically(tween(160)) { it / 4 },
                 modifier = Modifier.fillMaxSize(),
