@@ -29,7 +29,12 @@ class J {
     final mine = MediaQuery.paddingOf(context);
     final l = ((m['safe'] as List?) ?? const []).whereType<num>().map((e) => e.toDouble()).toList();
     if (l.length < 4) return mine;
-    return EdgeInsets.fromLTRB(math.max(l[0], mine.left), math.max(l[1], mine.top), math.max(l[2], mine.right), math.max(l[3], mine.bottom));
+    return EdgeInsets.fromLTRB(
+      math.max(l[0], mine.left),
+      math.max(l[1], mine.top),
+      math.max(l[2], mine.right),
+      math.max(l[3], mine.bottom),
+    );
   }
 }
 
@@ -94,6 +99,7 @@ class Link extends ChangeNotifier {
         final i = (y * 48 + x) * 4;
         return Color.fromARGB(data.getUint8(i + 3), data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2));
       }
+
       // Arriba, abajo, izquierda y derecha, un poco hacia dentro; se queda con el más repetido que no sea transparente.
       final probes = [at(24, 5), at(24, 42), at(5, 24), at(42, 24)].where((c) => c.a > 0.9).toList();
       if (probes.isEmpty) return null;

@@ -12,26 +12,26 @@ import 'page.dart';
 
 /// Cada categoría con su color y su símbolo.
 Color categoryColor(String c, Ios p) => switch (c) {
-      'comida' => p.orange,
-      'transporte' => p.blue,
-      'universidad' => p.purple,
-      'ocio' => p.pink,
-      'compras' => p.green,
-      'salud' => p.red,
-      'servicios' => p.teal,
-      _ => p.gray,
-    };
+  'comida' => p.orange,
+  'transporte' => p.blue,
+  'universidad' => p.purple,
+  'ocio' => p.pink,
+  'compras' => p.green,
+  'salud' => p.red,
+  'servicios' => p.teal,
+  _ => p.gray,
+};
 
 IconData categoryIcon(String c) => switch (c) {
-      'comida' => CupertinoIcons.cart_fill,
-      'transporte' => CupertinoIcons.car_fill,
-      'universidad' => CupertinoIcons.book_fill,
-      'ocio' => CupertinoIcons.gamecontroller_fill,
-      'compras' => CupertinoIcons.bag_fill,
-      'salud' => CupertinoIcons.heart_fill,
-      'servicios' => CupertinoIcons.bolt_fill,
-      _ => CupertinoIcons.ellipsis,
-    };
+  'comida' => CupertinoIcons.cart_fill,
+  'transporte' => CupertinoIcons.car_fill,
+  'universidad' => CupertinoIcons.book_fill,
+  'ocio' => CupertinoIcons.gamecontroller_fill,
+  'compras' => CupertinoIcons.bag_fill,
+  'salud' => CupertinoIcons.heart_fill,
+  'servicios' => CupertinoIcons.bolt_fill,
+  _ => CupertinoIcons.ellipsis,
+};
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
@@ -76,9 +76,15 @@ class GastosPage extends StatelessWidget {
       body: (context, p) => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(flex: 47, child: _NewExpense(link: link, p: p)),
+          Expanded(
+            flex: 47,
+            child: _NewExpense(link: link, p: p),
+          ),
           const SizedBox(width: 16),
-          Expanded(flex: 53, child: _Month(link: link, p: p)),
+          Expanded(
+            flex: 53,
+            child: _Month(link: link, p: p),
+          ),
         ],
       ),
     );
@@ -123,10 +129,18 @@ class _NewExpenseState extends State<_NewExpense> {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: 'RD\$ ', style: t(22, p.label2, weight: FontWeight.w600)),
-                  TextSpan(text: typedLabel(typed), style: t(42, typed.isEmpty ? p.label3 : p.label, weight: FontWeight.w700)),
-                ]),
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'RD\$ ',
+                      style: t(22, p.label2, weight: FontWeight.w600),
+                    ),
+                    TextSpan(
+                      text: typedLabel(typed),
+                      style: t(42, typed.isEmpty ? p.label3 : p.label, weight: FontWeight.w700),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -167,7 +181,10 @@ class _NewExpenseState extends State<_NewExpense> {
                   padding: const EdgeInsets.symmetric(horizontal: 22),
                   alignment: Alignment.center,
                   decoration: ShapeDecoration(color: ready ? accent : p.fill, shape: const StadiumBorder()),
-                  child: Text(linked ? 'Apuntar' : 'Sin PC', style: t(16, ready ? const Color(0xFFFFFFFF) : p.label3, weight: FontWeight.w600)),
+                  child: Text(
+                    linked ? 'Apuntar' : 'Sin PC',
+                    style: t(16, ready ? const Color(0xFFFFFFFF) : p.label3, weight: FontWeight.w600),
+                  ),
                 ),
               ),
             ],
@@ -216,17 +233,17 @@ class _Key extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Press(
-        onTap: onTap,
-        scale: 0.9,
-        dim: true,
-        child: Container(
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(color: p.fill, shape: const StadiumBorder()),
-          child: k == '<'
-              ? Icon(CupertinoIcons.delete_left_fill, size: 22, color: p.label)
-              : Text(k, style: t(24, p.label, weight: FontWeight.w500)),
-        ),
-      );
+    onTap: onTap,
+    scale: 0.9,
+    dim: true,
+    child: Container(
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(color: p.fill, shape: const StadiumBorder()),
+      child: k == '<'
+          ? Icon(CupertinoIcons.delete_left_fill, size: 22, color: p.label)
+          : Text(k, style: t(24, p.label, weight: FontWeight.w500)),
+    ),
+  );
 }
 
 // ───────────────────────── el mes ─────────────────────────
@@ -297,7 +314,11 @@ class _Month extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(width: 9, height: 9, decoration: BoxDecoration(color: categoryColor(c.s('category'), p), shape: BoxShape.circle)),
+                            Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(color: categoryColor(c.s('category'), p), shape: BoxShape.circle),
+                            ),
                             const SizedBox(width: 5),
                             Text(_cap(c.s('category')), style: t(13, p.label, weight: FontWeight.w500)),
                             const SizedBox(width: 4),
@@ -332,7 +353,10 @@ class _Month extends StatelessWidget {
             title: 'Últimos',
             padding: EdgeInsets.zero,
             child: recent.isEmpty
-                ? Padding(padding: const EdgeInsets.all(16), child: Text('Aún no hay gastos apuntados.', style: t(15, p.label2)))
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text('Aún no hay gastos apuntados.', style: t(15, p.label2)),
+                  )
                 : Column(
                     children: [
                       for (final (i, it) in recent.indexed) ...[
@@ -358,7 +382,10 @@ class _Divider extends StatelessWidget {
   const _Divider({required this.p});
   final Ios p;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(left: 60), child: Container(height: 0.5, color: p.separator));
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 60),
+    child: Container(height: 0.5, color: p.separator),
+  );
 }
 
 /// El icono redondo de la categoría, como los de las listas de Cartera.

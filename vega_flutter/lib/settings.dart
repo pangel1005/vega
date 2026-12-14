@@ -42,7 +42,11 @@ class Settings extends StatelessWidget {
                           onPressed: () => Navigator.of(context).maybePop(),
                           semanticLabel: 'Cerrar',
                         ),
-                        Expanded(child: Center(child: Text('Ajustes', style: t(17, p.label, weight: FontWeight.w600)))),
+                        Expanded(
+                          child: Center(
+                            child: Text('Ajustes', style: t(17, p.label, weight: FontWeight.w600)),
+                          ),
+                        ),
                         GlassIconButton(
                           icon: const Icon(CupertinoIcons.checkmark_alt),
                           iconSize: 19,
@@ -60,8 +64,14 @@ class Settings extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(flex: 56, child: _Buttons(link: link, p: p)),
-                        Expanded(flex: 44, child: _List(link: link, p: p)),
+                        Expanded(
+                          flex: 56,
+                          child: _Buttons(link: link, p: p),
+                        ),
+                        Expanded(
+                          flex: 44,
+                          child: _List(link: link, p: p),
+                        ),
                       ],
                     ),
                   ),
@@ -77,14 +87,14 @@ class Settings extends StatelessWidget {
 
 /// Un grupo con su título pequeño en mayúsculas, como en Ajustes de iOS.
 Widget _section(Ios p, String? title, List<Widget> children, {String? footer}) => CupertinoListSection.insetGrouped(
-      header: title == null ? null : Text(title.toUpperCase(), style: t(13, p.label2)),
-      footer: footer == null ? null : Text(footer, style: t(12, p.label2, height: 16)),
-      backgroundColor: p.grouped,
-      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(26)),
-      separatorColor: p.separator,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      children: children,
-    );
+  header: title == null ? null : Text(title.toUpperCase(), style: t(13, p.label2)),
+  footer: footer == null ? null : Text(footer, style: t(12, p.label2, height: 16)),
+  backgroundColor: p.grouped,
+  decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(26)),
+  separatorColor: p.separator,
+  margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+  children: children,
+);
 
 /// Los botones del PC, por grupos, como iconos de app. Mantener uno pulsado abre su menú para editarlo.
 class _Buttons extends StatelessWidget {
@@ -144,22 +154,24 @@ class _Buttons extends StatelessWidget {
 
 /// Un icono de ajuste: un cuadrado de color con esquinas continuas y el símbolo en blanco.
 Widget _icon(String icon, Color color) => Container(
-      width: 29,
-      height: 29,
-      decoration: ShapeDecoration(shape: squircle(7), color: color),
-      child: icon == 'vega' ? CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF))) : Icon(symbol(icon), size: 18, color: const Color(0xFFFFFFFF)),
-    );
+  width: 29,
+  height: 29,
+  decoration: ShapeDecoration(shape: squircle(7), color: color),
+  child: icon == 'vega'
+      ? CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF)))
+      : Icon(symbol(icon), size: 18, color: const Color(0xFFFFFFFF)),
+);
 
 /// Un control segmentado de iOS 26 que ocupa todo el ancho: la píldora se estira al moverse y se vuelve lente al tocarla.
 Widget _segmented(Ios p, List<String> labels, int selected, ValueChanged<int> onChanged) => GlassSegmentedControl(
-      segments: [for (final l in labels) GlassSegment(label: l)],
-      selectedIndex: selected,
-      onSegmentSelected: onChanged,
-      height: 34,
-      selectedTextStyle: t(14, p.label, weight: FontWeight.w600),
-      unselectedTextStyle: t(14, p.label, weight: FontWeight.w500),
-      backgroundColor: p.fill,
-    );
+  segments: [for (final l in labels) GlassSegment(label: l)],
+  selectedIndex: selected,
+  onSegmentSelected: onChanged,
+  height: 34,
+  selectedTextStyle: t(14, p.label, weight: FontWeight.w600),
+  unselectedTextStyle: t(14, p.label, weight: FontWeight.w500),
+  backgroundColor: p.fill,
+);
 
 class _Block extends StatelessWidget {
   const _Block({required this.p, required this.title, required this.child});
@@ -168,12 +180,16 @@ class _Block extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [Text(title, style: t(13, p.label2, weight: FontWeight.w500)), const SizedBox(height: 7), child],
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: t(13, p.label2, weight: FontWeight.w500)),
+        const SizedBox(height: 7),
+        child,
+      ],
+    ),
+  );
 }
 
 class _List extends StatelessWidget {
@@ -181,7 +197,8 @@ class _List extends StatelessWidget {
   final Link link;
   final Ios p;
 
-  CupertinoListTile _row(String icon, Color color, String title, {String? value, VoidCallback? onTap, Widget? trailing}) => CupertinoListTile.notched(
+  CupertinoListTile _row(String icon, Color color, String title, {String? value, VoidCallback? onTap, Widget? trailing}) =>
+      CupertinoListTile.notched(
         leading: _icon(icon, color),
         title: Text(title, style: t(17, p.label)),
         additionalInfo: value == null ? null : Text(value, style: t(17, p.label2)),
@@ -209,17 +226,30 @@ class _List extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _segmented(p, ['En el PC', 'En el teléfono'], st.b('brainOnPhone') ? 1 : 0, (_) => link.act('brain')),
-                if (st.s('brainStatus').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: Text(st.s('brainStatus'), style: t(12, p.orange, weight: FontWeight.w600))),
+                if (st.s('brainStatus').isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(st.s('brainStatus'), style: t(12, p.orange, weight: FontWeight.w600)),
+                  ),
               ],
             ),
           ),
           if (st.s('voice').isNotEmpty) _row('mic', p.pink, 'Voz', value: st.s('voice'), onTap: () => link.act('voice')),
           _row('pad', p.indigo, 'Toque', value: st.s('touch'), onTap: () => link.act('touch')),
-          _row('vega', p.blue, 'Accesorios', trailing: GlassSwitch(value: st.b('dress'), activeColor: p.green, onChanged: (v) => link.act('dress', v))),
+          _row(
+            'vega',
+            p.blue,
+            'Accesorios',
+            trailing: GlassSwitch(value: st.b('dress'), activeColor: p.green, onChanged: (v) => link.act('dress', v)),
+          ),
         ]),
         _section(p, 'Pantalla', [
           _Block(p: p, title: 'Aspecto', child: _segmented(p, ['Vega viva', 'Cristal'], 1, (i) => link.act('aspect', i == 1))),
-          _Block(p: p, title: 'Inicio', child: _segmented(p, ['StandBy', 'Panel'], st.b('standby') ? 0 : 1, (i) => link.act('standby', i == 0))),
+          _Block(
+            p: p,
+            title: 'Inicio',
+            child: _segmented(p, ['Ambiente', 'Panel'], st.b('standby') ? 0 : 1, (i) => link.act('standby', i == 0)),
+          ),
           _Block(p: p, title: 'Tema', child: _segmented(p, ['Auto', 'Día', 'Noche'], st.i('theme'), (i) => link.act('theme', i))),
           _Block(
             p: p,
@@ -236,11 +266,25 @@ class _List extends StatelessWidget {
         ]),
         if (cam.b('available'))
           _section(p, 'Cámara', [
-            _Block(p: p, title: 'Cámara', child: _segmented(p, ['Frontal', 'Trasera'], cam.s('facing') == 'back' ? 1 : 0, (i) => link.act('facing', i == 1 ? 'back' : 'front'))),
+            _Block(
+              p: p,
+              title: 'Cámara',
+              child: _segmented(
+                p,
+                ['Frontal', 'Trasera'],
+                cam.s('facing') == 'back' ? 1 : 0,
+                (i) => link.act('facing', i == 1 ? 'back' : 'front'),
+              ),
+            ),
             _Block(p: p, title: 'Zoom', child: _segmented(p, ['1×', '2×', '4×'], zoomAt, (i) => link.act('zoom', zooms[i]))),
             // Solo la cámara trasera tiene linterna.
             if (cam.s('facing') == 'back')
-              _row('flame', p.yellow, 'Linterna', trailing: GlassSwitch(value: cam.b('torch'), activeColor: p.green, onChanged: (v) => link.act('torch', v))),
+              _row(
+                'flame',
+                p.yellow,
+                'Linterna',
+                trailing: GlassSwitch(value: cam.b('torch'), activeColor: p.green, onChanged: (v) => link.act('torch', v)),
+              ),
           ]),
         _section(p, null, [_row('gear', p.gray, 'Ajustes de Android', onTap: () => link.act('android'))]),
       ],
@@ -257,14 +301,14 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassToggle.button(
-        value: on,
-        onChanged: (_) => onTap(),
-        label: label,
-        icon: on ? const Icon(CupertinoIcons.checkmark_alt) : null,
-        iconSize: 13,
-        minHeight: 30,
-        activeColor: p.blue,
-        labelStyle: t(13, p.label, weight: FontWeight.w500),
-        surfaceStyle: GlassSurfaceStyle.solid,
-      );
+    value: on,
+    onChanged: (_) => onTap(),
+    label: label,
+    icon: on ? const Icon(CupertinoIcons.checkmark_alt) : null,
+    iconSize: 13,
+    minHeight: 30,
+    activeColor: p.blue,
+    labelStyle: t(13, p.label, weight: FontWeight.w500),
+    surfaceStyle: GlassSurfaceStyle.solid,
+  );
 }

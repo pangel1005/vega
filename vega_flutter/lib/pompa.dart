@@ -49,8 +49,39 @@ class Expr {
   }
 }
 
+/// Lo que se le pide a la pompa desde fuera, encima de su expresión: a dónde mira (−1…1), cuánto se estira o se inclina
+/// (al arrastrarla) y los toques (cada uno la hace temblar). Se lee en cada cuadro: cambiarlo no reconstruye nada.
+class PompaPose {
+  double lookX = 0, lookY = 0, squash = 0, tilt = 0;
+  int pokes = 0;
+}
+
+/// La luz de Vega, del color de su ánimo (la de la habitación y la del filo de las tarjetas).
+Color pompaLight(String mood, {bool confirming = false}) {
+  if (confirming) return const Color(0xFFFF453A);
+  return switch (mood) {
+    'LISTEN' => const Color(0xFFFF9628),
+    'THINK' => const Color(0xFFAF73FF),
+    'TALK' => const Color(0xFF5A9BFF),
+    'HAPPY' => const Color(0xFFFFC45A),
+    'ALERT' => const Color(0xFFFF6EAA),
+    'ERROR' => const Color(0xFFFF453A),
+    'OFFLINE' => const Color(0xFF6E7DB4),
+    'SLEEP' => const Color(0xFF5A50AA),
+    _ => const Color(0xFF64B4FF),
+  };
+}
+
 class Pompa extends StatefulWidget {
-  const Pompa({super.key, required this.mood, this.confirming = false, required this.background, required this.fallback});
+  const Pompa({
+    super.key,
+    required this.mood,
+    this.confirming = false,
+    required this.background,
+    required this.fallback,
+    this.pose,
+    this.fps = 30,
+  });
 
   final String mood;
   final bool confirming;
@@ -60,6 +91,12 @@ class Pompa extends StatefulWidget {
 
   /// Lo que se ve si el sombreador no carga.
   final Widget fallback;
+
+  /// Mirada, estirones y toques desde fuera (la pompa del inicio «Ambiente»).
+  final PompaPose? pose;
+
+  /// Cuántas veces por segundo se dibuja como mucho (60 mientras se arrastra: si no, va a tirones).
+  final int fps;
 
   /// Carga el sombreador por adelantado (las pruebas lo esperan antes de la primera captura).
   static Future<void> preload() => _PompaState.preload();
@@ -72,7 +109,10 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
   static Future<ui.FragmentProgram>? _program;
 
   /// Carga el sombreador antes de que haga falta (en las pruebas, para que la primera captura ya lo tenga).
-  static Future<ui.FragmentProgram> preload() => _program ??= ui.FragmentProgram.fromAsset('shaders/pompa.frag');
+  static Future<ui.FragmentProgram> preload() => _program ??= ui.FragmentProgram.fromAsset('shaders/pompa.frag').then((p) => _loaded = p);
+
+  /// El sombreador ya cargado: una pompa nueva (al cambiar de pantalla) sale dibujada desde el primer cuadro.
+  static ui.FragmentProgram? _loaded;
 
   ui.FragmentShader? shader;
   bool failed = false;
@@ -87,10 +127,18 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
   final held = _Held();
   final out = List<double>.filled(19, 0);
 
+  /// El temblor al tocarla (se apaga solo) y los toques ya vistos.
+  double wob = 0;
+  int pokes = 0;
+
   @override
   void initState() {
     super.initState();
     ticker = createTicker(_tick)..start();
+    if (_loaded case final p?) {
+      shader = p.fragmentShader();
+      return;
+    }
     preload().then(
       (p) {
         if (mounted) setState(() => shader = p.fragmentShader());
@@ -114,6 +162,12 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
     final dt = math.min((now - lastTick).inMicroseconds / 1e6, 0.1);
     lastTick = now;
     time += dt;
+    final pose = widget.pose;
+    if (pose != null && pose.pokes != pokes) {
+      pokes = pose.pokes;
+      wob = 1;
+    }
+    wob *= math.exp(-dt * 3.2);
     // Hacia la expresión del ánimo, suave (como un muelle amortiguado).
     final target = Expr.of(widget.mood, confirming: widget.confirming).v;
     final k = math.min(1.0, dt * 7);
@@ -121,7 +175,7 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
       cur[i] += (target[i] - cur[i]) * k;
     }
     // Como mucho 30 cuadros por segundo: de sobra para una cara y la mitad de trabajo para la gráfica.
-    if ((now - lastPaint).inMilliseconds < 32) return;
+    if ((now - lastPaint).inMicroseconds < 1e6 / widget.fps - 2000) return;
     lastPaint = now;
     _animate();
     frame.value++;
@@ -146,6 +200,21 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
         out[5] = .08 + .02 * math.sin(t * 1.3);
       case 'LISTEN':
         out[6] += math.sin(t * 2.4) * .02;
+    }
+    final pose = widget.pose;
+    if (pose != null) {
+      // Mira hacia donde se le dice (salvo pensando o dormida, que miran a lo suyo) y gira un poco la cabeza.
+      if (mood != 'THINK' && mood != 'SLEEP') {
+        out[4] += pose.lookX * .07;
+        out[5] += pose.lookY * .05;
+        out[6] -= pose.lookX * .06;
+      }
+      out[7] += pose.squash;
+      out[6] += pose.tilt;
+    }
+    if (wob > .002) {
+      out[7] += math.sin(t * 24) * .09 * wob;
+      out[6] += math.sin(t * 15) * .06 * wob;
     }
   }
 

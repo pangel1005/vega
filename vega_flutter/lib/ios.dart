@@ -44,18 +44,24 @@ class Ios {
 
   /// El color de un botón según el nombre que lleva en la configuración del PC.
   Color tone(String name) => switch (name) {
-        'red' => red,
-        'amber' => yellow,
-        'green' => green,
-        'teal' => teal,
-        _ => orange,
-      };
+    'red' => red,
+    'amber' => yellow,
+    'green' => green,
+    'teal' => teal,
+    _ => orange,
+  };
 }
 
 /// La letra: Inter (libre, la más parecida a la de Apple), con su tamaño óptico: los titulares más apretados.
 TextStyle t(double size, Color color, {FontWeight weight = FontWeight.w400, double? height, bool shadow = false}) {
   final w = weight.value.toDouble();
-  final track = size >= 40 ? -0.022 : size >= 20 ? -0.018 : size >= 15 ? -0.012 : 0.0;
+  final track = size >= 40
+      ? -0.022
+      : size >= 20
+      ? -0.018
+      : size >= 15
+      ? -0.012
+      : 0.0;
   return TextStyle(
     fontFamily: 'Inter',
     fontSize: size,
@@ -70,44 +76,44 @@ TextStyle t(double size, Color color, {FontWeight weight = FontWeight.w400, doub
 
 /// Los símbolos de iOS (de `cupertino_icons`, con licencia MIT) para cada icono que manda el PC.
 IconData symbol(String name) => switch (name) {
-      'power' => CupertinoIcons.power,
-      'restart' => CupertinoIcons.arrow_clockwise,
-      'sleep' => CupertinoIcons.moon_fill,
-      'lock' => CupertinoIcons.lock_fill,
-      'record' => CupertinoIcons.largecircle_fill_circle,
-      'screenshot' => CupertinoIcons.viewfinder,
-      'mute' => CupertinoIcons.speaker_slash_fill,
-      'volume-up' => CupertinoIcons.speaker_3_fill,
-      'volume-down' => CupertinoIcons.speaker_1_fill,
-      'play' => CupertinoIcons.playpause_fill,
-      'play-solid' => CupertinoIcons.play_fill,
-      'pause' => CupertinoIcons.pause_fill,
-      'prev' => CupertinoIcons.backward_fill,
-      'next' => CupertinoIcons.forward_fill,
-      'mic' => CupertinoIcons.mic_fill,
-      'camera' => CupertinoIcons.video_camera_solid,
-      'gear' => CupertinoIcons.gear_alt_fill,
-      'sliders' => CupertinoIcons.slider_horizontal_3,
-      'chip' => CupertinoIcons.desktopcomputer,
-      'cap' => CupertinoIcons.doc_text_fill,
-      'wallet' => CupertinoIcons.creditcard_fill,
-      'book' => CupertinoIcons.book_fill,
-      'flame' => CupertinoIcons.flame_fill,
-      'check' => CupertinoIcons.checkmark_alt,
-      'note' => CupertinoIcons.music_note_2,
-      'pad' => CupertinoIcons.game_controller_solid,
-      'app' => CupertinoIcons.square_grid_2x2_fill,
-      'more' => CupertinoIcons.ellipsis,
-      'cancel' => CupertinoIcons.xmark,
-      'stop' => CupertinoIcons.stop_fill,
-      'timer' => CupertinoIcons.timer,
-      'bell' => CupertinoIcons.bell_fill,
-      'thermo' => CupertinoIcons.thermometer,
-      'memory' => CupertinoIcons.square_stack_3d_up_fill,
-      'cpu' => CupertinoIcons.gauge,
-      'pencil' => CupertinoIcons.pencil,
-      _ => CupertinoIcons.circle_fill,
-    };
+  'power' => CupertinoIcons.power,
+  'restart' => CupertinoIcons.arrow_clockwise,
+  'sleep' => CupertinoIcons.moon_fill,
+  'lock' => CupertinoIcons.lock_fill,
+  'record' => CupertinoIcons.largecircle_fill_circle,
+  'screenshot' => CupertinoIcons.viewfinder,
+  'mute' => CupertinoIcons.speaker_slash_fill,
+  'volume-up' => CupertinoIcons.speaker_3_fill,
+  'volume-down' => CupertinoIcons.speaker_1_fill,
+  'play' => CupertinoIcons.playpause_fill,
+  'play-solid' => CupertinoIcons.play_fill,
+  'pause' => CupertinoIcons.pause_fill,
+  'prev' => CupertinoIcons.backward_fill,
+  'next' => CupertinoIcons.forward_fill,
+  'mic' => CupertinoIcons.mic_fill,
+  'camera' => CupertinoIcons.video_camera_solid,
+  'gear' => CupertinoIcons.gear_alt_fill,
+  'sliders' => CupertinoIcons.slider_horizontal_3,
+  'chip' => CupertinoIcons.desktopcomputer,
+  'cap' => CupertinoIcons.doc_text_fill,
+  'wallet' => CupertinoIcons.creditcard_fill,
+  'book' => CupertinoIcons.book_fill,
+  'flame' => CupertinoIcons.flame_fill,
+  'check' => CupertinoIcons.checkmark_alt,
+  'note' => CupertinoIcons.music_note_2,
+  'pad' => CupertinoIcons.game_controller_solid,
+  'app' => CupertinoIcons.square_grid_2x2_fill,
+  'more' => CupertinoIcons.ellipsis,
+  'cancel' => CupertinoIcons.xmark,
+  'stop' => CupertinoIcons.stop_fill,
+  'timer' => CupertinoIcons.timer,
+  'bell' => CupertinoIcons.bell_fill,
+  'thermo' => CupertinoIcons.thermometer,
+  'memory' => CupertinoIcons.square_stack_3d_up_fill,
+  'cpu' => CupertinoIcons.gauge,
+  'pencil' => CupertinoIcons.pencil,
+  _ => CupertinoIcons.circle_fill,
+};
 
 /// Esquinas continuas de iOS (la curva que no se nota dónde empieza).
 ShapeBorder squircle(double r) => RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(r));
@@ -117,7 +123,16 @@ ShapeBorder squircle(double r) => RoundedSuperellipseBorder(borderRadius: Border
 /// sin desenfoque: así se lee mejor y, sobre todo, no obliga a la gráfica a recalcular el cristal de media pantalla en cada
 /// cuadro (en el Redmi eso hacía que todo fuera a tirones).
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.p, required this.child, this.radius = 24, this.color, this.padding, this.premium = false, this.liquid = false});
+  const Glass({
+    super.key,
+    required this.p,
+    required this.child,
+    this.radius = 24,
+    this.color,
+    this.padding,
+    this.premium = false,
+    this.liquid = false,
+  });
   final Ios p;
   final Widget child;
   final double radius;
@@ -181,7 +196,11 @@ class AppIcon extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: squircle(size * 0.225),
         // Los iconos de iOS: un degradado suave de arriba (algo más claro) a abajo; los logos, planos.
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: art ? [base, base] : [lighter(color), color]),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: art ? [base, base] : [lighter(color), color],
+        ),
         shadows: const [BoxShadow(color: Color(0x2E000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
       foregroundDecoration: ShapeDecoration(
@@ -200,8 +219,10 @@ class AppIcon extends StatelessWidget {
       child: art
           ? Image(image: image!, fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.medium)
           : icon == 'vega'
-              ? CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF)))
-              : Center(child: Glyph(symbol(icon), size: size * 0.52, color: const Color(0xFFFFFFFF), weight: size / 42)),
+          ? CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF)))
+          : Center(
+              child: Glyph(symbol(icon), size: size * 0.52, color: const Color(0xFFFFFFFF), weight: size / 42),
+            ),
     );
   }
 }
@@ -221,15 +242,15 @@ class Glyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     TextStyle style(Paint? paint, {List<Shadow>? shadows}) => TextStyle(
-          inherit: false,
-          fontFamily: icon.fontFamily,
-          package: icon.fontPackage,
-          fontSize: size,
-          height: 1,
-          foreground: paint,
-          color: paint == null ? color : null,
-          shadows: shadows,
-        );
+      inherit: false,
+      fontFamily: icon.fontFamily,
+      package: icon.fontPackage,
+      fontSize: size,
+      height: 1,
+      foreground: paint,
+      color: paint == null ? color : null,
+      shadows: shadows,
+    );
     final text = String.fromCharCode(icon.codePoint);
     return SizedBox(
       width: size,
@@ -318,11 +339,7 @@ class _PressState extends State<Press> {
         duration: Duration(milliseconds: down ? 90 : 380),
         // Al soltar vuelve con un muelle (se pasa un poco y se asienta), como en iOS.
         curve: down ? Curves.easeOut : const ElasticOutCurve(0.9),
-        child: AnimatedOpacity(
-          opacity: widget.dim && down ? 0.75 : 1,
-          duration: const Duration(milliseconds: 90),
-          child: widget.child,
-        ),
+        child: AnimatedOpacity(opacity: widget.dim && down ? 0.75 : 1, duration: const Duration(milliseconds: 90), child: widget.child),
       ),
     );
   }

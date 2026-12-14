@@ -3,24 +3,26 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'ambiente.dart';
 import 'gastos.dart';
 import 'home.dart';
 import 'ios.dart';
 import 'link.dart';
 import 'moodle.dart';
 import 'settings.dart';
-import 'standby.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Prepara los sombreadores del cristal líquido antes del primer cuadro (si no, el primer cristal parpadea).
   await LiquidGlassWidgets.initialize();
-  runApp(LiquidGlassWidgets.wrap(
-    // Baja la calidad del cristal solo si el teléfono se calienta o no llega a tiempo a cada cuadro.
-    adaptiveQuality: true,
-    respectSystemAccessibility: true,
-    child: VegaApp(link: Link()),
-  ));
+  runApp(
+    LiquidGlassWidgets.wrap(
+      // Baja la calidad del cristal solo si el teléfono se calienta o no llega a tiempo a cada cuadro.
+      adaptiveQuality: true,
+      respectSystemAccessibility: true,
+      child: VegaApp(link: Link()),
+    ),
+  );
 }
 
 class VegaApp extends StatelessWidget {
@@ -42,8 +44,16 @@ class VegaApp extends StatelessWidget {
           ),
           // Para que los controles de cristal lean los colores de `cupertino_ui` (lo pide `liquid_glass_widgets` mientras
           // sigue con el Cupertino de Flutter).
+          // Encima de todas las pantallas, la pompa del inicio «Ambiente» (para que pueda irse a la isla de arriba).
           // ignore: deprecated_member_use
-          builder: (context, child) => CupertinoUiCompatibilityBridge(child: child!),
+          builder: (context, child) => CupertinoUiCompatibilityBridge(
+            child: Stack(
+              children: [
+                child!,
+                PompaStage(link: link),
+              ],
+            ),
+          ),
           home: HomePage(link: link),
         );
       },
@@ -69,6 +79,7 @@ class _HomePageState extends State<HomePage> {
 
   void _cover() {
     _covers++;
+    stage.covers = _covers;
     if (_covers == 1) {
       _snapshot.allowSnapshotting = true;
       setState(() {});
@@ -78,6 +89,7 @@ class _HomePageState extends State<HomePage> {
   void _uncover() {
     if (_covers == 0) return;
     _covers--;
+    stage.covers = _covers;
     if (_covers == 0) {
       _snapshot.allowSnapshotting = false;
       setState(() {});
@@ -89,6 +101,9 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    // Empieza sin nada encima (la capa de la pompa lo lleva en `stage`).
+    stage.covers = 0;
+    stage.noting.value = false;
     link.addListener(_sync);
   }
 
@@ -160,8 +175,8 @@ class _HomePageState extends State<HomePage> {
             enabled: _covers == 0,
             child: SnapshotWidget(
               controller: _snapshot,
-              // StandBy (por defecto) o el panel de tarjetas, según Ajustes.
-              child: link.state.o('settings')?.b('standby') ?? true ? StandBy(link: link) : Home(link: link, p: p),
+              // «Ambiente» (por defecto) o el panel de tarjetas, según Ajustes.
+              child: link.state.o('settings')?.b('standby') ?? true ? Ambiente(link: link) : Home(link: link, p: p),
             ),
           ),
         ),

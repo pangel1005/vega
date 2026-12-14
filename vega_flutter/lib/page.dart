@@ -52,7 +52,12 @@ class AppPage extends StatelessWidget {
                           Flexible(
                             child: Padding(
                               padding: const EdgeInsets.only(top: 6),
-                              child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(15, p.label2, weight: FontWeight.w500)),
+                              child: Text(
+                                subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t(15, p.label2, weight: FontWeight.w500),
+                              ),
                             ),
                           ),
                         ],
@@ -84,21 +89,21 @@ class Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: Text(title!.toUpperCase(), style: t(13, titleColor ?? p.label2, weight: FontWeight.w500)),
-            ),
-          Container(
-            padding: padding,
-            decoration: ShapeDecoration(color: p.card, shape: squircle(24)),
-            child: child,
-          ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (title != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+          child: Text(title!.toUpperCase(), style: t(13, titleColor ?? p.label2, weight: FontWeight.w500)),
+        ),
+      Container(
+        padding: padding,
+        decoration: ShapeDecoration(color: p.card, shape: squircle(24)),
+        child: child,
+      ),
+    ],
+  );
 }
 
 /// «RD$ 1,250.50» o «RD$ 300» (como lo escribe el banco).

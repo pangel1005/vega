@@ -235,23 +235,32 @@ void main() {
         'safe': [0, 0, 47, 0],
         'settings': {...(m['settings'] as Map<String, dynamic>), 'standby': true},
       };
-  testWidgets('standby', (t) => shot(t, 'F_standby', sb(_base(night: true))));
-  testWidgets('standby de día', (t) => shot(t, 'F_standby_dia', sb({..._base(), 'mood': 'LISTEN', 'moodLabel': 'Te escucho', 'timer': '5:00'})));
-  testWidgets('standby con música', (t) => shot(t, 'F_standby_musica', sb({
+  testWidgets('ambiente', (t) => shot(t, 'F_ambiente', sb(_base(night: true))));
+  testWidgets('ambiente escuchando', (t) => shot(t, 'F_ambiente_escucha', sb({..._base(), 'mood': 'LISTEN', 'moodLabel': 'Te escucho', 'timer': '5:00'})));
+  testWidgets('ambiente con música', (t) => shot(t, 'F_ambiente_musica', sb({
         ..._base(night: true),
         'now': 'music',
         'face': {'outfit': 'HEADPHONES', 'accent': 0xFF6E5BFF},
         'media': {'title': 'Costa Azul', 'artist': 'Luces de Neón', 'playing': true, 'pos': 197.0, 'dur': 293.0, 'accent': 0xFF6E5BFF},
       })));
-  testWidgets('standby jugando', (t) => shot(t, 'F_standby_juego', sb({
+  testWidgets('ambiente jugando', (t) => shot(t, 'F_ambiente_juego', sb({
         ..._base(night: true),
         'now': 'game',
         'face': {'outfit': 'HEADSET', 'game': true, 'accent': 0xFFE0475B},
         'pc': {'load': 96, 'temp': 71, 'ram': 0.73},
         'game': {'name': 'Counter-Strike 2', 'source': 'Steam', 'session': '1:06:30', 'score': '', 'match': '', 'gpu': 96, 'gpuTemp': 71, 'accent': 0xFFE0475B},
       })));
-  testWidgets('standby fichas', (t) => shot(t, 'F_standby_fichas', sb({..._base(night: true), 'standbyPage': 1})));
-  testWidgets('standby confirmando', (t) => shot(t, 'F_standby_confirmar', sb({
+  testWidgets('ambiente, otra tarjeta', (t) => shot(t, 'F_ambiente_tarjetas', sb({..._base(night: true), 'standbyPage': 1})));
+  testWidgets('ambiente, llega un aviso', (t) => shot(t, 'F_ambiente_aviso', sb({
+        ..._base(night: true),
+        'notes': 4,
+        'noteList': [
+          {'id': 9, 'app': 'Universidad', 'title': 'Entrega del trabajo mañana a las 9:00', 'body': '', 'fresh': true},
+          {'id': 8, 'app': 'PC', 'title': 'La descarga ha terminado', 'body': '', 'fresh': false},
+        ],
+      })));
+  testWidgets('ambiente dormida', (t) => shot(t, 'F_ambiente_dormida', sb({..._base(night: true), 'mood': 'SLEEP', 'moodLabel': 'Dormida'})));
+  testWidgets('ambiente confirmando', (t) => shot(t, 'F_ambiente_confirmar', sb({
         ..._base(),
         'mood': 'ALERT',
         'confirming': true,

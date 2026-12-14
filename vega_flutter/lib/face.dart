@@ -30,33 +30,87 @@ class FaceState {
     var tl = 0.0, tth = 0.0, tsl = 0.0, tvi = 0.0, tsw = 0.0;
     switch (mood) {
       case 'LISTEN':
-        tew = 0.19; teh = 0.35; tey = 0.25; tsm = 0; top = 0.2; tmw = 0.05; tl = 1;
+        tew = 0.19;
+        teh = 0.35;
+        tey = 0.25;
+        tsm = 0;
+        top = 0.2;
+        tmw = 0.05;
+        tl = 1;
       case 'THINK':
-        tehL = 0.45; tey = 0.26; tsm = -0.05; tmw = 0.08; ttL = -10; ttR = 6; tth = 1;
+        tehL = 0.45;
+        tey = 0.26;
+        tsm = -0.05;
+        tmw = 0.08;
+        ttL = -10;
+        ttR = 6;
+        tth = 1;
       case 'TALK':
-        tsm = 0.25; tmw = 0.16; top = (level * 0.9 + 0.1 * (0.5 + 0.5 * math.sin(t * 12))).clamp(0, 1);
+        tsm = 0.25;
+        tmw = 0.16;
+        top = (level * 0.9 + 0.1 * (0.5 + 0.5 * math.sin(t * 12))).clamp(0, 1);
       case 'HAPPY':
-        tar = 1; tsm = 0.9; tmw = 0.2; teh = 0.18;
+        tar = 1;
+        tsm = 0.9;
+        tmw = 0.2;
+        teh = 0.18;
       case 'SLEEP':
-        teh = 0.025; tsm = 0; tmw = 0.05; tsl = 1; tey = 0.3;
+        teh = 0.025;
+        tsm = 0;
+        tmw = 0.05;
+        tsl = 1;
+        tey = 0.3;
       case 'ERROR':
-        tcr = 1; tsm = -0.7; tmw = 0.16;
+        tcr = 1;
+        tsm = -0.7;
+        tmw = 0.16;
       case 'ALERT':
-        tew = 0.19; teh = 0.34; top = 0.18; tmw = 0.05; tsm = 0;
+        tew = 0.19;
+        teh = 0.34;
+        top = 0.18;
+        tmw = 0.05;
+        tsm = 0;
       case 'OFFLINE':
-        teh = 0.04; tsm = 0; tmw = 0.1;
+        teh = 0.04;
+        tsm = 0;
+        tmw = 0.1;
     }
     if (mood == 'IDLE' || mood == 'TALK') {
-      if (low) { teh *= 0.6; tey += 0.03; tsm = -0.25; tmw = 0.12; }
-      if (hot) { teh *= 0.85; tsw = 1; }
-      if (game) { teh *= 0.45; tvi = 1; }
+      if (low) {
+        teh *= 0.6;
+        tey += 0.03;
+        tsm = -0.25;
+        tmw = 0.12;
+      }
+      if (hot) {
+        teh *= 0.85;
+        tsw = 1;
+      }
+      if (game) {
+        teh *= 0.45;
+        tvi = 1;
+      }
     }
     final k = math.min(1.0, dt * 9);
     double go(double cur, double tgt) => cur + (tgt - cur) * k;
-    ew = go(ew, tew); eh = go(eh, teh); gap = go(gap, tgap); ey = go(ey, tey);
-    tiltL = go(tiltL, ttL); tiltR = go(tiltR, ttR); ehL = go(ehL, tehL); ehR = go(ehR, tehR);
-    smile = go(smile, tsm); open = go(open, top); mw = go(mw, tmw); arch = go(arch, tar); cross = go(cross, tcr);
-    listen = go(listen, tl); think = go(think, tth); sleep = go(sleep, tsl); visor = go(visor, tvi); sweat = go(sweat, tsw);
+    ew = go(ew, tew);
+    eh = go(eh, teh);
+    gap = go(gap, tgap);
+    ey = go(ey, tey);
+    tiltL = go(tiltL, ttL);
+    tiltR = go(tiltR, ttR);
+    ehL = go(ehL, tehL);
+    ehR = go(ehR, tehR);
+    smile = go(smile, tsm);
+    open = go(open, top);
+    mw = go(mw, tmw);
+    arch = go(arch, tar);
+    cross = go(cross, tcr);
+    listen = go(listen, tl);
+    think = go(think, tth);
+    sleep = go(sleep, tsl);
+    visor = go(visor, tvi);
+    sweat = go(sweat, tsw);
 
     // Mirada: pasea la vista; al pensar mira arriba a un lado.
     _lookTimer -= dt;
@@ -66,7 +120,10 @@ class FaceState {
       _goalX = wander && _rnd.nextDouble() < 0.7 ? _rnd.nextDouble() * 2 - 1 : 0;
       _goalY = wander && _rnd.nextDouble() < 0.5 ? _rnd.nextDouble() - 0.5 : 0;
     }
-    if (mood == 'THINK') { _goalX = 0.7; _goalY = -0.7; }
+    if (mood == 'THINK') {
+      _goalX = 0.7;
+      _goalY = -0.7;
+    }
     lookX += (_goalX - lookX) * math.min(1.0, dt * 10);
     lookY += (_goalY - lookY) * math.min(1.0, dt * 10);
 
@@ -78,7 +135,12 @@ class FaceState {
     }
     if (_blinkT >= 0) {
       _blinkT += dt;
-      if (_blinkT > 0.17) { _blinkT = -1; blink = 0; } else { blink = math.sin(math.pi * _blinkT / 0.17); }
+      if (_blinkT > 0.17) {
+        _blinkT = -1;
+        blink = 0;
+      } else {
+        blink = math.sin(math.pi * _blinkT / 0.17);
+      }
     } else {
       blink = 0;
     }
@@ -148,11 +210,8 @@ class _FaceState extends State<Face> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: CustomPaint(
-          painter: _FacePainter(st, _repaint, widget.ink, widget.night, widget.outfit, widget.bob),
-          size: Size.infinite,
-        ),
-      );
+    child: CustomPaint(painter: _FacePainter(st, _repaint, widget.ink, widget.night, widget.outfit, widget.bob), size: Size.infinite),
+  );
 }
 
 class _FacePainter extends CustomPainter {
@@ -206,9 +265,15 @@ class _FacePainter extends CustomPainter {
     }
     // El visor del juego.
     if (st.visor > 0.02) {
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(px(0.2), py(st.ey - 0.08), 0.6 * s, 0.16 * s), Radius.circular(0.08 * s)), fill(a(0.14 * st.visor)));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(px(0.2), py(st.ey - 0.08), 0.6 * s, 0.16 * s), Radius.circular(0.08 * s)),
+        fill(a(0.14 * st.visor)),
+      );
       final vx = 0.24 + 0.52 * (math.sin(t * 1.8) * 0.5 + 0.5);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(px(vx), py(st.ey - 0.075), 0.012 * s, 0.15 * s), Radius.circular(0.006 * s)), fill(a(0.5 * st.visor)));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(px(vx), py(st.ey - 0.075), 0.012 * s, 0.15 * s), Radius.circular(0.006 * s)),
+        fill(a(0.5 * st.visor)),
+      );
     }
 
     // Ojos.
@@ -228,18 +293,34 @@ class _FacePainter extends CustomPainter {
         if (night) {
           final g = 0.014;
           canvas.drawRRect(
-            RRect.fromRectAndRadius(Rect.fromLTWH(px(cx - w / 2 - g), py(cy - h / 2 - g), (w + 2 * g) * s, (h + 2 * g) * s), Radius.circular(math.min(w, h) * s / 2 + g * s)),
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(px(cx - w / 2 - g), py(cy - h / 2 - g), (w + 2 * g) * s, (h + 2 * g) * s),
+              Radius.circular(math.min(w, h) * s / 2 + g * s),
+            ),
             fill(a(0.16 * f)),
           );
         }
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(px(cx - w / 2), py(cy - h / 2), w * s, h * s), Radius.circular(math.min(w, h) * s / 2)), fill(a(f)));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(px(cx - w / 2), py(cy - h / 2), w * s, h * s), Radius.circular(math.min(w, h) * s / 2)),
+          fill(a(f)),
+        );
         if (h > 0.08) {
-          canvas.drawCircle(Offset(px(cx + w * 0.16 + st.lookX * 0.01), py(cy - h * 0.27)), w * s * 0.15, fill(Color.fromRGBO(255, 255, 255, 0.85 * f)));
+          canvas.drawCircle(
+            Offset(px(cx + w * 0.16 + st.lookX * 0.01), py(cy - h * 0.27)),
+            w * s * 0.15,
+            fill(Color.fromRGBO(255, 255, 255, 0.85 * f)),
+          );
         }
         canvas.restore();
       }
       if (st.arch > 0.02) {
-        canvas.drawArc(Rect.fromLTWH(px(cx - w * 0.62), py(cy - w * 0.1), w * 1.24 * s, w * 1.1 * s), 200 * math.pi / 180, 140 * math.pi / 180, false, stroke(a(st.arch), w * s * 0.42));
+        canvas.drawArc(
+          Rect.fromLTWH(px(cx - w * 0.62), py(cy - w * 0.1), w * 1.24 * s, w * 1.1 * s),
+          200 * math.pi / 180,
+          140 * math.pi / 180,
+          false,
+          stroke(a(st.arch), w * s * 0.42),
+        );
       }
       if (st.cross > 0.02) {
         final l = w * 0.7;
@@ -248,7 +329,11 @@ class _FacePainter extends CustomPainter {
         canvas.drawLine(Offset(px(cx + l / 2), py(cy - l / 2)), Offset(px(cx - l / 2), py(cy + l / 2)), p);
       }
       if (st.arch > 0.3) {
-        canvas.drawCircle(Offset(px(0.5 + sg * 0.31), py(0.42)), 0.045 * s, fill(const Color(0xFFFF6B8A).withValues(alpha: 0.32 * st.arch)));
+        canvas.drawCircle(
+          Offset(px(0.5 + sg * 0.31), py(0.42)),
+          0.045 * s,
+          fill(const Color(0xFFFF6B8A).withValues(alpha: 0.32 * st.arch)),
+        );
       }
     }
 
@@ -257,7 +342,13 @@ class _FacePainter extends CustomPainter {
     final openA = (st.open * 7).clamp(0.0, 1.0);
     if (openA > 0.02) {
       final mh = 0.02 + st.open * 0.13, mwid = st.mw * (0.8 + 0.4 * st.open);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(px(mx - mwid / 2), py(my - mh / 2), mwid * s, mh * s), Radius.circular(math.min(mwid, mh) * s / 2)), fill(a(openA)));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(px(mx - mwid / 2), py(my - mh / 2), mwid * s, mh * s),
+          Radius.circular(math.min(mwid, mh) * s / 2),
+        ),
+        fill(a(openA)),
+      );
     }
     if (openA < 0.98) {
       final path = Path()
@@ -339,7 +430,11 @@ class _FacePainter extends CustomPainter {
         band(0.19, 0.81, 0.01, 0.24, 0.03);
         rr(ink, 0.12, 0.21, 0.13, 0.23, 0.05);
         rr(ink, 0.75, 0.21, 0.13, 0.23, 0.05);
-        canvas.drawCircle(Offset(px(0.18), py(0.275)), 0.025 * s, Paint()..color = const Color(0xFF5BFFB0).withValues(alpha: 0.65 + 0.35 * math.sin(t * 3)));
+        canvas.drawCircle(
+          Offset(px(0.18), py(0.275)),
+          0.025 * s,
+          Paint()..color = const Color(0xFF5BFFB0).withValues(alpha: 0.65 + 0.35 * math.sin(t * 3)),
+        );
         final boom = Path()
           ..moveTo(px(0.185), py(0.43))
           ..lineTo(px(0.185), py(0.46))

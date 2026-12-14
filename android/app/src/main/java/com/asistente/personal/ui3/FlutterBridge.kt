@@ -231,6 +231,15 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
         )
     }
     o.put("notes", ui.pcNotes.size)
+    // Los últimos avisos del PC (el más nuevo primero), para que la isla de Vega cuente los que acaban de llegar.
+    o.put(
+        "noteList",
+        JSONArray(
+            ui.pcNotes.sortedByDescending { it.at }.take(4).map {
+                JSONObject().put("id", it.id).put("app", it.app).put("title", it.title).put("body", it.body).put("fresh", it.id in ui.freshNotes)
+            },
+        ),
+    )
 
     val game = ui.game
     val media = ui.media

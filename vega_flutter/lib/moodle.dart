@@ -24,11 +24,11 @@ enum Lane {
   final IconData icon;
 
   Color color(Ios p) => switch (this) {
-        Lane.overdue => p.red,
-        Lane.today => p.blue,
-        Lane.week => p.orange,
-        Lane.later => p.gray,
-      };
+    Lane.overdue => p.red,
+    Lane.today => p.blue,
+    Lane.week => p.orange,
+    Lane.later => p.gray,
+  };
 
   static Lane of(String s) => Lane.values.firstWhere((l) => l.name == s, orElse: () => Lane.later);
 }
@@ -104,18 +104,18 @@ class _MoodlePageState extends State<MoodlePage> {
             child: tasks == null
                 ? _Empty(p: p, loading: link.state.b('linked'))
                 : tasks.isEmpty
-                    ? _Empty(p: p, loading: false, none: true)
-                    : _List(
-                        p: p,
-                        tasks: tasks,
-                        only: only,
-                        done: done,
-                        linked: link.state.b('linked'),
-                        onDone: (uid) {
-                          setState(() => done.add(uid));
-                          link.act('taskDone', uid);
-                        },
-                      ),
+                ? _Empty(p: p, loading: false, none: true)
+                : _List(
+                    p: p,
+                    tasks: tasks,
+                    only: only,
+                    done: done,
+                    linked: link.state.b('linked'),
+                    onDone: (uid) {
+                      setState(() => done.add(uid));
+                      link.act('taskDone', uid);
+                    },
+                  ),
           ),
         ],
       ),
@@ -177,25 +177,28 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: ShapeDecoration(color: p.card, shape: squircle(24)),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (loading) const CupertinoActivityIndicator(radius: 12) else Icon(none ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.wifi_slash, size: 40, color: none ? p.green : p.label3),
-            const SizedBox(height: 10),
-            Text(
-              loading
-                  ? 'Leyendo Moodle…'
-                  : none
-                      ? 'Todo entregado'
-                      : 'Sin conexión con el PC',
-              style: t(17, p.label, weight: FontWeight.w600),
-            ),
-            if (none) Text('No hay entregas pendientes en Moodle.', style: t(14, p.label2)),
-          ],
+    decoration: ShapeDecoration(color: p.card, shape: squircle(24)),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (loading)
+          const CupertinoActivityIndicator(radius: 12)
+        else
+          Icon(none ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.wifi_slash, size: 40, color: none ? p.green : p.label3),
+        const SizedBox(height: 10),
+        Text(
+          loading
+              ? 'Leyendo Moodle…'
+              : none
+              ? 'Todo entregado'
+              : 'Sin conexión con el PC',
+          style: t(17, p.label, weight: FontWeight.w600),
         ),
-      );
+        if (none) Text('No hay entregas pendientes en Moodle.', style: t(14, p.label2)),
+      ],
+    ),
+  );
 }
 
 class _List extends StatelessWidget {
@@ -227,11 +230,18 @@ class _List extends StatelessWidget {
           Container(
             decoration: ShapeDecoration(color: p.card, shape: squircle(22)),
             child: list.isEmpty
-                ? Padding(padding: const EdgeInsets.all(16), child: Text('Nada aquí.', style: t(15, p.label2)))
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text('Nada aquí.', style: t(15, p.label2)),
+                  )
                 : Column(
                     children: [
                       for (final (j, x) in list.indexed) ...[
-                        if (j > 0) Padding(padding: const EdgeInsets.only(left: 52), child: Container(height: 0.5, color: p.separator)),
+                        if (j > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 52),
+                            child: Container(height: 0.5, color: p.separator),
+                          ),
                         _Task(p: p, x: x, lane: lane, done: done.contains(x.s('uid')), linked: linked, onDone: onDone),
                       ],
                     ],
@@ -253,20 +263,20 @@ class _Task extends StatelessWidget {
   final ValueChanged<String> onDone;
 
   Future<void> _ask(BuildContext context, GlassMorphAnchor anchor) => showGlassConfirmationDialog<void>(
-        context: context,
-        morphFrom: anchor,
-        title: x.s('title'),
-        message: '¿La marco como entregada? El PC dejará de avisarte.',
-        actions: [
-          GlassConfirmationDialogAction(
-            label: 'Marcar como entregada',
-            icon: const Icon(CupertinoIcons.checkmark_circle_fill),
-            isPrimary: true,
-            tintColor: p.blue,
-            onPressed: () => onDone(x.s('uid')),
-          ),
-        ],
-      );
+    context: context,
+    morphFrom: anchor,
+    title: x.s('title'),
+    message: '¿La marco como entregada? El PC dejará de avisarte.',
+    actions: [
+      GlassConfirmationDialogAction(
+        label: 'Marcar como entregada',
+        icon: const Icon(CupertinoIcons.checkmark_circle_fill),
+        isPrimary: true,
+        tintColor: p.blue,
+        onPressed: () => onDone(x.s('uid')),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -311,10 +321,15 @@ class _Task extends StatelessWidget {
                   Text(x.s('title'), maxLines: 2, overflow: TextOverflow.ellipsis, style: t(16, p.label, height: 21)),
                   const SizedBox(height: 2),
                   Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: x.s('left'), style: t(14, lane == Lane.overdue ? p.red : color, weight: FontWeight.w500)),
-                      if (x.s('course').isNotEmpty) TextSpan(text: '  ·  ${x.s('course')}', style: t(14, p.label2)),
-                    ]),
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: x.s('left'),
+                          style: t(14, lane == Lane.overdue ? p.red : color, weight: FontWeight.w500),
+                        ),
+                        if (x.s('course').isNotEmpty) TextSpan(text: '  ·  ${x.s('course')}', style: t(14, p.label2)),
+                      ],
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
