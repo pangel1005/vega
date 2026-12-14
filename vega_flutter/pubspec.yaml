@@ -12,7 +12,8 @@ dependencies:
   # Los símbolos de estilo iOS (licencia MIT).
   cupertino_icons: ^1.0.8
   cupertino_ui: ^1.1.8
-
+  liquid_glass_widgets: ^1.28.0
+  mesh: ^0.5.4
 dev_dependencies:
   flutter_test:
     sdk: flutter

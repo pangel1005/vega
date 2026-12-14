@@ -1,8 +1,10 @@
-// «Ajustes» del aspecto «Cristal», con los controles de verdad de Cupertino (los de Flutter, medidos sobre los de iOS): una
-// hoja que sube y empuja el inicio hacia atrás, listas agrupadas, interruptores y controles segmentados deslizantes.
+// «Ajustes» del aspecto «Cristal», como una hoja de iOS 26: sube y empuja el inicio hacia atrás; arriba, los botones
+// redondos de cristal (cerrar y «hecho»); listas agrupadas con las esquinas de iOS 26, y los controles de cristal líquido
+// (`liquid_glass_widgets`): al tocarlos, la bola del interruptor y la píldora del segmentado se vuelven una lente.
 // A la izquierda, todos los botones del PC como iconos de app; a la derecha, los ajustes.
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'home.dart';
 import 'ios.dart';
@@ -28,17 +30,29 @@ class Settings extends StatelessWidget {
               padding: EdgeInsets.only(left: inset.left, right: inset.right + s.d('railInset')),
               child: Column(
                 children: [
-                  // La cabecera: el título grande y «OK».
+                  // La cabecera de las hojas de iOS 26: cerrar en un círculo de cristal, el título y «hecho» en azul.
                   SizedBox(
-                    height: 52,
+                    height: 58,
                     child: Row(
                       children: [
-                        const SizedBox(width: 22),
-                        Expanded(child: Text('Ajustes', style: t(28, p.label, weight: FontWeight.w700))),
-                        CupertinoButton(
+                        const SizedBox(width: 16),
+                        GlassIconButton(
+                          icon: const Icon(CupertinoIcons.xmark),
+                          iconSize: 17,
                           onPressed: () => Navigator.of(context).maybePop(),
-                          child: Text('OK', style: t(17, p.blue, weight: FontWeight.w600)),
+                          semanticLabel: 'Cerrar',
                         ),
+                        Expanded(child: Center(child: Text('Ajustes', style: t(17, p.label, weight: FontWeight.w600)))),
+                        GlassIconButton(
+                          icon: const Icon(CupertinoIcons.checkmark_alt),
+                          iconSize: 19,
+                          style: GlassButtonStyle.prominent,
+                          tintColor: p.blue,
+                          iconColor: const Color(0xFFFFFFFF),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          semanticLabel: 'Hecho',
+                        ),
+                        const SizedBox(width: 16),
                       ],
                     ),
                   ),
@@ -66,9 +80,9 @@ Widget _section(Ios p, String? title, List<Widget> children, {String? footer}) =
       header: title == null ? null : Text(title.toUpperCase(), style: t(13, p.label2)),
       footer: footer == null ? null : Text(footer, style: t(12, p.label2, height: 16)),
       backgroundColor: p.grouped,
-      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(26)),
       separatorColor: p.separator,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       children: children,
     );
 
@@ -98,7 +112,7 @@ class _Buttons extends StatelessWidget {
                       width: 86,
                       child: HomeIcon(
                         p: p,
-                        dark: true,
+                        showLabel: true,
                         size: 48,
                         label: a.s('label'),
                         icon: a.s('icon'),
@@ -135,18 +149,15 @@ Widget _icon(String icon, Color color) => Container(
       child: icon == 'vega' ? CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF))) : Icon(symbol(icon), size: 18, color: const Color(0xFFFFFFFF)),
     );
 
-/// Un control segmentado deslizante de iOS que ocupa todo el ancho.
-Widget _segmented(Ios p, List<String> labels, int selected, ValueChanged<int> onChanged) => SizedBox(
-      width: double.infinity,
-      child: CupertinoSlidingSegmentedControl<int>(
-        groupValue: selected,
-        backgroundColor: p.fill,
-        thumbColor: p.night ? const Color(0xFF636366) : const Color(0xFFFFFFFF),
-        children: {for (final (i, l) in labels.indexed) i: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(l, style: t(13, p.label, weight: FontWeight.w500)))},
-        onValueChanged: (v) {
-          if (v != null) onChanged(v);
-        },
-      ),
+/// Un control segmentado de iOS 26 que ocupa todo el ancho: la píldora se estira al moverse y se vuelve lente al tocarla.
+Widget _segmented(Ios p, List<String> labels, int selected, ValueChanged<int> onChanged) => GlassSegmentedControl(
+      segments: [for (final l in labels) GlassSegment(label: l)],
+      selectedIndex: selected,
+      onSegmentSelected: onChanged,
+      height: 34,
+      selectedTextStyle: t(14, p.label, weight: FontWeight.w600),
+      unselectedTextStyle: t(14, p.label, weight: FontWeight.w500),
+      backgroundColor: p.fill,
     );
 
 class _Block extends StatelessWidget {
@@ -203,7 +214,7 @@ class _List extends StatelessWidget {
           ),
           if (st.s('voice').isNotEmpty) _row('mic', p.pink, 'Voz', value: st.s('voice'), onTap: () => link.act('voice')),
           _row('pad', p.indigo, 'Toque', value: st.s('touch'), onTap: () => link.act('touch')),
-          _row('vega', p.blue, 'Accesorios', trailing: CupertinoSwitch(value: st.b('dress'), activeTrackColor: p.green, onChanged: (v) => link.act('dress', v))),
+          _row('vega', p.blue, 'Accesorios', trailing: GlassSwitch(value: st.b('dress'), activeColor: p.green, onChanged: (v) => link.act('dress', v))),
         ]),
         _section(p, 'Pantalla', [
           _Block(p: p, title: 'Aspecto', child: _segmented(p, ['Vega viva', 'Cristal'], 1, (i) => link.act('aspect', i == 1))),
@@ -227,7 +238,7 @@ class _List extends StatelessWidget {
             _Block(p: p, title: 'Zoom', child: _segmented(p, ['1×', '2×', '4×'], zoomAt, (i) => link.act('zoom', zooms[i]))),
             // Solo la cámara trasera tiene linterna.
             if (cam.s('facing') == 'back')
-              _row('flame', p.yellow, 'Linterna', trailing: CupertinoSwitch(value: cam.b('torch'), activeTrackColor: p.green, onChanged: (v) => link.act('torch', v))),
+              _row('flame', p.yellow, 'Linterna', trailing: GlassSwitch(value: cam.b('torch'), activeColor: p.green, onChanged: (v) => link.act('torch', v))),
           ]),
         _section(p, null, [_row('gear', p.gray, 'Ajustes de Android', onTap: () => link.act('android'))]),
       ],
@@ -243,21 +254,15 @@ class _Chip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Press(
-        onTap: onTap,
-        scale: 0.92,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(color: on ? p.blue : p.fill, borderRadius: BorderRadius.circular(15)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (on) ...[const Icon(CupertinoIcons.checkmark_alt, size: 13, color: Color(0xFFFFFFFF)), const SizedBox(width: 4)],
-              Text(label, style: t(13, on ? const Color(0xFFFFFFFF) : p.label, weight: FontWeight.w500)),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => GlassToggle.button(
+        value: on,
+        onChanged: (_) => onTap(),
+        label: label,
+        icon: on ? const Icon(CupertinoIcons.checkmark_alt) : null,
+        iconSize: 13,
+        minHeight: 30,
+        activeColor: p.blue,
+        labelStyle: t(13, p.label, weight: FontWeight.w500),
+        surfaceStyle: GlassSurfaceStyle.solid,
       );
 }

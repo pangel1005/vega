@@ -4,6 +4,7 @@
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 /// Los colores del sistema de iOS, de día o de noche.
 class Ios {
@@ -20,7 +21,7 @@ class Ios {
   Color get fill => night ? const Color(0x3D787880) : const Color(0x29767680);
 
   /// El velo de los widgets de la pantalla de inicio: casi opaco, sobre el fondo desenfocado.
-  Color get widget => night ? const Color(0xA61C1C1E) : const Color(0xD1FFFFFF);
+  Color get widget => night ? const Color(0x8C1C1C1E) : const Color(0xB8FFFFFF);
 
   /// El fondo de una lista agrupada (Ajustes) y sus tarjetas.
   Color get grouped => night ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
@@ -107,39 +108,30 @@ IconData symbol(String name) => switch (name) {
 /// Esquinas continuas de iOS (la curva que no se nota dónde empieza).
 ShapeBorder squircle(double r) => RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(r));
 
-/// El material de los widgets de iOS: el fondo de verdad desenfocado y saturado, con un velo casi opaco encima.
+/// El material de los widgets de iOS 26: cristal líquido (`liquid_glass_widgets`, calibrado contra iOS 26/27) con un velo
+/// encima para que el texto se lea: refracta el fondo y lleva el brillo del borde.
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.p, required this.child, this.radius = 22, this.color, this.padding});
+  const Glass({super.key, required this.p, required this.child, this.radius = 24, this.color, this.padding, this.premium = false});
   final Ios p;
   final Widget child;
   final double radius;
   final Color? color;
   final EdgeInsets? padding;
 
+  /// La calidad alta (refracción con dispersión): solo para lo que flota, como el dock.
+  final bool premium;
+
   @override
   Widget build(BuildContext context) {
-    return ClipRSuperellipse(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.compose(
-          outer: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30, tileMode: TileMode.clamp),
-          inner: const ColorFilter.matrix(_saturate),
-        ),
-        child: Container(color: color ?? p.widget, padding: padding, child: child),
-      ),
+    return GlassContainer(
+      shape: LiquidRoundedSuperellipse(borderRadius: radius),
+      quality: premium ? GlassQuality.premium : GlassQuality.standard,
+      settings: LiquidGlassSettings(glassColor: color ?? p.widget, blur: 14, thickness: 18, saturation: 1.6, lightIntensity: 0.6),
+      padding: padding,
+      child: child,
     );
   }
 }
-
-// Saturación ×1,4 (como el desenfoque de iOS, que aviva los colores de detrás).
-const _s = 1.4;
-const _r = 0.2126 * (1 - _s), _g = 0.7152 * (1 - _s), _b = 0.0722 * (1 - _s);
-const List<double> _saturate = [
-  _r + _s, _g, _b, 0, 0, //
-  _r, _g + _s, _b, 0, 0, //
-  _r, _g, _b + _s, 0, 0, //
-  0, 0, 0, 1, 0,
-];
 
 Color lighter(Color c, [double f = 0.22]) => Color.lerp(c, const Color(0xFFFFFFFF), f)!;
 
@@ -162,11 +154,24 @@ class AppIcon extends StatelessWidget {
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighter(color), color]),
         shadows: const [BoxShadow(color: Color(0x24000000), blurRadius: 6, offset: Offset(0, 1.5))],
       ),
+      foregroundDecoration: ShapeDecoration(
+        // El brillo de los iconos de iOS 26: un filo de luz arriba a la izquierda que se apaga hacia abajo.
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(size * 0.225),
+          side: BorderSide(color: const Color(0x59FFFFFF), width: size / 54),
+        ),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0x38FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x14000000)],
+          stops: [0, 0.45, 0.7, 1],
+        ),
+      ),
       child: image != null
           ? Image(image: image!, fit: BoxFit.cover, gaplessPlayback: true)
           : icon == 'vega'
               ? CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF)))
-              : Icon(symbol(icon), color: const Color(0xFFFFFFFF), size: size * 0.54),
+              : Icon(symbol(icon), color: const Color(0xFFFFFFFF), size: size * 0.54, shadows: const [Shadow(color: Color(0x26000000), blurRadius: 3, offset: Offset(0, 1))]),
     );
   }
 }

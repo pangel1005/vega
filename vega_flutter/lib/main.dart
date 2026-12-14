@@ -1,15 +1,23 @@
 // La pantalla de Vega con aspecto «Cristal», dibujada con Flutter dentro de la app de Android (ver `ui3/FlutterBridge.kt`).
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'home.dart';
 import 'ios.dart';
 import 'link.dart';
 import 'settings.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(VegaApp(link: Link()));
+  // Prepara los sombreadores del cristal líquido antes del primer cuadro (si no, el primer cristal parpadea).
+  await LiquidGlassWidgets.initialize();
+  runApp(LiquidGlassWidgets.wrap(
+    // Baja la calidad del cristal solo si el teléfono se calienta o no llega a tiempo a cada cuadro.
+    adaptiveQuality: true,
+    respectSystemAccessibility: true,
+    child: VegaApp(link: Link()),
+  ));
 }
 
 class VegaApp extends StatelessWidget {
@@ -29,6 +37,10 @@ class VegaApp extends StatelessWidget {
             brightness: night ? Brightness.dark : Brightness.light,
             textTheme: CupertinoTextThemeData(textStyle: t(17, night ? const Color(0xFFFFFFFF) : const Color(0xFF000000))),
           ),
+          // Para que los controles de cristal lean los colores de `cupertino_ui` (lo pide `liquid_glass_widgets` mientras
+          // sigue con el Cupertino de Flutter).
+          // ignore: deprecated_member_use
+          builder: (context, child) => CupertinoUiCompatibilityBridge(child: child!),
           home: HomePage(link: link),
         );
       },

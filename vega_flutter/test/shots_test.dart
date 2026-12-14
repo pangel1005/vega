@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:vega_flutter/link.dart';
 import 'package:vega_flutter/main.dart';
 
@@ -98,6 +99,7 @@ Map<String, dynamic> _base({bool night = false}) => {
 
 void main() {
   setUpAll(() async {
+    await LiquidGlassWidgets.initialize();
     await _font('Inter', 'assets/fonts/Inter.ttf');
     await _font('packages/cupertino_icons/CupertinoIcons', _pubFile('cupertino_icons', 'assets/CupertinoIcons.ttf'));
   });
@@ -107,7 +109,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final link = Link()..set(state);
-    await tester.pumpWidget(VegaApp(link: link));
+    await tester.pumpWidget(LiquidGlassWidgets.wrap(child: VegaApp(link: link)));
     await tester.pump(const Duration(milliseconds: 500));
     if (sheet) {
       link.set({...state, 'sheet': true});

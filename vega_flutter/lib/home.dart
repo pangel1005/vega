@@ -1,19 +1,23 @@
-// El inicio del aspecto «Cristal» (800 × 360 dp), con las piezas de la pantalla de inicio de iOS:
+// El inicio del aspecto «Cristal», con el lenguaje de iOS 26 (cristal líquido de `liquid_glass_widgets`):
 //
-//   ┌──────────────────┬─────────────────────────────────┐
-//   │ ◉ Di «Vega»  🎥🎙☾ │ Jueves 22 oct        ┌◯ ◯ ◯────┐ │   la fecha y la hora como en la pantalla de bloqueo;
-//   │                  │ 14:05                └─────────┘ │   el PC como el widget «Baterías»
-//   │     la cara      ├─────────────────────────────────┤
-//   │                  │ ahora: música, juego o avisos     │   como una actividad en directo
-//   │ ┌notificación──┐ ├────────┬────────┬────────┬───────┤
-//   │ └──────────────┘ │ widget │ widget │ widget │ widget│   widgets pequeños
-//   ├──────────────────┴────────┴────────┴────────┴───────┤
-//   │  iconos de app sobre el fondo (mantener: menú de iOS) │
-//   └─────────────────────────────────────────────────────┘
+//   ┌─────────────────────┬──────────────────────────────────┐
+//   │ (◉ Di «Vega» ≀≀)  ◯ ◯ ◯ │ Jueves 22 oct       ┌◯ ◯ ◯─────┐ │  arriba a la izquierda, lo que hace Vega en una
+//   │                     │ 14:05               └──────────┘ │  cápsula de cristal y los botones redondos de cristal
+//   │      la cara        ├──────────────────────────────────┤  (cámara, micrófono, dormir)
+//   │  (sobre el fondo)   │ ahora: música, juego o avisos      │  la cara va sobre el fondo, sin tarjeta, como la hora
+//   │ ┌notificación────┐  ├────────┬────────┬────────┬───────┤  de la pantalla de bloqueo
+//   │ └────────────────┘  │ widget │ widget │ widget │ widget│
+//   ├─────────────────────┴──────────────────────────────────┤
+//   │        ┌ dock de cristal: iconos sin nombre ┐            │  mantener un icono: menú de iOS
+//   └─────────────────────────────────────────────────────────┘
+//
+// Como manda Apple para iOS 26: el cristal va en lo que flota (dock, botones, notificación, widgets); el fondo es de color.
 
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:mesh/mesh.dart';
 
 import 'face.dart';
 import 'ios.dart';
@@ -34,40 +38,41 @@ class Home extends StatelessWidget {
       children: [
         Wallpaper(p: p, accent: _accent(s)),
         Padding(
-          padding: EdgeInsets.fromLTRB(inset.left + 12, inset.top + 10, inset.right + 12 + s.d('railInset'), inset.bottom + 4),
+          padding: EdgeInsets.fromLTRB(inset.left + 14, inset.top + 12, inset.right + 14 + s.d('railInset'), inset.bottom + 8),
           child: Column(
             children: [
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(flex: 40, child: FaceWidget(link: link, p: p)),
-                    const SizedBox(width: 12),
+                    Expanded(flex: 40, child: FaceSide(link: link, p: p)),
+                    const SizedBox(width: 14),
                     Expanded(
                       flex: 60,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           SizedBox(
-                            height: 76,
+                            height: 74,
                             child: Row(
                               children: [
                                 Expanded(child: LockClock(link: link, p: p)),
-                                SizedBox(width: 212, child: PcWidget(link: link, p: p)),
+                                SizedBox(width: 206, child: PcWidget(link: link, p: p)),
                               ],
                             ),
                           ),
                           const SizedBox(height: 10),
                           Expanded(child: NowWidget(link: link, p: p)),
                           const SizedBox(height: 10),
-                          SizedBox(height: 62, child: SmallWidgets(link: link, p: p)),
+                          SizedBox(height: 60, child: SmallWidgets(link: link, p: p)),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
-              SizedBox(height: 82, child: HomeIcons(link: link, p: p)),
+              const SizedBox(height: 10),
+              Dock(link: link, p: p),
             ],
           ),
         ),
@@ -93,64 +98,75 @@ Color moodColor(String mood, Ios p, Color? base) => switch (mood) {
       _ => base ?? (p.night ? const Color(0xFF64D2FF) : p.blue),
     };
 
+
 // ───────────────────────── el fondo ─────────────────────────
 
-/// Un fondo de pantalla de manchas de color muy desenfocadas (como los de iOS), que se tiñe con la música o el juego.
-class Wallpaper extends StatelessWidget {
+/// El fondo: un degradado de malla (como los fondos de iOS 26), que se tiñe con la música o el juego y respira despacio.
+class Wallpaper extends StatefulWidget {
   const Wallpaper({super.key, required this.p, this.accent});
   final Ios p;
   final Color? accent;
 
   @override
+  State<Wallpaper> createState() => _WallpaperState();
+}
+
+class _WallpaperState extends State<Wallpaper> with SingleTickerProviderStateMixin {
+  // Una vuelta cada minuto: se nota que está vivo sin gastar (la malla se dibuja en la GPU).
+  late final c = AnimationController(vsync: this, duration: const Duration(seconds: 60))..repeat();
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final tone = accent ?? (p.night ? const Color(0xFF3B5BFF) : const Color(0xFFFF8A4C));
+    final night = widget.p.night;
+    final tone = widget.accent ?? (night ? const Color(0xFF3B4BFF) : const Color(0xFFFF8F5C));
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: tone),
       duration: const Duration(milliseconds: 1200),
-      builder: (_, c, _) => CustomPaint(painter: _WallPainter(p.night, c ?? tone)),
+      builder: (_, t, _) => AnimatedBuilder(
+        animation: c,
+        builder: (_, _) {
+          final a = c.value * 2 * math.pi;
+          double w(double k) => math.sin(a + k) * 0.06;
+          final colors = night
+              ? [
+                  const Color(0xFF070A1F), const Color(0xFF101A4A), const Color(0xFF1B0F3D), //
+                  const Color(0xFF0E1F6B), t ?? tone, const Color(0xFF3A1670), //
+                  const Color(0xFF050716), const Color(0xFF0B1442), const Color(0xFF120A2E),
+                ]
+              : [
+                  const Color(0xFF9CC8FF), const Color(0xFF6F8BFF), const Color(0xFFB38CFF), //
+                  const Color(0xFF4C6BF5), t ?? tone, const Color(0xFF8A5CF0), //
+                  const Color(0xFF3550D8), const Color(0xFFFF7BAC), const Color(0xFF5B3FD9),
+                ];
+          return OMeshGradient(
+            mesh: OMeshRect(
+              width: 3,
+              height: 3,
+              vertices: [
+                (0.0, 0.0).v, (0.5, 0.0).v, (1.0, 0.0).v, //
+                (0.0, 0.5 + w(1)).v, (0.55 + w(2), 0.55 + w(0)).v, (1.0, 0.45 + w(3)).v, //
+                (0.0, 1.0).v, (0.45 + w(4), 1.0).v, (1.0, 1.0).v,
+              ],
+              colors: colors,
+            ),
+          );
+        },
+      ),
     );
   }
-}
-
-class _WallPainter extends CustomPainter {
-  _WallPainter(this.night, this.tone);
-  final bool night;
-  final Color tone;
-
-  void _blob(Canvas canvas, Color c, Offset at, double r, double a) {
-    canvas.drawCircle(
-      at,
-      r,
-      Paint()..shader = RadialGradient(colors: [c.withValues(alpha: a), c.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: at, radius: r)),
-    );
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height, rect = Offset.zero & size;
-    if (night) {
-      canvas.drawRect(rect, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF050814), Color(0xFF0B1433), Color(0xFF060A1C)]).createShader(rect));
-      _blob(canvas, const Color(0xFF1E4BFF), Offset(0.18 * w, 1.05 * h), 0.62 * w, 0.85);
-      _blob(canvas, const Color(0xFF6D35E8), Offset(0.72 * w, 0.05 * h), 0.45 * w, 0.55);
-      _blob(canvas, tone, Offset(0.98 * w, 0.92 * h), 0.42 * w, 0.6);
-      _blob(canvas, const Color(0xFF38BDF8), Offset(0.42 * w, 0.55 * h), 0.22 * w, 0.18);
-    } else {
-      canvas.drawRect(rect, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF6E9BFF), Color(0xFF3D63F0), Color(0xFF2846C9)]).createShader(rect));
-      _blob(canvas, const Color(0xFF9FE3FF), Offset(0.06 * w, -0.05 * h), 0.5 * w, 0.95);
-      _blob(canvas, const Color(0xFFB57CFF), Offset(0.66 * w, 0.25 * h), 0.36 * w, 0.55);
-      _blob(canvas, tone, Offset(1.0 * w, 1.08 * h), 0.55 * w, 0.95);
-      _blob(canvas, const Color(0xFFFF6FA8), Offset(0.45 * w, 1.1 * h), 0.3 * w, 0.5);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WallPainter old) => old.night != night || old.tone != tone;
 }
 
 // ───────────────────────── la cara ─────────────────────────
 
-class FaceWidget extends StatelessWidget {
-  const FaceWidget({super.key, required this.link, required this.p});
+/// La cara de Vega sobre el fondo (sin tarjeta), con lo que hace arriba y lo que dice abajo como una notificación.
+class FaceSide extends StatelessWidget {
+  const FaceSide({super.key, required this.link, required this.p});
   final Link link;
   final Ios p;
 
@@ -158,89 +174,69 @@ class FaceWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = link.state;
     final face = s.o('face') ?? const J({});
-    final base = face.inull('accent')?.let(Color.new);
+    final base = face.inull('accent') == null ? null : Color(face.inull('accent')!);
     final mood = s.s('mood');
     final glow = moodColor(mood, p, base);
     final reply = s.o('reply') ?? const J({});
     final cam = s.o('camera') ?? const J({});
-    return Glass(
-      p: p,
-      child: Stack(
-        children: [
-          // De noche, la luz del color de Vega detrás de la cara.
-          if (p.night)
-            Positioned.fill(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 500),
-                decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.15), radius: 0.75, colors: [glow.withValues(alpha: 0.3), glow.withValues(alpha: 0)])),
+    final hat = face.s('outfit') == 'HEADPHONES' || face.s('outfit') == 'HEADSET';
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: Align(alignment: Alignment.centerLeft, child: StatusPill(s: s, p: p))),
+            const SizedBox(width: 8),
+            if (cam.b('available')) ...[
+              Opacity(
+                opacity: cam.b('busy') ? 0.45 : 1,
+                child: CircleButton(icon: 'camera', on: cam.b('on'), color: p.green, onTap: () => link.act('camera'), label: cam.b('on') ? 'Apagar cámara' : 'Encender cámara'),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Opacity(
+              opacity: s.b('linked') ? 1 : 0.45,
+              child: CircleButton(icon: 'mic', on: s.b('mic'), color: p.orange, onTap: () => link.act('mic'), label: s.b('mic') ? 'Apagar micrófono' : 'Encender micrófono'),
+            ),
+            const SizedBox(width: 6),
+            // Dormir pide mantener el dedo (un roce no duerme a Vega).
+            GestureDetector(
+              onLongPress: () => link.act('sleep'),
+              child: const IgnorePointer(child: CircleButton(icon: 'sleep', on: false, color: Color(0xFF8E8E93), label: 'Dormir (mantén pulsado)')),
+            ),
+          ],
+        ),
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => link.act('face'),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(14, hat ? 18 : 6, 14, 6),
+              child: Face(
+                mood: mood,
+                // Sobre el fondo, la cara es luz: blanca de día y de su color de noche.
+                ink: p.night ? glow : const Color(0xFFFFFFFF),
+                night: true,
+                hot: face.b('hot'),
+                low: face.b('low'),
+                game: face.b('game'),
+                outfit: face.s('outfit'),
+                bob: face.b('bob'),
+                pulse: link.pulse,
+                glance: link.glance,
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: _Status(s: s, p: p)),
-                    if (cam.b('available')) ...[
-                      Opacity(
-                        opacity: cam.b('busy') ? 0.45 : 1,
-                        child: RoundToggle(icon: 'camera', on: cam.b('on'), color: p.green, p: p, onTap: () => link.act('camera')),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Opacity(
-                      opacity: s.b('linked') ? 1 : 0.4,
-                      child: RoundToggle(icon: 'mic', on: s.b('mic'), color: p.orange, p: p, onTap: () => link.act('mic')),
-                    ),
-                    const SizedBox(width: 6),
-                    // Dormir pide mantener el dedo (un roce no duerme a Vega).
-                    Press(
-                      onLong: () => link.act('sleep'),
-                      scale: 0.88,
-                      child: RoundToggle(icon: 'sleep', on: false, color: p.gray, p: p),
-                    ),
-                  ],
-                ),
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => link.act('face'),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(10, face.s('outfit') == 'HEADPHONES' || face.s('outfit') == 'HEADSET' ? 16 : 2, 10, 4),
-                      child: Face(
-                        mood: mood,
-                        ink: p.night ? glow : const Color(0xFF1C1C1E),
-                        night: p.night,
-                        hot: face.b('hot'),
-                        low: face.b('low'),
-                        game: face.b('game'),
-                        outfit: face.s('outfit'),
-                        bob: face.b('bob'),
-                        pulse: link.pulse,
-                        glance: link.glance,
-                      ),
-                    ),
-                  ),
-                ),
-                if (reply.s('line').isNotEmpty)
-                  Notice(p: p, name: s.s('assistant'), who: reply.s('who'), line: reply.s('line'), bad: reply.b('bad'), onTap: () => link.act('chat')),
-              ],
-            ),
           ),
-        ],
-      ),
+        ),
+        if (reply.s('line').isNotEmpty)
+          Notice(p: p, name: s.s('assistant'), who: reply.s('who'), line: reply.s('line'), bad: reply.b('bad'), onTap: () => link.act('chat')),
+      ],
     );
   }
 }
 
-extension _Let<T> on T {
-  R let<R>(R Function(T) f) => f(this);
-}
-
-/// Lo que hace Vega, como el título de un widget: su icono y una palabra en su color; ondas al oír o hablar, puntos al pensar.
-class _Status extends StatelessWidget {
-  const _Status({required this.s, required this.p});
+/// Lo que hace Vega en una cápsula de cristal: su icono, una palabra en su color, ondas al oír o hablar, puntos al pensar.
+class StatusPill extends StatelessWidget {
+  const StatusPill({super.key, required this.s, required this.p});
   final J s;
   final Ios p;
 
@@ -250,51 +246,55 @@ class _Status extends StatelessWidget {
     final confirming = s.b('confirming');
     final color = confirming ? p.red : mood == 'IDLE' ? p.label : moodColor(mood, p, null);
     final timer = s.s('timer');
-    return Row(
-      children: [
-        VegaMini(color: confirming ? p.red : mood == 'IDLE' ? p.blue : moodColor(mood, p, null), size: 22),
-        const SizedBox(width: 7),
-        Flexible(
-          child: Text(
-            confirming ? 'Confirma · ${s.i('secondsLeft')}' : s.s('moodLabel'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t(15, color, weight: FontWeight.w600),
+    return Glass(
+      p: p,
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(5, 5, 12, 5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          VegaMini(color: confirming ? p.red : mood == 'IDLE' ? p.blue : moodColor(mood, p, null), size: 26),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              confirming ? 'Confirma · ${s.i('secondsLeft')}' : s.s('moodLabel'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t(15, color, weight: FontWeight.w600),
+            ),
           ),
-        ),
-        if (mood == 'LISTEN' || mood == 'TALK') ...[const SizedBox(width: 7), Bars(color: mood == 'LISTEN' ? p.orange : p.blue)],
-        if (mood == 'THINK') ...[const SizedBox(width: 7), Dots(color: p.purple)],
-        if (timer.isNotEmpty && !confirming) ...[const SizedBox(width: 8), Text(timer, style: t(15, p.orange, weight: FontWeight.w600))],
-      ],
+          if (mood == 'LISTEN' || mood == 'TALK') ...[const SizedBox(width: 7), Bars(color: mood == 'LISTEN' ? p.orange : p.blue)],
+          if (mood == 'THINK') ...[const SizedBox(width: 7), Dots(color: p.purple)],
+          // El temporizador, solo cuando no hay ondas ni puntos (no caben los dos; también sale en los avisos).
+          if (timer.isNotEmpty && !confirming && mood != 'LISTEN' && mood != 'TALK' && mood != 'THINK') ...[const SizedBox(width: 8), Text(timer, style: t(15, p.orange, weight: FontWeight.w600))],
+        ],
+      ),
     );
   }
 }
 
-/// Un botón redondo de cristal (cámara, micrófono, dormir): encendido se llena de su color, como en el Centro de control.
-class RoundToggle extends StatelessWidget {
-  const RoundToggle({super.key, required this.icon, required this.on, required this.color, required this.p, this.onTap, this.size = 30});
+/// Un botón redondo de cristal líquido (como los de la pantalla de bloqueo de iOS 26): encendido, de su color.
+class CircleButton extends StatelessWidget {
+  const CircleButton({super.key, required this.icon, required this.on, required this.color, this.onTap, required this.label});
   final String icon;
   final bool on;
   final Color color;
-  final Ios p;
   final VoidCallback? onTap;
-  final double size;
+  final String label;
 
   @override
-  Widget build(BuildContext context) {
-    final body = AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-      width: size,
-      height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: on ? color : p.label.withValues(alpha: p.night ? 0.14 : 0.07)),
-      child: Icon(symbol(icon), size: size * 0.5, color: on ? const Color(0xFFFFFFFF) : p.label),
-    );
-    return onTap == null ? body : Press(onTap: onTap, scale: 0.88, child: body);
-  }
+  Widget build(BuildContext context) => GlassIconButton(
+        icon: Icon(symbol(icon)),
+        onPressed: onTap ?? () {},
+        size: 36,
+        iconSize: 17,
+        iconColor: on ? const Color(0xFFFFFFFF) : null,
+        style: on ? GlassButtonStyle.prominent : GlassButtonStyle.filled,
+        tintColor: on ? color : null,
+        semanticLabel: label,
+      );
 }
 
-/// Cuatro barras que suben y bajan (oír o hablar).
 class Bars extends StatefulWidget {
   const Bars({super.key, required this.color});
   final Color color;
@@ -438,6 +438,8 @@ class _SiriEdgeState extends State<SiriEdge> with SingleTickerProviderStateMixin
 }
 
 /// Lo que dice Vega, como una notificación de iOS: su icono, su nombre, «ahora» y el texto.
+
+/// Lo que dice Vega, como una notificación de iOS 26: una tarjeta de cristal con su icono, su nombre, «ahora» y el texto.
 class Notice extends StatelessWidget {
   const Notice({super.key, required this.p, required this.name, required this.who, required this.line, required this.bad, this.onTap});
   final Ios p;
@@ -450,24 +452,38 @@ class Notice extends StatelessWidget {
     return Press(
       onTap: onTap,
       scale: 0.97,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 9),
-        decoration: ShapeDecoration(shape: squircle(18), color: p.night ? const Color(0x17FFFFFF) : const Color(0x1A767680)),
-        child: Column(
+      child: Glass(
+        p: p,
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(12, 10, 14, 11),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                VegaMini(color: bad ? p.red : p.blue, size: 18),
-                const SizedBox(width: 7),
-                Expanded(child: Text(name, maxLines: 1, style: t(13, p.label, weight: FontWeight.w600))),
-                Text('ahora', style: t(12, p.label2)),
-              ],
+            VegaMini(color: bad ? p.red : p.blue, size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          who.isNotEmpty ? who : name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t(14, bad ? p.red : p.label, weight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('ahora', style: t(12, p.label2)),
+                    ],
+                  ),
+                  const SizedBox(height: 1),
+                  Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: t(14, p.label, height: 18)),
+                ],
+              ),
             ),
-            const SizedBox(height: 3),
-            if (who.isNotEmpty) Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(14, bad ? p.red : p.label, weight: FontWeight.w600)),
-            Text(line, maxLines: who.isEmpty ? 3 : 2, overflow: TextOverflow.ellipsis, style: t(14, p.label, height: 18)),
           ],
         ),
       ),
@@ -475,7 +491,6 @@ class Notice extends StatelessWidget {
   }
 }
 
-/// El icono de Vega en pequeño: sus dos ojos de cápsula sobre su color.
 class VegaMini extends StatelessWidget {
   const VegaMini({super.key, required this.color, required this.size});
   final Color color;
@@ -490,6 +505,7 @@ class VegaMini extends StatelessWidget {
         child: CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF))),
       );
 }
+
 
 // ───────────────────────── la hora y el PC ─────────────────────────
 
@@ -510,16 +526,18 @@ class LockClock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(s.s('date'), style: t(15, const Color(0xEBFFFFFF), weight: FontWeight.w600, shadow: true)),
+              Text(s.s('date'), style: t(16, const Color(0xF2FFFFFF), weight: FontWeight.w600, shadow: true)),
               if (s.s('link').isNotEmpty) ...[const SizedBox(width: 8), Text(s.s('link'), style: t(14, p.yellow, weight: FontWeight.w600, shadow: true))],
               if (s.b('update')) ...[
                 const SizedBox(width: 8),
-                CupertinoButton.filled(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 22),
-                  borderRadius: BorderRadius.circular(11),
-                  onPressed: () => link.act('update'),
-                  child: Text('Actualizar', style: t(12, const Color(0xFFFFFFFF), weight: FontWeight.w600)),
+                GlassButton.custom(
+                  onTap: () => link.act('update'),
+                  label: 'Actualizar',
+                  width: 96,
+                  height: 28,
+                  style: GlassButtonStyle.prominent,
+                  tintColor: p.blue,
+                  child: Text('Actualizar', style: t(13, const Color(0xFFFFFFFF), weight: FontWeight.w600)),
                 ),
               ],
             ],
@@ -527,7 +545,7 @@ class LockClock extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(s.s('clock'), style: t(54, const Color(0xFFFFFFFF), weight: FontWeight.w700, height: 56, shadow: true)),
+            child: Text(s.s('clock'), style: t(54, const Color(0xFFFFFFFF), weight: FontWeight.w700, height: 54, shadow: true)),
           ),
         ],
       ),
@@ -535,7 +553,6 @@ class LockClock extends StatelessWidget {
   }
 }
 
-/// El PC como el widget «Baterías» de iOS: tres anillos (carga, temperatura de la gráfica, memoria) con su cifra debajo.
 class PcWidget extends StatelessWidget {
   const PcWidget({super.key, required this.link, required this.p});
   final Link link;
@@ -990,11 +1007,13 @@ class SmallWidgets extends StatelessWidget {
   }
 }
 
-// ───────────────────────── iconos ─────────────────────────
 
-/// Los botones rápidos como iconos de app sobre el fondo, con su nombre en blanco. Mantener pulsado abre el menú de iOS.
-class HomeIcons extends StatelessWidget {
-  const HomeIcons({super.key, required this.link, required this.p});
+// ───────────────────────── el dock ─────────────────────────
+
+/// Los botones rápidos en un dock de cristal líquido, como el de iOS 26: iconos sin nombre. Mantener uno abre el menú de iOS
+/// (con su nombre, «Editar botón» y pulsarlo).
+class Dock extends StatelessWidget {
+  const Dock({super.key, required this.link, required this.p});
   final Link link;
   final Ios p;
 
@@ -1002,29 +1021,39 @@ class HomeIcons extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = link.state;
     final pending = s.s('pendingId');
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        for (final a in s.list('quick'))
-          HomeIcon(
-            p: p,
-            label: a.s('label'),
-            icon: a.s('icon'),
-            color: p.tone(a.s('color')),
-            image: link.image(a.m['art'] as String?),
-            enabled: s.b('canAct'),
-            confirming: pending == a.s('id'),
-            secondsLeft: s.i('secondsLeft'),
-            onTap: () => link.act('press', a.s('id')),
-            onEdit: () => link.act('edit', a.s('id')),
-          ),
-        HomeIcon(p: p, label: 'Mesa', icon: 'sliders', color: p.indigo, onTap: () => link.act('mesa')),
-        HomeIcon(p: p, label: 'Ajustes', icon: 'gear', color: const Color(0xFF8E8E93), onTap: () => link.act('more', true)),
-      ],
+    return Glass(
+      p: p,
+      premium: true,
+      radius: 32,
+      color: p.night ? const Color(0x331C1C1E) : const Color(0x40FFFFFF),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final a in s.list('quick'))
+            HomeIcon(
+              p: p,
+              label: a.s('label'),
+              icon: a.s('icon'),
+              color: p.tone(a.s('color')),
+              image: link.image(a.m['art'] as String?),
+              enabled: s.b('canAct'),
+              confirming: pending == a.s('id'),
+              secondsLeft: s.i('secondsLeft'),
+              onTap: () => link.act('press', a.s('id')),
+              onEdit: () => link.act('edit', a.s('id')),
+            ),
+          // Una raya separa lo del PC de lo de Vega (como las apps recientes del dock del iPad).
+          Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 6), color: p.label.withValues(alpha: 0.15)),
+          HomeIcon(p: p, label: 'Mesa', icon: 'sliders', color: p.indigo, onTap: () => link.act('mesa'), tag: 'dock-mesa'),
+          HomeIcon(p: p, label: 'Ajustes', icon: 'gear', color: const Color(0xFF8E8E93), onTap: () => link.act('more', true), tag: 'dock-mas'),
+        ],
+      ),
     );
   }
 }
 
+/// Un icono de app. En el dock va sin nombre; en Ajustes, con su nombre debajo.
 class HomeIcon extends StatelessWidget {
   const HomeIcon({
     super.key,
@@ -1039,21 +1068,20 @@ class HomeIcon extends StatelessWidget {
     required this.onTap,
     this.onEdit,
     this.size = 54,
-    this.dark = false,
+    this.showLabel = false,
+    this.tag,
   });
 
   final Ios p;
   final String label, icon;
   final Color color;
   final ImageProvider? image;
-  final bool enabled, confirming;
+  final bool enabled, confirming, showLabel;
   final int secondsLeft;
   final VoidCallback onTap;
   final VoidCallback? onEdit;
   final double size;
-
-  /// El nombre en el color del texto (en Ajustes) en vez de en blanco sobre el fondo.
-  final bool dark;
+  final String? tag;
 
   @override
   Widget build(BuildContext context) {
@@ -1066,50 +1094,43 @@ class HomeIcon extends StatelessWidget {
             child: Text('$secondsLeft', style: t(24, const Color(0xFFFFFFFF), weight: FontWeight.w600)),
           )
         : AppIcon(icon: icon, color: color, size: size, image: image);
-    final name = Text(
-      confirming ? '¿Seguro?' : label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: dark ? t(11, confirming ? p.red : p.label, weight: FontWeight.w500) : t(12, const Color(0xFFFFFFFF), weight: confirming ? FontWeight.w700 : FontWeight.w500, shadow: true),
-    );
-    // Mantener pulsado: el icono se levanta, el resto se desenfoca y sale el menú (como en iOS).
     final canTap = enabled || confirming;
-    final lifted = onEdit == null
-        ? Press(onTap: canTap ? onTap : null, scale: 0.86, dim: true, child: picture)
-        : CupertinoContextMenu.builder(
-            enableHapticFeedback: true,
-            actions: [
-              CupertinoContextMenuAction(
-                trailingIcon: CupertinoIcons.pencil,
-                onPressed: () {
-                  Navigator.of(context, rootNavigator: true).pop();
-                  onEdit!();
-                },
-                child: const Text('Editar botón'),
-              ),
-              CupertinoContextMenuAction(
-                trailingIcon: symbol(icon),
-                onPressed: () {
-                  Navigator.of(context, rootNavigator: true).pop();
-                  onTap();
-                },
-                child: Text(label),
-              ),
-            ],
-            // El toque normal va dentro: si no, el menú se lo queda.
-            builder: (_, _) => GestureDetector(onTap: canTap ? onTap : null, child: picture),
-          );
-    return Opacity(
-      opacity: enabled || confirming ? 1 : 0.45,
-      child: SizedBox(
-        width: 84,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            lifted,
-            const SizedBox(height: 5),
-            name,
-          ],
+    Widget body = Press(onTap: canTap ? onTap : null, scale: 0.86, dim: true, child: picture);
+    if (onEdit != null) {
+      // Mantener pulsado: el icono se levanta, el fondo se desenfoca y sale el menú de cristal (como en iOS 26).
+      body = GlassContextMenu(
+        actions: [
+          GlassContextMenuAction(icon: Icon(symbol(icon)), onPressed: canTap ? onTap : null, child: Text(label)),
+          GlassContextMenuAction(icon: const Icon(CupertinoIcons.pencil), onPressed: onEdit, child: const Text('Editar botón')),
+        ],
+        child: body,
+      );
+    }
+    return Semantics(
+      label: confirming ? '$label: ¿seguro? $secondsLeft' : label,
+      button: true,
+      child: Opacity(
+        opacity: canTap ? 1 : 0.45,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: showLabel ? 0 : 5),
+          child: showLabel
+              ? SizedBox(
+                  width: 86,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      body,
+                      const SizedBox(height: 5),
+                      Text(
+                        confirming ? '¿Seguro?' : label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t(11, confirming ? p.red : p.label, weight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                )
+              : KeyedSubtree(key: tag == null ? null : ValueKey(tag), child: body),
         ),
       ),
     );
