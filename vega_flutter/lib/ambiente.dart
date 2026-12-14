@@ -26,6 +26,7 @@ import 'face.dart';
 import 'home.dart';
 import 'ios.dart';
 import 'link.dart';
+import 'paginas.dart' show AppBadge, appColor;
 import 'pompa.dart';
 
 /// Lo que la pantalla de inicio y la capa de la pompa se cuentan.
@@ -279,11 +280,6 @@ class _AmbienteState extends State<Ambiente> {
                       ),
                     ],
                   );
-                  Widget next() => AnimatedOpacity(
-                    duration: const Duration(milliseconds: 600),
-                    opacity: sleep ? 0 : 1,
-                    child: _Next(link: link, p: p),
-                  );
 
                   if (h > w) {
                     // En vertical, como la pantalla de bloqueo: la fecha y la hora arriba, Vega en medio con lo que dice,
@@ -319,16 +315,12 @@ class _AmbienteState extends State<Ambiente> {
                         Positioned(
                           left: 0,
                           right: 0,
-                          bottom: 0,
-                          height: h * .29,
+                          bottom: 26,
+                          height: h * .26,
                           child: dimmed(
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: deck()),
-                                const SizedBox(height: 14),
-                                next(),
-                              ],
+                              children: [Expanded(child: deck())],
                             ),
                           ),
                         ),
@@ -368,8 +360,7 @@ class _AmbienteState extends State<Ambiente> {
                               clock(h * .34, Alignment.centerLeft),
                               SizedBox(height: h * .02),
                               Expanded(child: deck()),
-                              SizedBox(height: h * .035),
-                              next(),
+                              SizedBox(height: h * .05),
                             ],
                           ),
                         ),
@@ -454,26 +445,84 @@ class _Date extends StatelessWidget {
     final red = sleep ? const Color(0x80FF3B30) : p.red;
     final gray = sleep ? const Color(0x80FF3B30) : p.label2;
     if (status.isNotEmpty) return Text(status, maxLines: 1, style: t(18, p.yellow, weight: FontWeight.w600));
+    // Lo próximo va en la misma línea, como el widget de una línea de la pantalla de bloqueo del iPhone:
+    // «Lunes 14 dic  📅 7:59 Examen…». Dormida no se ve (solo la fecha, en rojo).
+    final next = sleep ? null : nextUp(s);
+    final style = t(18, gray, weight: FontWeight.w600);
     return Padding(
       padding: const EdgeInsets.only(left: 3),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: sp < 0 ? date : date.substring(0, sp),
-              style: t(18, red, weight: FontWeight.w600),
-            ),
-            if (sp >= 0)
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: next == null ? null : () => next.moodle ? link.act('ficha', 'moodle') : link.act('notes'),
+        child: Text.rich(
+          TextSpan(
+            children: [
               TextSpan(
-                text: date.substring(sp),
-                style: t(18, gray, weight: FontWeight.w600),
+                text: sp < 0 ? date : date.substring(0, sp),
+                style: t(18, red, weight: FontWeight.w600),
               ),
-          ],
+              if (sp >= 0) TextSpan(text: date.substring(sp), style: style),
+              if (next != null) ...[
+                const TextSpan(text: '  '),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Icon(CupertinoIcons.calendar, size: 16, color: gray),
+                ),
+                TextSpan(
+                  text: ' ${next.when} ',
+                  style: t(16, gray, weight: FontWeight.w600),
+                ),
+                TextSpan(
+                  text: next.what,
+                  style: t(16, p.label, weight: FontWeight.w600),
+                ),
+              ],
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        maxLines: 1,
       ),
     );
   }
+}
+
+/// Lo próximo (un recordatorio o la entrega de Moodle más cercana): cuándo, en corto y sin segundos que corren, y qué.
+({String when, String what, bool moodle})? nextUp(J s, [DateTime? now]) {
+  final up = s.list('upcoming').where((u) => u.s('kind') != 'timer' && u.s('text').isNotEmpty).toList();
+  if (up.isNotEmpty) {
+    final u = up.first;
+    final left = u.m['leftS'] is num ? (u.m['leftS'] as num).toInt() : null;
+    return (
+      when: left == null ? 'en ${u.s('left')}' : whenText(left, now ?? DateTime.now()),
+      what: cleanReminder(u.s('text')),
+      moodle: false,
+    );
+  }
+  final tasks = s.list('tasks');
+  if (tasks.isNotEmpty) return (when: tasks.first.s('left'), what: tasks.first.s('title'), moodle: true);
+  return null;
+}
+
+/// «en 25 min», «7:59», «mañana 7:59», «vie 7:59»: como lo diría el calendario, no una cuenta atrás.
+String whenText(int leftS, DateTime now) {
+  if (leftS < 60) return 'ahora';
+  final min = (leftS + 59) ~/ 60;
+  if (min < 60) return 'en $min min';
+  final due = now.add(Duration(seconds: leftS));
+  final hm = '${due.hour}:${due.minute.toString().padLeft(2, '0')}';
+  final days = DateTime(due.year, due.month, due.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  if (days == 0) return hm;
+  if (days == 1) return 'mañana $hm';
+  const week = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+  return '${week[due.weekday - 1]} $hm';
+}
+
+/// «tu entrega «Examen…» vence…» → «Examen…»; lo demás, con mayúscula.
+String cleanReminder(String text) {
+  final m = RegExp('«(.+?)»').firstMatch(text);
+  final x = m?.group(1) ?? text;
+  return x.isEmpty ? x : '${x[0].toUpperCase()}${x.substring(1)}';
 }
 
 /// Debajo de la pompa: lo que dice, o lo que está haciendo (te escucha, piensa, confirma…).
@@ -605,57 +654,6 @@ class _Asleep extends StatelessWidget {
           Text('Teléfono $battery %${info.b('charging') ? ' · cargando' : ''}', style: t(13, _dim)),
         ],
       ],
-    );
-  }
-}
-
-class _Next extends StatelessWidget {
-  const _Next({required this.link, required this.p});
-  final Link link;
-  final Ios p;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = link.state;
-    final up = s.list('upcoming').where((u) => u.s('kind') != 'timer' && u.s('text').isNotEmpty).toList();
-    final tasks = s.list('tasks');
-    String when, what;
-    if (up.isNotEmpty) {
-      when = 'en ${up.first.s('left')}';
-      what = up.first.s('text');
-    } else if (tasks.isNotEmpty) {
-      when = tasks.first.s('left');
-      what = tasks.first.s('title');
-    } else {
-      return const SizedBox(height: 20);
-    }
-    return GestureDetector(
-      onTap: () => up.isNotEmpty ? link.act('notes') : link.act('ficha', 'moodle'),
-      child: Row(
-        children: [
-          Icon(CupertinoIcons.calendar, size: 17, color: p.red),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  // Primero cuándo (si el texto es largo, lo que se corta es el final, no la hora).
-                  TextSpan(
-                    text: when.isEmpty ? '' : '${when[0].toUpperCase()}${when.substring(1)} · ',
-                    style: t(15, p.label2, weight: FontWeight.w500),
-                  ),
-                  TextSpan(
-                    text: what,
-                    style: t(15, p.label, weight: FontWeight.w600),
-                  ),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -1074,19 +1072,27 @@ class _NotesCard extends StatelessWidget {
           if (list.isEmpty) Text('Todo al día', style: t(18, p.label, weight: FontWeight.w600)),
           for (final a in list.take(2))
             Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: a.s('app').isEmpty ? a.s('title') : a.s('app'),
-                      style: t(16, p.label, weight: FontWeight.w600),
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  AppBadge(app: a.s('app'), image: link.image(a.m['icon'] as String?), color: appColor(a.s('app'), p), size: 22),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: a.s('app').isEmpty ? a.s('title') : a.s('app'),
+                            style: t(16, p.label, weight: FontWeight.w600),
+                          ),
+                          TextSpan(text: ' · ${a.s('app').isEmpty ? a.s('body') : a.s('title')}', style: t(16, p.label2)),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    TextSpan(text: ' · ${a.s('app').isEmpty ? a.s('body') : a.s('title')}', style: t(16, p.label2)),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
         ],
@@ -1545,9 +1551,11 @@ class _IsleContent extends StatelessWidget {
     if (isle == _Isle.open && note != null) {
       final n = note!;
       return Padding(
-        padding: const EdgeInsets.fromLTRB(78, 0, 24, 0),
+        padding: const EdgeInsets.fromLTRB(76, 0, 22, 0),
         child: Row(
           children: [
+            AppBadge(app: n.s('app'), image: link.image(n.m['icon'] as String?), color: appColor(n.s('app'), p), size: 34),
+            const SizedBox(width: 11),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

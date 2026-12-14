@@ -250,6 +250,7 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
         JSONArray(
             ui.pcNotes.sortedByDescending { it.at }.take(4).map {
                 JSONObject().put("id", it.id).put("app", it.app).put("title", it.title).put("body", it.body).put("fresh", it.id in ui.freshNotes)
+                    .put("icon", key("note:${it.icon}", m.noteIcons[it.icon], images) ?: JSONObject.NULL)
             },
         ),
     )
@@ -283,7 +284,10 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     putPage(o, x, nav.page, images)
     val upcoming = JSONArray()
     t?.upcoming.orEmpty().forEach { u ->
-        upcoming.put(JSONObject().put("kind", u.kind).put("text", u.text).put("left", countdownText(u.dueIn - x.elapsed)))
+        upcoming.put(
+            JSONObject().put("kind", u.kind).put("text", u.text).put("left", countdownText(u.dueIn - x.elapsed))
+                .put("leftS", (u.dueIn - x.elapsed).coerceAtLeast(0)),
+        )
     }
     o.put("upcoming", upcoming)
 

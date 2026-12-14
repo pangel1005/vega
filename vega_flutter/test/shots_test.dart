@@ -50,6 +50,10 @@ Map<String, dynamic> _base({bool night = false}) => {
   'timer': '',
   'link': '',
   'notes': 3,
+  'noteList': [
+    {'id': 3, 'app': 'Discord', 'title': 'Ana: ¿jugamos esta noche?', 'body': '', 'fresh': false},
+    {'id': 2, 'app': 'Correo', 'title': 'Tu pedido ha salido', 'body': '', 'fresh': false},
+  ],
   'camera': {'available': true, 'on': false, 'busy': false, 'facing': 'front', 'torch': false, 'zoom': 1.0},
   'reply': {
     'who': 'Tú: ¿Cómo está el PC?',
@@ -61,7 +65,7 @@ Map<String, dynamic> _base({bool night = false}) => {
   'now': 'alerts',
   'upcoming': [
     {'kind': 'timer', 'text': '', 'left': '4:58'},
-    {'kind': 'reminder', 'text': 'llamar a mamá', 'left': '59:59'},
+    {'kind': 'reminder', 'text': 'tu entrega «Práctica 3: árboles binarios» vence en 25 min', 'left': '24:10', 'leftS': 1450},
     {'kind': 'reminder', 'text': 'sacar la basura', 'left': '1:59:59'},
   ],
   'fichas': [
