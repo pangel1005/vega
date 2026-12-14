@@ -313,7 +313,7 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
         JSONObject().put("brainOnPhone", m.brainOnPhone)
             .put("brainStatus", m.brainLabel.removePrefix("IA: ").takeIf { it != "PC" && it != "teléfono" } ?: "")
             .put("voice", ui.voices.firstOrNull { it.id == ui.voice }?.label ?: "")
-            .put("touch", m.touchFeel.label).put("dress", VegaDress.on).put("theme", ThemeMode.mode).put("standby", !Aspect.panel)
+            .put("touch", m.touchFeel.label).put("dress", VegaDress.on).put("theme", ThemeMode.mode).put("standby", !Aspect.panel).put("home", Aspect.home)
             .put("tiles", JSONArray(HomeTiles.list.map { it.key }))
             .put("allTiles", JSONArray(Ficha.entries.map { JSONObject().put("key", it.key).put("label", it.label) })),
     )
@@ -539,6 +539,16 @@ private fun actionsFor(x: LayoutArgs, nav: CristalNav): Map<String, (Any?) -> Un
         "dress" to { v -> VegaDress.on = v == true },
         "aspect" to { v -> Aspect.cristal = v == true },
         "standby" to { v -> Aspect.panel = v != true },
+        "home" to { v -> (v as? String)?.let { Aspect.home = it } },
+        // Abrir cualquier pantalla (el «+» del Panel LED), esté o no entre las fichas elegidas.
+        "open" to { v ->
+            when (v) {
+                "moodle" -> x.onTablero()
+                "gastos" -> x.onExpenses()
+                "estudio" -> x.onStudy()
+                "gimnasio" -> x.onRacha()
+            }
+        },
         "theme" to { v -> (v as? Number)?.let { ThemeMode.mode = it.toInt() } },
         "tile" to { v -> Ficha.of(v as? String ?: "")?.let(HomeTiles::toggle) },
         "facing" to { v -> (v as? String)?.let(a.cameraFacing) },

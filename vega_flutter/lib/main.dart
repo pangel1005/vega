@@ -7,6 +7,7 @@ import 'ambiente.dart';
 import 'gastos.dart';
 import 'home.dart';
 import 'ios.dart';
+import 'led.dart';
 import 'link.dart';
 import 'moodle.dart';
 import 'paginas.dart';
@@ -185,8 +186,12 @@ class _HomePageState extends State<HomePage> {
             enabled: _covers == 0,
             child: SnapshotWidget(
               controller: _snapshot,
-              // «Ambiente» (por defecto) o el panel de tarjetas, según Ajustes.
-              child: link.state.o('settings')?.b('standby') ?? true ? Ambiente(link: link) : Home(link: link, p: p),
+              // El «Panel LED» (por defecto), «Ambiente» o el panel de tarjetas, según Ajustes.
+              child: link.state.o('settings')?.s('home') == 'led'
+                  ? LedHome(link: link)
+                  : link.state.o('settings')?.b('standby') ?? true
+                  ? Ambiente(link: link)
+                  : Home(link: link, p: p),
             ),
           ),
         ),

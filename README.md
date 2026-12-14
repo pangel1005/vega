@@ -84,6 +84,9 @@ The phone app (Kotlin + Jetpack Compose) is Vega's face and body:
 
 A second look, iOS-style, drawn with Flutter (`vega_flutter/`) and chosen in Settings → Look:
 
+- **«Panel LED» home (default):** the whole screen is a dot-matrix sign. Vega's face made of LEDs, a big clock and
+  a ticker with the next deadline, the song, notifications and the PC; what Vega says and new notifications scroll
+  through it (notifications in red). At the bottom, a bar and a «+» with everything else.
 - **«Ambiente» home:** Vega is the light of the room. A 3D soap bubble with her face inside, a big clock and a
   stack of cards (what's playing, the timer, the PC, notifications). Opening a screen sends the bubble flying to an
   «island» at the top, like the Dynamic Island.
@@ -96,9 +99,9 @@ A second look, iOS-style, drawn with Flutter (`vega_flutter/`) and chosen in Set
   back.
 - **Smooth on a modest phone:** no glass effects recomputed every frame, and no drawing when nothing moves.
 
-| Ambiente | Portrait | Without the PC |
-|---|---|---|
-| ![Ambiente](vega_flutter/test/capturas/F_ambiente.png) | ![Portrait](vega_flutter/test/capturas/V_ambiente.png) | ![Without the PC](vega_flutter/test/capturas/V_calle_moodle.png) |
+| Panel LED | Ambiente | Portrait | Without the PC |
+|---|---|---|---|
+| ![Panel LED](vega_flutter/test/capturas/F_led_reposo.png) | ![Ambiente](vega_flutter/test/capturas/F_ambiente.png) | ![Portrait](vega_flutter/test/capturas/V_ambiente.png) | ![Without the PC](vega_flutter/test/capturas/V_calle_moodle.png) |
 
 ## The desktop app
 

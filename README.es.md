@@ -81,6 +81,9 @@ La app del teléfono (Kotlin + Jetpack Compose) es la cara y el cuerpo de Vega:
 
 Un segundo aspecto, al estilo de iOS, dibujado con Flutter (`vega_flutter/`) y elegido en Ajustes → Aspecto:
 
+- **Inicio «Panel LED» (por defecto):** toda la pantalla es un letrero de puntos. La cara de Vega hecha de LEDs, la
+  hora grande y una cinta que pasa con la próxima entrega, la canción, los avisos y el PC; lo que dice Vega y los
+  avisos que llegan pasan por esa cinta (en rojo, los avisos). Abajo, una barra y un «+» con todo lo demás.
 - **Inicio «Ambiente»:** Vega es la luz de la habitación. Una pompa de jabón en 3D con la cara dentro, la hora
   grande y una pila de tarjetas (lo que suena, el temporizador, el PC, los avisos). Al abrir una pantalla, la pompa
   vuela a una «isla» arriba, como la Dynamic Island.
@@ -93,9 +96,9 @@ Un segundo aspecto, al estilo de iOS, dibujado con Flutter (`vega_flutter/`) y e
 - **Fluida en un teléfono modesto:** sin efectos de cristal que se recalculen en cada cuadro, y sin dibujar cuando
   nada se mueve.
 
-| Ambiente | En vertical | Sin el PC |
-|---|---|---|
-| ![Ambiente](vega_flutter/test/capturas/F_ambiente.png) | ![En vertical](vega_flutter/test/capturas/V_ambiente.png) | ![Sin el PC](vega_flutter/test/capturas/V_calle_moodle.png) |
+| Panel LED | Ambiente | En vertical | Sin el PC |
+|---|---|---|---|
+| ![Panel LED](vega_flutter/test/capturas/F_led_reposo.png) | ![Ambiente](vega_flutter/test/capturas/F_ambiente.png) | ![En vertical](vega_flutter/test/capturas/V_ambiente.png) | ![Sin el PC](vega_flutter/test/capturas/V_calle_moodle.png) |
 
 ## La app de escritorio
 

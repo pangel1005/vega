@@ -122,9 +122,29 @@ internal object Aspect {
 
     fun loadPanel(p: android.content.SharedPreferences) {
         panelState = p.getBoolean(PANEL_KEY, false)
+        ledState = p.getBoolean(LED_KEY, true)
     }
 
     private const val PANEL_KEY = "inicio_panel"
+
+    /** El inicio «Panel LED» (toda la pantalla es un panel de puntos). Va por defecto; si está, manda sobre los otros dos. */
+    private var ledState by mutableStateOf(true)
+    var led: Boolean
+        get() = ledState
+        set(v) {
+            ledState = v
+            prefs?.edit()?.putBoolean(LED_KEY, v)?.apply()
+        }
+
+    private const val LED_KEY = "inicio_led"
+
+    /** Qué inicio se ve: «led», «ambiente» o «panel». */
+    var home: String
+        get() = if (led) "led" else if (panel) "panel" else "ambiente"
+        set(v) {
+            led = v == "led"
+            panel = v == "panel"
+        }
 }
 
 // ───────────────────────── formas ─────────────────────────
