@@ -271,3 +271,34 @@ def test_the_phone_screen_adds_confirms_and_deletes() -> None:
     assert events[-1].categories[0] == "comida" and not events[-1].pending
     asyncio.run(hub.expenses("delete", expense_id=bank.id))
     assert book.summary().total == 300
+
+
+def test_lo_apuntado_sin_conexion_llega_con_su_hora_y_no_se_repite() -> None:
+    store = ConversationStore(":memory:")
+    book = ExpenseBook(store, now=lambda: NOW)
+    hub = Hub(PersonalMemory(store), expenses=book)
+    hub.add(Phone(), "phone")
+    earlier = (NOW - timedelta(hours=5)).timestamp()
+    msg = client_message.validate_python(
+        {
+            "type": "expenses",
+            "action": "add",
+            "amount": 150,
+            "category": "comida",
+            "at": earlier,
+            "ref": "tel:0a1b2c3d-4e5f",
+        }
+    )
+    assert isinstance(msg, ExpensesCommand)
+
+    async def go() -> None:
+        for _ in range(2):  # la cola se mandó dos veces (se cortó a medias): se apunta una
+            await hub.expenses(msg.action, msg.amount, msg.category, msg.note, msg.id, at=msg.at, ref=msg.ref)
+
+    asyncio.run(go())
+    summary = book.summary()
+    assert summary.total == 150 and len(summary.recent) == 1
+    assert summary.recent[0].at == NOW - timedelta(hours=5)
+    # Una hora futura (reloj del teléfono mal) se ignora: se apunta ahora.
+    book.add_from_phone(20, "otros", at=(NOW + timedelta(days=2)).timestamp())
+    assert book.summary().recent[0].at == NOW

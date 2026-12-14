@@ -247,6 +247,10 @@ class ExpensesCommand(_Msg):
     category: str = Field(default="otros", max_length=30)
     note: str = Field(default="", max_length=80)
     id: int | None = None
+    # Apuntado sin conexión (en la calle): cuándo se gastó (segundos desde 1970) y una marca del
+    # teléfono para no apuntarlo dos veces si la cola se manda de nuevo.
+    at: float | None = Field(default=None, gt=0)
+    ref: str | None = Field(default=None, pattern=r"^tel:[0-9a-f-]{8,40}$")
 
 
 class TasksCommand(_Msg):

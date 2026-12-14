@@ -89,6 +89,10 @@ data class UiState(
     /** Tus últimos clips de NVIDIA (página «Jugadas»). */
     val clips: List<com.asistente.personal.net.Clip> = emptyList(),
     val steamAccount: Boolean = false,
+    /** Cuándo llegó del PC (ms desde 1970) lo que se ve sin enlace, por tipo: tasks, expenses, streak, notifications. */
+    val savedAt: Map<String, Long> = emptyMap(),
+    /** Cuántas cosas hechas sin enlace esperan a que vuelva el PC. */
+    val queued: Int = 0,
 )
 
 sealed interface Action {
@@ -113,6 +117,11 @@ sealed interface Action {
     data class Telemetry(val data: com.asistente.personal.net.Telemetry, val at: Long) : Action
     data class Media(val media: com.asistente.personal.net.MediaInfo?, val at: Long) : Action
     data class Study(val study: com.asistente.personal.net.StudyInfo, val at: Long) : Action
+    /** Llegó (o se leyó del teléfono) lo guardado de un tipo, de tal hora. */
+    data class Saved(val type: String, val at: Long) : Action
+    data class Queued(val count: Int) : Action
+    /** Un gasto apuntado sin enlace: se ve ya en el mes (el PC manda las cuentas buenas al volver). */
+    data class ExpenseOffline(val amount: Double, val category: String, val atSeconds: Long) : Action
     data class Game(
         val game: com.asistente.personal.net.GameInfo?,
         val at: Long,
@@ -157,7 +166,7 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
             media = if (action.status == LinkStatus.OPEN) s.media else null,
             game = if (action.status == LinkStatus.OPEN) s.game else null,
             pcOff = if (action.status == LinkStatus.OPEN) null else s.pcOff,
-            pcNotes = if (action.status == LinkStatus.OPEN) s.pcNotes else emptyList(),
+            pcNotes = s.pcNotes,
             freshNotes = if (action.status == LinkStatus.OPEN) s.freshNotes else emptySet(),
             notesKnown = action.status == LinkStatus.OPEN && s.notesKnown,
         )
@@ -173,6 +182,18 @@ fun reduce(s: UiState, action: Action): UiState = when (action) {
     is Action.Telemetry -> s.copy(telemetry = action.data, telemetryAt = action.at)
     is Action.Media -> s.copy(media = action.media, mediaAt = action.at)
     is Action.Study -> s.copy(study = action.study, studyAt = action.at)
+    is Action.Saved -> s.copy(savedAt = s.savedAt + (action.type to action.at))
+    is Action.Queued -> s.copy(queued = action.count)
+    is Action.ExpenseOffline -> {
+        val e = s.expenses ?: com.asistente.personal.net.ExpensesInfo()
+        val by = (e.byCategory.toMap() + (action.category to (e.byCategory.toMap()[action.category] ?: 0.0) + action.amount))
+            .toList().sortedByDescending { it.second }
+        // Id negativo: aún no lo tiene el PC (no se puede borrar ni cambiar hasta que vuelva).
+        val item = com.asistente.personal.net.ExpenseItem(
+            -(s.queued + 1), action.amount, action.category, "", action.atSeconds, "telefono",
+        )
+        s.copy(expenses = e.copy(total = e.total + action.amount, week = e.week + action.amount, byCategory = by, recent = listOf(item) + e.recent))
+    }
     is Action.Game -> s.copy(game = action.game, gameAt = action.at, recentGames = action.recent, steamAccount = action.account)
     is Action.Server -> when (val e = action.event) {
         is ServerEvent.Ready -> s.copy(assistant = e.assistant, model = e.model)

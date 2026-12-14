@@ -201,6 +201,16 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     o.put("update", m.updateAvailable)
     o.put("mic", m.listening && m.micOn)
     o.put("linked", ui.link == LinkStatus.OPEN || m.brainOnPhone)
+    // Sin el PC (en la calle): de cuándo es lo guardado de cada cosa y cuánto espera a mandarse.
+    val pc = ui.link == LinkStatus.OPEN
+    o.put("pcLink", pc)
+    o.put("queued", ui.queued)
+    o.put(
+        "savedAgo",
+        JSONObject().apply {
+            if (!pc) for ((type, at) in ui.savedAt) put(type, com.asistente.personal.ui.timeAgo(at / 1000.0, m.wallMs))
+        },
+    )
     o.put("sheet", nav.showMore)
     o.put("railInset", nav.railInset.toDouble())
     o.put("safe", JSONArray().apply { nav.safe.forEach { put(it.toDouble()) } })

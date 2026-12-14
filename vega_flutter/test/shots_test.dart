@@ -46,6 +46,7 @@ Map<String, dynamic> _base({bool night = false}) => {
   'canAct': true,
   'mic': true,
   'linked': true,
+  'pcLink': true,
   'timer': '',
   'link': '',
   'notes': 3,
@@ -518,6 +519,15 @@ void main() {
 
   testWidgets('ambiente: gastos', (t) => shot(t, 'F_amb_gastos', amb, page: 'gastos'));
   testWidgets('ambiente: moodle', (t) => shot(t, 'F_amb_moodle', amb, page: 'moodle'));
+  // En la calle, sin el PC: lo guardado con su hora y lo apuntado esperando.
+  final calle = {
+    ...amb,
+    'pcLink': false,
+    'queued': 2,
+    'savedAgo': {'expenses': 'hace 3 h', 'tasks': 'hace 3 h', 'notifications': 'hace 3 h'},
+  };
+  testWidgets('sin PC: gastos', (t) => shot(t, 'F_calle_gastos', calle, page: 'gastos'));
+  testWidgets('sin PC: moodle', (t) => shot(t, 'F_calle_moodle', calle, page: 'moodle'));
   testWidgets('ambiente: ajustes', (t) => shot(t, 'F_amb_ajustes', amb, sheet: true));
   testWidgets(
     'ambiente: estudio en marcha',

@@ -62,6 +62,7 @@ class _MoodlePageState extends State<MoodlePage> {
       link: link,
       title: 'Moodle',
       subtitle: tasks == null ? null : '$pending por entregar${overdue > 0 ? ' · $overdue vencida${overdue == 1 ? '' : 's'}' : ''}',
+      offline: offlineNote(link.state, 'tasks', queue: true),
       body: (context, p) => Flex(
         direction: tall(context) ? Axis.vertical : Axis.horizontal,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,7 +104,7 @@ class _MoodlePageState extends State<MoodlePage> {
           Expanded(
             flex: 64,
             child: tasks == null
-                ? _Empty(p: p, loading: link.state.b('linked'))
+                ? _Empty(p: p, loading: link.state.b('pcLink'))
                 : tasks.isEmpty
                 ? _Empty(p: p, loading: false, none: true)
                 : _List(
@@ -111,7 +112,7 @@ class _MoodlePageState extends State<MoodlePage> {
                     tasks: tasks,
                     only: only,
                     done: done,
-                    linked: link.state.b('linked'),
+                    linked: true,
                     onDone: (uid) {
                       setState(() => done.add(uid));
                       link.act('taskDone', uid);

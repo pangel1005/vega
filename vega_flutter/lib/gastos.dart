@@ -82,6 +82,7 @@ class _GastosPageState extends State<GastosPage> {
       link: link,
       title: 'Gastos',
       subtitle: month.isEmpty ? null : _cap(month),
+      offline: offlineNote(link.state, 'expenses', queue: true),
       body: (context, p) => tall(context)
           // En vertical no caben lado a lado: un segmentado arriba, como en las apps de iOS, elige qué se ve.
           ? Column(
@@ -150,8 +151,9 @@ class _NewExpenseState extends State<_NewExpense> {
     final cats = (s.o('expenses') ?? const J({})).strings('categories');
     final cat = category ?? (cats.isEmpty ? 'otros' : cats.first);
     final amount = double.tryParse(typed) ?? 0;
-    final linked = s.b('linked');
-    final ready = linked && amount > 0;
+    // Sin el PC también se apunta: queda en el teléfono y se manda al volver.
+    final linked = s.b('pcLink');
+    final ready = amount > 0;
     final accent = categoryColor(cat, p);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 14, 14),
@@ -246,7 +248,7 @@ class _NewExpenseState extends State<_NewExpense> {
                   alignment: Alignment.center,
                   decoration: ShapeDecoration(color: ready ? accent : p.fill, shape: const StadiumBorder()),
                   child: Text(
-                    linked ? 'Apuntar' : 'Sin PC',
+                    linked ? 'Apuntar' : 'Guardar',
                     style: t(16, ready ? const Color(0xFFFFFFFF) : p.label3, weight: FontWeight.w600),
                   ),
                 ),
@@ -321,7 +323,8 @@ class _Month extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = link.state;
     final e = s.o('expenses') ?? const J({});
-    final linked = s.b('linked');
+    // Confirmar o borrar necesita el PC (y lo apuntado sin él aún no tiene número: id negativo).
+    final linked = s.b('pcLink');
     final by = e.list('byCategory');
     final total = by.fold<double>(0, (a, c) => a + c.d('amount'));
     final pending = e.list('pending');

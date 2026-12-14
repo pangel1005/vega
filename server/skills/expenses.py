@@ -194,14 +194,30 @@ class ExpenseBook:
         source: str = "telefono",
         pending: bool = False,
         ref: str | None = None,
+        at: datetime | None = None,
     ) -> int:
         category = category if category in CATEGORIES else "otros"
-        when = self._now().isoformat(timespec="seconds")
+        when = (at or self._now()).isoformat(timespec="seconds")
         return self._db.execute(  # un INSERT devuelve el id nuevo
             "INSERT INTO expenses (amount, category, note, at, source, pending, ref)"
             " VALUES (?, ?, ?, ?, ?, ?, ?)",
             (round(amount, 2), category, note.strip()[:80], when, source, int(pending), ref),
         )
+
+    def add_from_phone(
+        self, amount: float, category: str, note: str = "", at: float | None = None, ref: str | None = None
+    ) -> int | None:
+        """Un gasto apuntado en el teléfono. Si se apuntó sin conexión trae su hora (que no puede ser futura
+        ni de hace más de 60 días) y su marca: con una marca ya vista no se apunta otra vez (da None)."""
+        if ref is not None and self._db.query("SELECT 1 FROM expenses WHERE ref = ?", (ref,)):
+            return None
+        when = None
+        if at is not None:
+            now = self._now()
+            when = datetime.fromtimestamp(at, tz=now.tzinfo) if now.tzinfo else datetime.fromtimestamp(at)
+            if when > now or (now - when).days > 60:
+                when = None
+        return self.add(amount, category, note, "telefono", ref=ref, at=when)
 
     def from_bank(self, text: str, ref: str) -> Expense | None:
         """Una notificación del banco: si es un consumo nuevo, queda pendiente de confirmar.

@@ -539,9 +539,17 @@ object Protocol {
             .put("focus_min", focusMin).put("break_min", breakMin).toString()
 
     /** Los gastos: `action` es get, add (importe y categoría), confirm (uno del banco, por su `id`) o delete. */
-    fun expenses(action: String, amount: Double = 0.0, category: String = "otros", id: Int? = null): String =
+    fun expenses(
+        action: String, amount: Double = 0.0, category: String = "otros", id: Int? = null,
+        /** Apuntado sin enlace: cuándo (segundos desde 1970) y una marca para que el PC no lo apunte dos veces. */
+        at: Long? = null, ref: String? = null,
+    ): String =
         JSONObject().put("type", "expenses").put("action", action).put("amount", amount).put("category", category)
-            .apply { if (id != null) put("id", id) }.toString()
+            .apply {
+                if (id != null) put("id", id)
+                if (at != null) put("at", at)
+                if (ref != null) put("ref", ref)
+            }.toString()
 
     /** Reproducir uno de tus clips en el PC. */
     fun clip(id: String): String = JSONObject().put("type", "clip").put("id", id).toString()

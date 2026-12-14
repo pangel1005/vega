@@ -475,13 +475,22 @@ class Hub:
         self._expenses_sent = event
         await self.broadcast("phone", event)
 
-    async def expenses(self, action: str, amount: float = 0, category: str = "otros", note: str = "",
-                       expense_id: int | None = None) -> None:  # fmt: skip
-        """Lo que pide la pantalla «Gastos» del teléfono."""
+    async def expenses(
+        self,
+        action: str,
+        amount: float = 0,
+        category: str = "otros",
+        note: str = "",
+        expense_id: int | None = None,
+        at: float | None = None,
+        ref: str | None = None,
+    ) -> None:
+        """Lo que pide la pantalla «Gastos» del teléfono. Lo apuntado sin conexión llega con su hora (`at`) y
+        una marca (`ref`): si esa marca ya está, no se apunta otra vez."""
         book = self._expenses
         if book is not None:
             if action == "add" and amount > 0:
-                await asyncio.to_thread(book.add, amount, category, note, "telefono")
+                await asyncio.to_thread(book.add_from_phone, amount, category, note, at, ref)
             elif action == "confirm" and expense_id is not None:
                 await asyncio.to_thread(
                     book.confirm, expense_id, category if category in CATEGORIES else None

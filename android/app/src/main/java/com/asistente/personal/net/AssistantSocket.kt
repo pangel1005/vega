@@ -36,6 +36,8 @@ class AssistantSocket(
     private val token: () -> String,
     private val onEvent: (ServerEvent) -> Unit,
     private val onStatus: (LinkStatus, Long?) -> Unit,
+    /** Cada mensaje tal como llega (hilo de red): para guardar lo que sirve sin enlace. */
+    private val onRaw: (String) -> Unit = {},
     /** Voz que llega del PC (PCM16). Se llama desde el hilo de red, no desde el principal. */
     private val onAudio: (ByteArray) -> Unit = {},
     /** Frecuencia (Hz) de la próxima frase de voz. También desde el hilo de red. */
@@ -80,6 +82,7 @@ class AssistantSocket(
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             val event = Protocol.parse(text) ?: return
+            if (webSocket === ws) onRaw(text)
             // La frecuencia de la voz se fija aquí mismo (hilo de red), antes de que llegue su audio
             // binario: si esperara al hilo principal, la frase podría sonar a la velocidad anterior.
             if (event is ServerEvent.Audio && webSocket === ws) onAudioRate(event.rate)

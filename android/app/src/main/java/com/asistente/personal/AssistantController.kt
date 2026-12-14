@@ -228,9 +228,42 @@ class AssistantController(context: Context) {
         if (ui.link == LinkStatus.OPEN) socket.send(Protocol.study(action, course, focusMin, breakMin))
     }
 
-    /** Los gastos: «add» (importe y categoría), «confirm» o «delete» (por `id`). Los lleva el PC. */
+    /**
+     * Los gastos: «add» (importe y categoría), «confirm» o «delete» (por `id`). Los lleva el PC; sin enlace (en la calle),
+     * lo apuntado se guarda con su hora y se manda al volver.
+     */
     fun expenses(action: String, amount: Double, category: String, id: Int?) {
-        if (ui.link == LinkStatus.OPEN) socket.send(Protocol.expenses(action, amount, category, id))
+        if (ui.link == LinkStatus.OPEN) {
+            socket.send(Protocol.expenses(action, amount, category, id))
+        } else if (action == "add" && amount > 0) {
+            val at = System.currentTimeMillis() / 1000
+            dispatch(Action.ExpenseOffline(amount, category, at))
+            later(Protocol.expenses("add", amount, category, at = at, ref = "tel:" + java.util.UUID.randomUUID()))
+        }
+    }
+
+    /** Lo que sale de cada tipo y se guarda para verlo sin enlace. */
+    private val offline = com.asistente.personal.state.OfflineStore(appContext.filesDir)
+
+    /** Algo hecho sin enlace: a la cola, para mandarlo al PC cuando vuelva. */
+    private fun later(raw: String) = dispatch(Action.Queued(offline.enqueue(raw)))
+
+    /** Al volver el PC: manda lo que esperaba, en orden (lo que no salga se queda para la próxima). */
+    private fun sendQueued() {
+        val list = offline.pending()
+        if (list.isEmpty()) return
+        val sent = list.takeWhile { socket.send(it) }.size
+        dispatch(Action.Queued(offline.drop(sent)))
+    }
+
+    /** Al abrir la app: lo último que llegó del PC (para verlo aunque no haya enlace) y lo que espera en la cola. */
+    private fun restoreOffline() {
+        for ((type, saved) in offline.saved()) {
+            val event = Protocol.parse(saved.first) ?: continue
+            dispatch(Action.Server(event))
+            dispatch(Action.Saved(type, saved.second))
+        }
+        dispatch(Action.Queued(offline.pending().size))
     }
 
     /** Enciende la llama del gimnasio de un día (hoy si `day` es null). */
@@ -244,12 +277,13 @@ class AssistantController(context: Context) {
         val d = day ?: today
         dispatch(Action.StreakDay(d, on, d == today))
         if (ui.link == LinkStatus.OPEN) socket.send(Protocol.streak(if (on) "light" else "out", day))
+        else later(Protocol.streak(if (on) "light" else "out", d)) // con su día: puede mandarse mañana
     }
 
     /** Marca una entrega de Moodle como hecha: desaparece del tablero y el PC anula sus avisos. */
     fun taskDone(uid: String) {
         dispatch(Action.TaskDone(uid))
-        if (ui.link == LinkStatus.OPEN) socket.send(Protocol.tasks("done", uid))
+        if (ui.link == LinkStatus.OPEN) socket.send(Protocol.tasks("done", uid)) else later(Protocol.tasks("done", uid))
     }
 
     fun deskPause(paused: Boolean) {
@@ -677,8 +711,17 @@ class AssistantController(context: Context) {
         },
         onAudio = { pcm -> if (!dropPcAudio) player.enqueue(pcm, audioRate) },
         onAudioRate = { audioRate = it },
+        onRaw = { raw ->
+            val type = com.asistente.personal.state.OfflineStore.typeOf(raw)
+            if (type != null && type in com.asistente.personal.state.OfflineStore.KEPT) {
+                val at = System.currentTimeMillis()
+                offline.save(type, raw, at)
+                mainThread.post { dispatch(Action.Saved(type, at)) }
+            }
+        },
         onStatus = { status, retry ->
             dispatch(Action.Link(status, retry))
+            if (status == LinkStatus.OPEN) sendQueued()
             syncMic()
             // El PC debe saber dónde piensa Vega cada vez que se conecta (p. ej. tras reiniciarse).
             if (status == LinkStatus.OPEN && brainOnPhone) socket.send(brainMessage())
@@ -686,6 +729,11 @@ class AssistantController(context: Context) {
             if (status == LinkStatus.OPEN) watchUpdates() else updateJob?.cancel()
         },
     )
+
+    // Lo último del PC y la cola, leídos del teléfono antes de que conecte (o si no conecta: en la calle).
+    init {
+        restoreOffline()
+    }
 
     private val mic = Microphone(onDied = { mainThread.post { micDied() } }) { pcm, length, level ->
         // Mientras Vega habla no se manda el micrófono: así no se escucha a sí misma.

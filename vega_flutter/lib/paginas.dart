@@ -256,11 +256,12 @@ class _AvisosPageState extends State<AvisosPage> {
       final s = link.state;
       final groups = s.list('noteGroups');
       final n = groups.fold<int>(0, (a, g) => a + g.list('notes').length);
-      final linked = s.b('linked');
+      final linked = s.b('pcLink');
       return AppPage(
         link: link,
         title: 'Avisos',
         subtitle: n == 0 ? '' : '$n ${n == 1 ? 'aviso' : 'avisos'} · ${groups.length} ${groups.length == 1 ? 'app' : 'apps'}',
+        offline: offlineNote(s, 'notifications'),
         trailing: n > 0 && linked
             ? Pill(text: armed ? '¿Borrar los $n?' : 'Borrar todos', color: armed ? Ios.dark.red : _card2, onTap: _clear)
             : null,
@@ -1396,7 +1397,7 @@ class _MesaPageState extends State<MesaPage> {
     body: (context, p) {
       final s = link.state;
       final desk = s.o('desk');
-      final linked = s.b('linked');
+      final linked = s.b('pcLink');
       final cam = s.o('camera') ?? const J({});
       Widget empty(String text) => Center(
         child: Text(text, textAlign: TextAlign.center, style: t(15, p.label2)),
@@ -1870,7 +1871,7 @@ class _EstudioPageState extends State<EstudioPage> {
   }
 
   Widget _start(J st, Ios p) {
-    final linked = link.state.b('linked');
+    final linked = link.state.b('pcLink');
     final courses = [...st.strings('courses'), 'Sin materia'];
     final chosen = course.isEmpty ? 'Sin materia' : course;
     return Column(
@@ -2155,7 +2156,7 @@ class GimnasioPage extends StatelessWidget {
       final s = link.state;
       final st = s.o('streak');
       final lit = st?.b('today') ?? false;
-      final canAct = s.b('linked');
+      // La llama se enciende también sin el PC: se guarda y se manda al volver.
       final count = st?.i('count') ?? 0;
       final heat = lit ? 1.0 : (st?.d('heat') ?? 0);
       final warn = !lit && (st?.b('alive') ?? false) && st?.i('restLeft') == 0;
@@ -2182,7 +2183,7 @@ class GimnasioPage extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Press(
-                      onTap: !lit && canAct ? () => link.act('streakLight') : null,
+                      onTap: !lit ? () => link.act('streakLight') : null,
                       scale: .92,
                       child: TweenAnimationBuilder<double>(
                         tween: Tween(end: heat),
@@ -2209,11 +2210,7 @@ class GimnasioPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    lit
-                        ? '¡Encendida hoy!'
-                        : canAct
-                        ? 'Toca la llama al volver del gimnasio'
-                        : 'Sin conexión con el PC',
+                    lit ? '¡Encendida hoy!' : 'Toca la llama al volver del gimnasio',
                     style: t(15, lit ? p.orange : p.label2, weight: FontWeight.w600),
                   ),
                 ],
@@ -2257,7 +2254,7 @@ class GimnasioPage extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (lit && canAct) ...[
+                      if (lit) ...[
                         const SizedBox(width: 6),
                         Press(
                           onTap: () => link.act('streakOut'),
@@ -2287,7 +2284,7 @@ class GimnasioPage extends StatelessWidget {
                               final isToday = day == today;
                               final future = day.isAfter(today);
                               return Press(
-                                onTap: future || !canAct ? null : () => link.act(isOn ? 'streakOut' : 'streakLight', iso),
+                                onTap: future ? null : () => link.act(isOn ? 'streakOut' : 'streakLight', iso),
                                 child: Column(
                                   children: [
                                     Container(

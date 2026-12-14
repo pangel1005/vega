@@ -7,6 +7,8 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'link.dart';
+
 /// Los colores del sistema de iOS, de día o de noche.
 class Ios {
   const Ios._(this.night);
@@ -387,4 +389,16 @@ class RoundIcon extends StatelessWidget {
 bool tall(BuildContext context) {
   final s = MediaQuery.sizeOf(context);
   return s.height > s.width;
+}
+
+/// Sin el PC (en la calle): de cuándo es lo guardado de `kind` (tasks, expenses, streak, notifications) y lo que espera a
+/// mandarse; vacío con el PC conectado.
+String offlineNote(J s, String kind, {bool queue = false}) {
+  if (s.b('pcLink')) return '';
+  final ago = s.o('savedAgo')?.s(kind) ?? '';
+  final n = s.i('queued');
+  return [
+    ago.isEmpty ? 'sin PC' : 'sin PC · guardado ${ago.startsWith('hace') || ago == 'ahora' ? ago : 'el $ago'}',
+    if (queue && n > 0) '$n por mandar',
+  ].join(' · ');
 }

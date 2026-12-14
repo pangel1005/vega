@@ -9,8 +9,11 @@ import 'link.dart';
 
 /// Una pantalla de app: fondo agrupado, cabecera y el cuerpo.
 class AppPage extends StatelessWidget {
-  const AppPage({super.key, required this.link, required this.title, this.subtitle, this.trailing, required this.body});
+  const AppPage({super.key, required this.link, required this.title, this.subtitle, this.trailing, this.offline, required this.body});
   final Link link;
+
+  /// Sin el PC: de cuándo es lo que se ve (una línea gris bajo la cabecera); vacío o null con el PC.
+  final String? offline;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -117,6 +120,24 @@ class AppPage extends StatelessWidget {
                             ?trailing,
                           ],
                         ),
+                      ),
+                    ),
+                  if (offline != null && offline!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        children: [
+                          Icon(CupertinoIcons.wifi_slash, size: 14, color: p.label2),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${offline![0].toUpperCase()}${offline!.substring(1)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t(13, p.label2, weight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   const SizedBox(height: 10),

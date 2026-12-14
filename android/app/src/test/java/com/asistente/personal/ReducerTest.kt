@@ -124,6 +124,8 @@ class ReducerTest {
         s = reduce(s, Action.Server(ServerEvent.Notifications(listOf(note(1))))) // se descartó en el PC
         assertEquals(emptySet<Long>(), s.freshNotes)
         s = reduce(s, Action.Link(LinkStatus.RECONNECTING))
-        assertEquals(emptyList<com.asistente.personal.net.PcNote>(), s.pcNotes)
+        // Sin enlace se quedan (guardados, para verlos en la calle), pero ya no son «nuevos».
+        assertEquals(listOf(note(1)), s.pcNotes)
+        assertEquals(emptySet<Long>(), s.freshNotes)
     }
 }
