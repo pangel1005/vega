@@ -34,10 +34,11 @@ class AppPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    height: 48,
-                    child: LayoutBuilder(
-                      builder: (context, box) => Row(
+                  // En vertical, como iOS: arriba «atrás» y el botón de la derecha; debajo, el título grande.
+                  if (tall(context)) ...[
+                    SizedBox(
+                      height: 44,
+                      child: Row(
                         children: [
                           RoundIcon(
                             p: p,
@@ -46,46 +47,78 @@ class AppPage extends StatelessWidget {
                             onTap: () => Navigator.of(context).maybePop(),
                             label: 'Atrás',
                           ),
-                          const SizedBox(width: 14),
-                          // El título no pasa del centro: ahí arriba está la isla de Vega.
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: (box.maxWidth / 2 - 186).clamp(120, 2000)),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // El título entero (solo se corta si no cabe ni solo); el subtítulo, con lo que sobre.
-                                ConstrainedBox(
-                                  constraints: BoxConstraints(maxWidth: (box.maxWidth / 2 - 186).clamp(120, 2000)),
-                                  child: Text(
-                                    title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: t(30, p.label, weight: FontWeight.w700),
-                                  ),
-                                ),
-                                if (subtitle != null && subtitle!.isNotEmpty) ...[
-                                  const SizedBox(width: 12),
-                                  Flexible(
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Text(
-                                        subtitle!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: t(15, p.label2, weight: FontWeight.w500),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
                           const Spacer(),
                           ?trailing,
                         ],
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t(32, p.label, weight: FontWeight.w700),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty)
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t(15, p.label2, weight: FontWeight.w500),
+                      ),
+                  ] else
+                    SizedBox(
+                      height: 48,
+                      child: LayoutBuilder(
+                        builder: (context, box) => Row(
+                          children: [
+                            RoundIcon(
+                              p: p,
+                              icon: CupertinoIcons.chevron_back,
+                              iconSize: 20,
+                              onTap: () => Navigator.of(context).maybePop(),
+                              label: 'Atrás',
+                            ),
+                            const SizedBox(width: 14),
+                            // El título no pasa del centro: ahí arriba está la isla de Vega.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: (box.maxWidth / 2 - 186).clamp(120, 2000)),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // El título entero (solo se corta si no cabe ni solo); el subtítulo, con lo que sobre.
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(maxWidth: (box.maxWidth / 2 - 186).clamp(120, 2000)),
+                                    child: Text(
+                                      title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t(30, p.label, weight: FontWeight.w700),
+                                    ),
+                                  ),
+                                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                                    const SizedBox(width: 12),
+                                    Flexible(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Text(
+                                          subtitle!,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: t(15, p.label2, weight: FontWeight.w500),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const Spacer(),
+                            ?trailing,
+                          ],
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 10),
                   Expanded(child: body(context, p)),
                 ],

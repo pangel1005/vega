@@ -14,6 +14,9 @@ class Settings extends StatelessWidget {
   const Settings({super.key, required this.link});
   final Link link;
 
+  /// La pestaña de la hoja en vertical (se recuerda al volver a abrirla).
+  static final _tab = ValueNotifier<int>(0);
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -27,7 +30,7 @@ class Settings extends StatelessWidget {
           child: ColoredBox(
             color: p.grouped,
             child: Padding(
-              padding: EdgeInsets.only(left: inset.left, right: inset.right + s.d('railInset')),
+              padding: EdgeInsets.only(left: inset.left, right: inset.right + s.d('railInset'), top: tall(context) ? inset.top + 6 : 0),
               child: Column(
                 children: [
                   // La cabecera de las hojas de iOS 26: cerrar en un círculo de cristal, el título y «hecho» en azul.
@@ -60,21 +63,41 @@ class Settings extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          flex: 56,
-                          child: _Buttons(link: link, p: p),
+                  // En vertical, un segmentado elige entre los ajustes y los botones del PC (no caben lado a lado).
+                  if (tall(context))
+                    Expanded(
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _tab,
+                        builder: (context, tab, _) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                              child: _segmented(p, const ['Ajustes', 'Botones del PC'], tab, (i) => _tab.value = i),
+                            ),
+                            Expanded(
+                              child: tab == 0 ? _List(link: link, p: p) : _Buttons(link: link, p: p),
+                            ),
+                          ],
                         ),
-                        Expanded(
-                          flex: 44,
-                          child: _List(link: link, p: p),
-                        ),
-                      ],
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            flex: 56,
+                            child: _Buttons(link: link, p: p),
+                          ),
+                          Expanded(
+                            flex: 44,
+                            child: _List(link: link, p: p),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

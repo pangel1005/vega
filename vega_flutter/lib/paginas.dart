@@ -101,7 +101,7 @@ class _TopBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: (box.maxWidth / 2 - 210).clamp(100, 2000)),
+            constraints: BoxConstraints(maxWidth: tall(context) ? box.maxWidth - 130 : (box.maxWidth / 2 - 210).clamp(100, 2000)),
             child: Text(
               label,
               maxLines: 1,
@@ -284,6 +284,24 @@ class _AvisosPageState extends State<AvisosPage> {
               ),
             );
           }
+          // En vertical, una sola lista con un apartado por app (como el centro de notificaciones del iPhone).
+          if (tall(context)) {
+            return ListView(
+              padding: const EdgeInsets.only(top: 6),
+              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+              children: [
+                for (final g in groups) ...[
+                  _AppHeader(link: link, g: g, p: p),
+                  for (final n in g.list('notes'))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _NoteCard(link: link, n: n, p: p, linked: linked),
+                    ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            );
+          }
           // Hasta tres columnas reparten el ancho; con más, cada una mide lo mismo y se desliza de lado.
           Widget column(J g) => _AppColumn(link: link, g: g, p: p, linked: linked);
           if (groups.length <= 3) {
@@ -316,22 +334,11 @@ class _AppColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = g.s('app');
     final notes = g.list('notes');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 6, 8),
-          child: Row(
-            children: [
-              AppBadge(app: app, image: link.image(g.m['icon'] as String?), color: appColor(app, p)),
-              const SizedBox(width: 9),
-              Expanded(child: caps(app, p)),
-              Text('${notes.length}', style: t(15, p.label2, weight: FontWeight.w600)),
-            ],
-          ),
-        ),
+        _AppHeader(link: link, g: g, p: p),
         Expanded(
           child: ListView.separated(
             padding: EdgeInsets.zero,
@@ -342,6 +349,30 @@ class _AppColumn extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// El nombre de la app con su icono y cuántos avisos tiene.
+class _AppHeader extends StatelessWidget {
+  const _AppHeader({required this.link, required this.g, required this.p});
+  final Link link;
+  final J g;
+  final Ios p;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = g.s('app');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 6, 8),
+      child: Row(
+        children: [
+          AppBadge(app: app, image: link.image(g.m['icon'] as String?), color: appColor(app, p)),
+          const SizedBox(width: 9),
+          Expanded(child: caps(app, p)),
+          Text('${g.list('notes').length}', style: t(15, p.label2, weight: FontWeight.w600)),
+        ],
+      ),
     );
   }
 }
@@ -521,104 +552,114 @@ class _MusicaPageState extends State<MusicaPage> {
         ),
         body: LayoutBuilder(
           builder: (context, box) {
-            final side = math.min(box.maxHeight, box.maxWidth * .42);
+            // En vertical, como «Ahora suena» del iPhone: la portada arriba y lo demás debajo (con la letra, solo la letra).
+            final portrait = box.maxHeight > box.maxWidth;
+            final side = portrait ? math.min(box.maxWidth, box.maxHeight * .5) : math.min(box.maxHeight, box.maxWidth * .42);
+            // La portada, grande, con la sombra de su color.
+            final cover = AnimatedScale(
+              scale: playing ? 1 : .9,
+              duration: const Duration(milliseconds: 600),
+              curve: spring,
+              child: Container(
+                width: side,
+                height: side,
+                clipBehavior: Clip.antiAlias,
+                decoration: ShapeDecoration(
+                  color: accent,
+                  shape: squircle(side * .07),
+                  shadows: [BoxShadow(color: accent.withValues(alpha: .45), blurRadius: 40, offset: const Offset(0, 14))],
+                ),
+                child: _img(
+                  link.image(m.m['art'] as String?),
+                  (img) => Image(image: img, fit: BoxFit.cover, gaplessPlayback: true),
+                  Icon(CupertinoIcons.music_note_2, size: side * .4, color: const Color(0xCCFFFFFF)),
+                ),
+              ),
+            );
+            final panel = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: showLyrics
+                        ? _lyrics(lyrics, pos, accent)
+                        : Column(
+                            key: const ValueKey('info'),
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                m.s('title'),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: t(28, p.label, weight: FontWeight.w700, height: 32),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                m.s('artist'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t(20, p.label2, weight: FontWeight.w500),
+                              ),
+                              if (more.s('album').isNotEmpty)
+                                Text(more.s('album'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(15, p.label3)),
+                            ],
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _Scrubber(
+                  f: dur > 0 ? (pos / dur).clamp(0, 1) : 0,
+                  dragging: scrub != null,
+                  onDrag: dur > 0 ? (f) => setState(() => scrub = f) : null,
+                  onEnd: () {
+                    final f = scrub;
+                    if (f == null) return;
+                    link.act('seek', f * dur);
+                    setState(() {
+                      held = (f * dur, DateTime.now());
+                      scrub = null;
+                    });
+                  },
+                ),
+                Row(
+                  children: [
+                    Text(_mmss(pos), style: t(13, p.label2, weight: FontWeight.w500)),
+                    const Spacer(),
+                    Text(dur > 0 ? '−${_mmss(dur - pos)}' : '', style: t(13, p.label2, weight: FontWeight.w500)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _Glyph(icon: CupertinoIcons.backward_fill, size: 34, onTap: () => link.act('media', 'previous')),
+                    const SizedBox(width: 44),
+                    _Glyph(
+                      icon: playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                      size: 46,
+                      onTap: () => link.act('media', 'play_pause'),
+                    ),
+                    const SizedBox(width: 44),
+                    _Glyph(icon: CupertinoIcons.forward_fill, size: 34, onTap: () => link.act('media', 'next')),
+                  ],
+                ),
+              ],
+            );
+            if (portrait) {
+              return Column(
+                children: [
+                  if (!showLyrics) ...[Center(child: cover), const SizedBox(height: 28)],
+                  Expanded(child: panel),
+                ],
+              );
+            }
             return Row(
               children: [
-                // La portada, grande, con la sombra de su color.
-                AnimatedScale(
-                  scale: playing ? 1 : .9,
-                  duration: const Duration(milliseconds: 600),
-                  curve: spring,
-                  child: Container(
-                    width: side,
-                    height: side,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: ShapeDecoration(
-                      color: accent,
-                      shape: squircle(side * .07),
-                      shadows: [BoxShadow(color: accent.withValues(alpha: .45), blurRadius: 40, offset: const Offset(0, 14))],
-                    ),
-                    child: _img(
-                      link.image(m.m['art'] as String?),
-                      (img) => Image(image: img, fit: BoxFit.cover, gaplessPlayback: true),
-                      Icon(CupertinoIcons.music_note_2, size: side * .4, color: const Color(0xCCFFFFFF)),
-                    ),
-                  ),
-                ),
+                cover,
                 const SizedBox(width: 28),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: showLyrics
-                              ? _lyrics(lyrics, pos, accent)
-                              : Column(
-                                  key: const ValueKey('info'),
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      m.s('title'),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: t(28, p.label, weight: FontWeight.w700, height: 32),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      m.s('artist'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: t(20, p.label2, weight: FontWeight.w500),
-                                    ),
-                                    if (more.s('album').isNotEmpty)
-                                      Text(more.s('album'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(15, p.label3)),
-                                  ],
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _Scrubber(
-                        f: dur > 0 ? (pos / dur).clamp(0, 1) : 0,
-                        dragging: scrub != null,
-                        onDrag: dur > 0 ? (f) => setState(() => scrub = f) : null,
-                        onEnd: () {
-                          final f = scrub;
-                          if (f == null) return;
-                          link.act('seek', f * dur);
-                          setState(() {
-                            held = (f * dur, DateTime.now());
-                            scrub = null;
-                          });
-                        },
-                      ),
-                      Row(
-                        children: [
-                          Text(_mmss(pos), style: t(13, p.label2, weight: FontWeight.w500)),
-                          const Spacer(),
-                          Text(dur > 0 ? '−${_mmss(dur - pos)}' : '', style: t(13, p.label2, weight: FontWeight.w500)),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _Glyph(icon: CupertinoIcons.backward_fill, size: 34, onTap: () => link.act('media', 'previous')),
-                          const SizedBox(width: 44),
-                          _Glyph(
-                            icon: playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
-                            size: 46,
-                            onTap: () => link.act('media', 'play_pause'),
-                          ),
-                          const SizedBox(width: 44),
-                          _Glyph(icon: CupertinoIcons.forward_fill, size: 34, onTap: () => link.act('media', 'next')),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                Expanded(child: panel),
               ],
             );
           },
@@ -810,94 +851,135 @@ class _JuegoPageState extends State<JuegoPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 250,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AspectRatio(
-                          aspectRatio: 2.14,
-                          child: Container(
-                            clipBehavior: Clip.antiAlias,
-                            decoration: ShapeDecoration(
-                              color: accent,
-                              shape: squircle(18),
-                              shadows: [BoxShadow(color: accent.withValues(alpha: .4), blurRadius: 30, offset: const Offset(0, 10))],
-                            ),
-                            child: _img(
-                              link.image(g.m['art'] as String?),
-                              (img) => Image(image: img, fit: BoxFit.cover, gaplessPlayback: true),
-                              const Icon(CupertinoIcons.game_controller_solid, size: 44, color: Color(0xCCFFFFFF)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        caps('En esta sesión', p, color: p.label3),
-                        Text(
-                          g.s('session'),
-                          maxLines: 1,
-                          style: t(
-                            50,
-                            accent,
-                            weight: FontWeight.w700,
-                            height: 54,
-                          ).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()]),
-                        ),
-                        if (totals.isNotEmpty) Text(totals, maxLines: 2, style: t(14, p.label2)),
-                      ],
+              child: Builder(
+                builder: (context) {
+                  final art = AspectRatio(
+                    aspectRatio: 2.14,
+                    child: Container(
+                      clipBehavior: Clip.antiAlias,
+                      decoration: ShapeDecoration(
+                        color: accent,
+                        shape: squircle(18),
+                        shadows: [BoxShadow(color: accent.withValues(alpha: .4), blurRadius: 30, offset: const Offset(0, 10))],
+                      ),
+                      child: _img(
+                        link.image(g.m['art'] as String?),
+                        (img) => Image(image: img, fit: BoxFit.cover, gaplessPlayback: true),
+                        const Icon(CupertinoIcons.game_controller_solid, size: 44, color: Color(0xCCFFFFFF)),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 26),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          g.s('name'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t(28, p.label, weight: FontWeight.w700),
+                  );
+                  final left = Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      art,
+                      const SizedBox(height: 14),
+                      caps('En esta sesión', p, color: p.label3),
+                      Text(
+                        g.s('session'),
+                        maxLines: 1,
+                        style: t(
+                          50,
+                          accent,
+                          weight: FontWeight.w700,
+                          height: 54,
+                        ).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                      ),
+                      if (totals.isNotEmpty) Text(totals, maxLines: 2, style: t(14, p.label2)),
+                    ],
+                  );
+                  final right = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        g.s('name'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t(28, p.label, weight: FontWeight.w700),
+                      ),
+                      if (by.isNotEmpty) Text(by, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(15, p.label2)),
+                      const SizedBox(height: 10),
+                      if (sections.length > 1)
+                        CupertinoSlidingSegmentedControl<String>(
+                          groupValue: shown,
+                          backgroundColor: p.fill,
+                          thumbColor: const Color(0xFF636366),
+                          onValueChanged: (v) => setState(() => chosen = v),
+                          children: {
+                            for (final e in sections.entries)
+                              e.key: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 5),
+                                child: Text(e.value, style: t(14, p.label, weight: e.key == shown ? FontWeight.w600 : FontWeight.w500)),
+                              ),
+                          },
                         ),
-                        if (by.isNotEmpty) Text(by, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(15, p.label2)),
-                        const SizedBox(height: 10),
-                        if (sections.length > 1)
-                          CupertinoSlidingSegmentedControl<String>(
-                            groupValue: shown,
-                            backgroundColor: p.fill,
-                            thumbColor: const Color(0xFF636366),
-                            onValueChanged: (v) => setState(() => chosen = v),
-                            children: {
-                              for (final e in sections.entries)
-                                e.key: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 5),
-                                  child: Text(e.value, style: t(14, p.label, weight: e.key == shown ? FontWeight.w600 : FontWeight.w500)),
-                                ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          child: KeyedSubtree(
+                            key: ValueKey(shown),
+                            child: switch (shown) {
+                              'match' => _MatchPart(m: match ?? const J({}), p: p, accent: accent),
+                              'session' => _SessionPart(more: more, p: p, accent: accent),
+                              'people' => _PeoplePart(more: more, p: p, accent: accent),
+                              'ach' => _AchPart(more: more, p: p, accent: accent),
+                              _ => _GamePart(more: more, p: p, accent: accent),
                             },
                           ),
-                        const SizedBox(height: 12),
-                        Expanded(
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 250),
-                            child: KeyedSubtree(
-                              key: ValueKey(shown),
-                              child: switch (shown) {
-                                'match' => _MatchPart(m: match ?? const J({}), p: p, accent: accent),
-                                'session' => _SessionPart(more: more, p: p, accent: accent),
-                                'people' => _PeoplePart(more: more, p: p, accent: accent),
-                                'ach' => _AchPart(more: more, p: p, accent: accent),
-                                _ => _GamePart(more: more, p: p, accent: accent),
-                              },
+                        ),
+                      ),
+                    ],
+                  );
+                  if (!tall(context)) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(width: 250, child: left),
+                        const SizedBox(width: 26),
+                        Expanded(child: right),
+                      ],
+                    );
+                  }
+                  // En vertical: la carátula y el tiempo de la sesión arriba, en una fila; debajo, lo demás.
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          SizedBox(width: 150, child: art),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                caps('En esta sesión', p, color: p.label3),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    g.s('session'),
+                                    maxLines: 1,
+                                    style: t(
+                                      40,
+                                      accent,
+                                      weight: FontWeight.w700,
+                                      height: 44,
+                                    ).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                                  ),
+                                ),
+                                if (totals.isNotEmpty) Text(totals, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(13, p.label2)),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Expanded(child: right),
+                    ],
+                  );
+                },
               ),
             ),
             if (actions.isNotEmpty) ...[
@@ -1319,7 +1401,8 @@ class _MesaPageState extends State<MesaPage> {
       Widget empty(String text) => Center(
         child: Text(text, textAlign: TextAlign.center, style: t(15, p.label2)),
       );
-      return Row(
+      return Flex(
+        direction: tall(context) ? Axis.vertical : Axis.horizontal,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
@@ -1345,7 +1428,7 @@ class _MesaPageState extends State<MesaPage> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox.square(dimension: 12),
           Expanded(
             flex: 100,
             child: Column(
@@ -1687,7 +1770,8 @@ class _EstudioPageState extends State<EstudioPage> {
       return AppPage(
         link: link,
         title: 'Estudio',
-        body: (context, p) => Row(
+        body: (context, p) => Flex(
+          direction: tall(context) ? Axis.vertical : Axis.horizontal,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
@@ -1698,7 +1782,7 @@ class _EstudioPageState extends State<EstudioPage> {
                 child: phase == 'idle' ? _start(st, p) : _timer(st, p, accent, label),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox.square(dimension: 12),
             Expanded(flex: 100, child: _stats(st, p)),
           ],
         ),
@@ -2089,7 +2173,8 @@ class GimnasioPage extends StatelessWidget {
         link,
         background: _Glow(color: lit ? p.orange : p.indigo),
         top: _TopBar(p: p, dot: lit ? p.orange : p.gray, label: 'Racha del gimnasio'),
-        body: Row(
+        body: Flex(
+          direction: tall(context) ? Axis.vertical : Axis.horizontal,
           children: [
             Expanded(
               child: Column(
@@ -2134,7 +2219,7 @@ class GimnasioPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 24),
+            const SizedBox.square(dimension: 24),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

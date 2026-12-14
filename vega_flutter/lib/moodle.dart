@@ -62,7 +62,8 @@ class _MoodlePageState extends State<MoodlePage> {
       link: link,
       title: 'Moodle',
       subtitle: tasks == null ? null : '$pending por entregar${overdue > 0 ? ' · $overdue vencida${overdue == 1 ? '' : 's'}' : ''}',
-      body: (context, p) => Row(
+      body: (context, p) => Flex(
+        direction: tall(context) ? Axis.vertical : Axis.horizontal,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Las listas, como las tarjetas de arriba de Recordatorios.
@@ -98,7 +99,7 @@ class _MoodlePageState extends State<MoodlePage> {
               ],
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox.square(dimension: 16),
           Expanded(
             flex: 64,
             child: tasks == null

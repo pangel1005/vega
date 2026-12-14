@@ -382,6 +382,13 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
     // Con el inicio «Ambiente», dormir también lo dibuja Flutter (la Pompa dormida y la hora en rojo, como el modo noche de
     // StandBy): nada de pantalla de Compose encima ni fundido.
     val flutterSleeps = flutter && !Aspect.panel
+    // En vertical solo sabe estar el inicio «Ambiente» de Flutter (en la mano, fuera de casa); lo demás, en horizontal.
+    // La actividad no se vuelve a crear al girar (configChanges): solo cambia el tamaño.
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    LaunchedEffect(flutterSleeps) {
+        activity?.requestedOrientation = if (flutterSleeps) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
     val fade = if (flutterSleeps) 0f else sleepFade
     var editing by remember { mutableStateOf<String?>(null) }
     val ios = iosFor(m.clock)

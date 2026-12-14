@@ -172,8 +172,15 @@ void main() {
     await _font('packages/cupertino_icons/CupertinoIcons', _pubFile('cupertino_icons', 'assets/CupertinoIcons.ttf'));
   });
 
-  Future<void> shot(WidgetTester tester, String name, Map<String, dynamic> state, {bool sheet = false, String page = ''}) async {
-    tester.view.physicalSize = const Size(1600, 720);
+  Future<void> render(
+    WidgetTester tester,
+    String name,
+    Map<String, dynamic> state, {
+    bool sheet = false,
+    String page = '',
+    Size size = const Size(1600, 720),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final link = Link()..set(state);
@@ -204,10 +211,34 @@ void main() {
     if (sheet) {
       link.set({...state, 'sheet': true});
       await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 70; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
     }
     await tester.pump(const Duration(seconds: 1));
     await expectLater(find.byType(VegaApp), matchesGoldenFile('capturas/$name.png'));
+  }
+
+  Future<void> shot(WidgetTester tester, String name, Map<String, dynamic> state, {bool sheet = false, String page = ''}) async {
+    await render(tester, name, state, sheet: sheet, page: page);
+    // Lo del estilo «Ambiente» (fondo negro) también en vertical, como se ve el teléfono en la mano fuera de casa: 360 × 800,
+    // con el hueco de la cámara arriba y sin la barra de la derecha.
+    final ambiente = (state['settings'] as Map?)?['standby'] == true;
+    if (ambiente) {
+      await tester.pumpWidget(const SizedBox());
+      await render(
+        tester,
+        'V_${name.substring(2)}',
+        {
+          ...state,
+          'safe': [0, 37, 0, 0],
+          'railInset': 0.0,
+        },
+        sheet: sheet,
+        page: page,
+        size: const Size(720, 1600),
+      );
+    }
   }
 
   testWidgets('inicio de día', (t) => shot(t, 'F_inicio_dia', _base()));
@@ -485,6 +516,9 @@ void main() {
     }, page: 'chat'),
   );
 
+  testWidgets('ambiente: gastos', (t) => shot(t, 'F_amb_gastos', amb, page: 'gastos'));
+  testWidgets('ambiente: moodle', (t) => shot(t, 'F_amb_moodle', amb, page: 'moodle'));
+  testWidgets('ambiente: ajustes', (t) => shot(t, 'F_amb_ajustes', amb, sheet: true));
   testWidgets(
     'ambiente: estudio en marcha',
     (t) => shot(t, 'F_pag_estudio', {

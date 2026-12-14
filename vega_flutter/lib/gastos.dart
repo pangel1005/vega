@@ -61,9 +61,18 @@ String typedLabel(String typed) {
   return parts.length > 1 ? '$whole.${parts[1]}' : whole;
 }
 
-class GastosPage extends StatelessWidget {
+class GastosPage extends StatefulWidget {
   const GastosPage({super.key, required this.link});
   final Link link;
+
+  @override
+  State<GastosPage> createState() => _GastosPageState();
+}
+
+class _GastosPageState extends State<GastosPage> {
+  /// En vertical: 0 = apuntar uno, 1 = el mes.
+  int tab = 0;
+  Link get link => widget.link;
 
   @override
   Widget build(BuildContext context) {
@@ -73,20 +82,48 @@ class GastosPage extends StatelessWidget {
       link: link,
       title: 'Gastos',
       subtitle: month.isEmpty ? null : _cap(month),
-      body: (context, p) => Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            flex: 47,
-            child: _NewExpense(link: link, p: p),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            flex: 53,
-            child: _Month(link: link, p: p),
-          ),
-        ],
-      ),
+      body: (context, p) => tall(context)
+          // En vertical no caben lado a lado: un segmentado arriba, como en las apps de iOS, elige qué se ve.
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 10),
+                CupertinoSlidingSegmentedControl<int>(
+                  groupValue: tab,
+                  backgroundColor: p.fill,
+                  thumbColor: const Color(0xFF636366),
+                  onValueChanged: (v) => setState(() => tab = v ?? 0),
+                  children: {
+                    0: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text('Apuntar', style: t(14, p.label, weight: FontWeight.w600)),
+                    ),
+                    1: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text('El mes', style: t(14, p.label, weight: FontWeight.w600)),
+                    ),
+                  },
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: tab == 0 ? _NewExpense(link: link, p: p) : _Month(link: link, p: p),
+                ),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 47,
+                  child: _NewExpense(link: link, p: p),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  flex: 53,
+                  child: _Month(link: link, p: p),
+                ),
+              ],
+            ),
     );
   }
 }

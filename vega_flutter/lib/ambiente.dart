@@ -176,8 +176,167 @@ class _AmbienteState extends State<Ambiente> {
               padding: EdgeInsets.fromLTRB(inset.left + 8, inset.top + 16, inset.right + 12 + rail, inset.bottom + 20),
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final h = box.maxHeight;
-                  final side = math.min(h * 1.04, box.maxWidth * .46);
+                  final h = box.maxHeight, w = box.maxWidth;
+                  // Las piezas, iguales en horizontal (en la mesilla) y en vertical (en la mano, fuera de casa).
+                  Widget halo(double cx, double cy, double slot) => Positioned(
+                    left: cx - slot * .85,
+                    top: cy - slot * .85,
+                    width: slot * 1.7,
+                    height: slot * 1.7,
+                    child: IgnorePointer(
+                      child: TweenAnimationBuilder<Color?>(
+                        tween: ColorTween(end: light),
+                        duration: const Duration(milliseconds: 900),
+                        builder: (_, c, _) => AnimatedOpacity(
+                          duration: const Duration(milliseconds: 900),
+                          opacity: sleep ? .35 : 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                colors: [c!.withValues(alpha: .24), c.withValues(alpha: .07), c.withValues(alpha: 0)],
+                                stops: const [0, .38, 1],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                  // El hueco de la pompa (la pompa la pone la capa de encima).
+                  Widget hole(double cx, double cy, double slot) => Positioned(
+                    left: cx - slot / 2,
+                    top: cy - slot / 2,
+                    width: slot,
+                    height: slot,
+                    child: SizedBox(key: slotKey),
+                  );
+                  Widget dimmed(Widget child) => ValueListenableBuilder<bool>(
+                    valueListenable: stage.noting,
+                    builder: (_, n, child) =>
+                        AnimatedOpacity(duration: const Duration(milliseconds: 350), opacity: n ? .25 : 1, child: child),
+                    child: child,
+                  );
+                  Widget clock(double height, Alignment align) => SizedBox(
+                    height: height,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: align,
+                      child: RollingClock(text: s.s('clock'), size: 120, color: sleep ? const Color(0x99FF3B30) : const Color(0xFFFFFFFF)),
+                    ),
+                  );
+                  Widget deck() => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      AnimatedOpacity(
+                        duration: const Duration(milliseconds: 900),
+                        opacity: asleep == null ? 0 : 1,
+                        child: asleep == null ? const SizedBox() : _Asleep(link: link, info: asleep),
+                      ),
+                      AnimatedOpacity(
+                        duration: const Duration(milliseconds: 600),
+                        opacity: sleep ? 0 : 1,
+                        child: IgnorePointer(
+                          ignoring: sleep,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: ClipRSuperellipse(
+                                  borderRadius: BorderRadius.circular(30),
+                                  child: PageView(
+                                    controller: stack,
+                                    scrollDirection: Axis.vertical,
+                                    physics: const BouncingScrollPhysics(),
+                                    onPageChanged: (i) {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => page = i);
+                                    },
+                                    children: [for (final c in cards) _card(c, p)],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  for (var i = 0; i < cards.length; i++)
+                                    AnimatedContainer(
+                                      duration: const Duration(milliseconds: 400),
+                                      curve: spring,
+                                      margin: const EdgeInsets.symmetric(vertical: 2.5),
+                                      width: 5,
+                                      height: i == page ? 14 : 5,
+                                      decoration: BoxDecoration(
+                                        color: i == page ? const Color(0xFFFFFFFF) : const Color(0xFF48484A),
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                  Widget next() => AnimatedOpacity(
+                    duration: const Duration(milliseconds: 600),
+                    opacity: sleep ? 0 : 1,
+                    child: _Next(link: link, p: p),
+                  );
+
+                  if (h > w) {
+                    // En vertical, como la pantalla de bloqueo: la fecha y la hora arriba, Vega en medio con lo que dice,
+                    // y abajo las tarjetas y lo próximo.
+                    final slot = math.min(w * .74, h * .33) * (dock ? .62 : 1);
+                    final cy = h * (dock ? .31 : .39);
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        halo(w / 2, cy, slot),
+                        hole(w / 2, cy, slot),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          child: dimmed(
+                            Column(
+                              children: [
+                                _Date(link: link, p: p, sleep: sleep),
+                                clock(h * .14, Alignment.center),
+                              ],
+                            ),
+                          ),
+                        ),
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 500),
+                          curve: spring,
+                          left: 12,
+                          right: 12,
+                          top: cy + slot * .5 + 4,
+                          child: _Caption(link: link, p: p, short: dock),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: h * .29,
+                          child: dimmed(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: deck()),
+                                const SizedBox(height: 14),
+                                next(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+
+                  final side = math.min(h * 1.04, w * .46);
                   // Con el dock fuera, la pompa sube y se encoge un poco para dejar sitio a lo que dice.
                   final slot = math.min(side, h * .98) * (dock ? .74 : 1);
                   final cy = h * (dock ? .36 : .41);
@@ -185,38 +344,8 @@ class _AmbienteState extends State<Ambiente> {
                     clipBehavior: Clip.none,
                     children: [
                       // La luz de Vega en la habitación: un halo muy suave detrás de ella.
-                      Positioned(
-                        left: side / 2 - slot * .85,
-                        top: cy - slot * .85,
-                        width: slot * 1.7,
-                        height: slot * 1.7,
-                        child: IgnorePointer(
-                          child: TweenAnimationBuilder<Color?>(
-                            tween: ColorTween(end: light),
-                            duration: const Duration(milliseconds: 900),
-                            builder: (_, c, _) => AnimatedOpacity(
-                              duration: const Duration(milliseconds: 900),
-                              opacity: sleep ? .35 : 1,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: RadialGradient(
-                                    colors: [c!.withValues(alpha: .24), c.withValues(alpha: .07), c.withValues(alpha: 0)],
-                                    stops: const [0, .38, 1],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // El hueco de la pompa (la pompa la pone la capa de encima).
-                      Positioned(
-                        left: side / 2 - slot / 2,
-                        top: cy - slot / 2,
-                        width: slot,
-                        height: slot,
-                        child: SizedBox(key: slotKey),
-                      ),
+                      halo(side / 2, cy, slot),
+                      hole(side / 2, cy, slot),
                       // Debajo, lo que dice (o lo que está haciendo).
                       AnimatedPositioned(
                         duration: const Duration(milliseconds: 500),
@@ -231,90 +360,16 @@ class _AmbienteState extends State<Ambiente> {
                         right: 0,
                         top: 0,
                         bottom: 0,
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: stage.noting,
-                          builder: (_, n, child) =>
-                              AnimatedOpacity(duration: const Duration(milliseconds: 350), opacity: n ? .25 : 1, child: child),
-                          child: Column(
+                        child: dimmed(
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _Date(link: link, p: p, sleep: sleep),
-                              SizedBox(
-                                height: h * .34,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: RollingClock(
-                                    text: s.s('clock'),
-                                    size: 120,
-                                    color: sleep ? const Color(0x99FF3B30) : const Color(0xFFFFFFFF),
-                                  ),
-                                ),
-                              ),
+                              clock(h * .34, Alignment.centerLeft),
                               SizedBox(height: h * .02),
-                              Expanded(
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    AnimatedOpacity(
-                                      duration: const Duration(milliseconds: 900),
-                                      opacity: asleep == null ? 0 : 1,
-                                      child: asleep == null ? const SizedBox() : _Asleep(link: link, info: asleep),
-                                    ),
-                                    AnimatedOpacity(
-                                      duration: const Duration(milliseconds: 600),
-                                      opacity: sleep ? 0 : 1,
-                                      child: IgnorePointer(
-                                        ignoring: sleep,
-                                        child: Row(
-                                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                                          children: [
-                                            Expanded(
-                                              child: ClipRSuperellipse(
-                                                borderRadius: BorderRadius.circular(30),
-                                                child: PageView(
-                                                  controller: stack,
-                                                  scrollDirection: Axis.vertical,
-                                                  physics: const BouncingScrollPhysics(),
-                                                  onPageChanged: (i) {
-                                                    HapticFeedback.selectionClick();
-                                                    setState(() => page = i);
-                                                  },
-                                                  children: [for (final c in cards) _card(c, p)],
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              children: [
-                                                for (var i = 0; i < cards.length; i++)
-                                                  AnimatedContainer(
-                                                    duration: const Duration(milliseconds: 400),
-                                                    curve: spring,
-                                                    margin: const EdgeInsets.symmetric(vertical: 2.5),
-                                                    width: 5,
-                                                    height: i == page ? 14 : 5,
-                                                    decoration: BoxDecoration(
-                                                      color: i == page ? const Color(0xFFFFFFFF) : const Color(0xFF48484A),
-                                                      borderRadius: BorderRadius.circular(3),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              Expanded(child: deck()),
                               SizedBox(height: h * .035),
-                              AnimatedOpacity(
-                                duration: const Duration(milliseconds: 600),
-                                opacity: sleep ? 0 : 1,
-                                child: _Next(link: link, p: p),
-                              ),
+                              next(),
                             ],
                           ),
                         ),
@@ -351,7 +406,7 @@ class _AmbienteState extends State<Ambiente> {
               curve: dock ? spring : Curves.easeInCubic,
               left: 0,
               right: rail,
-              bottom: dock ? inset.bottom + 12 : -130,
+              bottom: dock ? inset.bottom + 12 : -320,
               child: Center(
                 child: StandByDock(link: link, p: p, onUse: _show),
               ),
@@ -1214,11 +1269,13 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
     final s = link.state;
     final inset = s.safe(context);
     final cx = (screen.width - s.d('railInset')) / 2;
-    final top = inset.top + 9;
+    // En vertical la isla abraza la cámara, arriba del todo (como la de verdad); en horizontal va bajo el borde.
+    final portrait = screen.height > screen.width;
+    final top = portrait ? 5.0 : inset.top + 9;
     final (double w, double h) = switch (isle) {
-      _Isle.open => (math.min(470.0, screen.width - 60), 74.0),
-      _Isle.compact => (232.0, 38.0),
-      _ => (40.0, 40.0),
+      _Isle.open => (math.min(470.0, screen.width - (portrait ? 16 : 60)), 74.0),
+      _Isle.compact => (portrait ? 200.0 : 232.0, 36.0),
+      _ => (36.0, 36.0),
     };
     return Rect.fromLTWH(cx - w / 2, top, w, h);
   }
@@ -1590,68 +1647,91 @@ class StandByDock extends StatelessWidget {
     final s = link.state;
     final cam = s.o('camera') ?? const J({});
     final pending = s.s('pendingId');
+    final mic = CircleButton(
+      icon: 'mic',
+      on: s.b('mic'),
+      color: p.orange,
+      onTap: () => link.act('mic'),
+      label: s.b('mic') ? 'Apagar micrófono' : 'Encender micrófono',
+    );
+    final camera = cam.b('available')
+        ? CircleButton(
+            icon: 'camera',
+            on: cam.b('on'),
+            color: p.green,
+            onTap: () => link.act('camera'),
+            label: cam.b('on') ? 'Apagar cámara' : 'Encender cámara',
+          )
+        : null;
+    final sleep = GestureDetector(
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        link.act('sleep');
+      },
+      child: const IgnorePointer(
+        child: CircleButton(icon: 'sleep', on: false, color: Color(0xFF8E8E93), label: 'Dormir (mantén pulsado)'),
+      ),
+    );
+    final quick = [
+      for (final a in s.list('quick'))
+        HomeIcon(
+          p: p,
+          label: a.s('label'),
+          icon: a.s('icon'),
+          color: p.tone(a.s('color')),
+          image: link.image(a.m['art'] as String?),
+          imageColor: link.imageColor(a.m['art'] as String?),
+          enabled: s.b('canAct'),
+          confirming: pending == a.s('id'),
+          secondsLeft: s.i('secondsLeft'),
+          size: 52,
+          onTap: () {
+            onUse();
+            link.act('press', a.s('id'));
+          },
+          onEdit: () => link.act('edit', a.s('id')),
+        ),
+    ];
+    final apps = [
+      HomeIcon(p: p, label: 'Avisos', icon: 'bell', color: p.red, size: 52, onTap: () => link.act('notes')),
+      HomeIcon(p: p, label: 'Mesa', icon: 'sliders', color: p.indigo, size: 52, onTap: () => link.act('mesa')),
+      HomeIcon(p: p, label: 'Ajustes', icon: 'gear', color: const Color(0xFF8E8E93), size: 52, onTap: () => link.act('more', true)),
+    ];
+    final size = MediaQuery.sizeOf(context);
+    final portrait = size.height > size.width;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      width: portrait ? size.width - 24 : null,
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: portrait ? 14 : 10),
       decoration: ShapeDecoration(
         color: const Color(0xF02C2C2E),
         shape: squircle(34),
         shadows: const [BoxShadow(color: Color(0x99000000), blurRadius: 40, offset: Offset(0, 10))],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircleButton(
-            icon: 'mic',
-            on: s.b('mic'),
-            color: p.orange,
-            onTap: () => link.act('mic'),
-            label: s.b('mic') ? 'Apagar micrófono' : 'Encender micrófono',
-          ),
-          const SizedBox(width: 8),
-          if (cam.b('available')) ...[
-            CircleButton(
-              icon: 'camera',
-              on: cam.b('on'),
-              color: p.green,
-              onTap: () => link.act('camera'),
-              label: cam.b('on') ? 'Apagar cámara' : 'Encender cámara',
+      // En vertical no cabe en una fila: arriba los controles y las apps; debajo, los botones del PC.
+      child: portrait
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [mic, ?camera, sleep, ...apps]),
+                if (quick.isNotEmpty) ...[
+                  Container(height: 1, margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 6), color: const Color(0xFF48484A)),
+                  Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: quick),
+                ],
+              ],
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                mic,
+                const SizedBox(width: 8),
+                if (camera != null) ...[camera, const SizedBox(width: 8)],
+                sleep,
+                Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 10), color: const Color(0xFF48484A)),
+                ...quick,
+                Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 6), color: const Color(0xFF48484A)),
+                ...apps,
+              ],
             ),
-            const SizedBox(width: 8),
-          ],
-          GestureDetector(
-            onLongPress: () {
-              HapticFeedback.mediumImpact();
-              link.act('sleep');
-            },
-            child: const IgnorePointer(
-              child: CircleButton(icon: 'sleep', on: false, color: Color(0xFF8E8E93), label: 'Dormir (mantén pulsado)'),
-            ),
-          ),
-          Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 10), color: const Color(0xFF48484A)),
-          for (final a in s.list('quick'))
-            HomeIcon(
-              p: p,
-              label: a.s('label'),
-              icon: a.s('icon'),
-              color: p.tone(a.s('color')),
-              image: link.image(a.m['art'] as String?),
-              imageColor: link.imageColor(a.m['art'] as String?),
-              enabled: s.b('canAct'),
-              confirming: pending == a.s('id'),
-              secondsLeft: s.i('secondsLeft'),
-              size: 52,
-              onTap: () {
-                onUse();
-                link.act('press', a.s('id'));
-              },
-              onEdit: () => link.act('edit', a.s('id')),
-            ),
-          Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 6), color: const Color(0xFF48484A)),
-          HomeIcon(p: p, label: 'Avisos', icon: 'bell', color: p.red, size: 52, onTap: () => link.act('notes')),
-          HomeIcon(p: p, label: 'Mesa', icon: 'sliders', color: p.indigo, size: 52, onTap: () => link.act('mesa')),
-          HomeIcon(p: p, label: 'Ajustes', icon: 'gear', color: const Color(0xFF8E8E93), size: 52, onTap: () => link.act('more', true)),
-        ],
-      ),
     );
   }
 }

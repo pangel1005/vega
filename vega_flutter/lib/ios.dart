@@ -382,3 +382,9 @@ class RoundIcon extends StatelessWidget {
     ),
   );
 }
+
+/// Si la pantalla está en vertical (el teléfono en la mano, fuera de casa): entonces lo que va lado a lado se apila.
+bool tall(BuildContext context) {
+  final s = MediaQuery.sizeOf(context);
+  return s.height > s.width;
+}
