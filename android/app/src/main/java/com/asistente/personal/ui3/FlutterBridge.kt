@@ -36,7 +36,7 @@ import com.asistente.personal.ui2.outfitFor
 import com.asistente.personal.ui2.palFor
 import com.asistente.personal.ui2.pcCalm
 import com.asistente.personal.ui2.replyOf
-import io.flutter.embedding.android.FlutterTextureView
+import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
@@ -81,6 +81,11 @@ internal class CristalNav(
     /** Espacio a la derecha que ocupa el riel de estado (dp), para que Flutter no dibuje debajo. */
     val railInset: Float,
     val sleepFade: Float,
+    /**
+     * Los márgenes seguros de la pantalla (dp: izquierda, arriba, derecha, abajo). La vista de Flutter dentro de Compose no
+     * los recibe, así que se mandan a mano; si no, dibuja debajo del riel y del hueco de la cámara.
+     */
+    val safe: FloatArray = FloatArray(4),
 )
 
 /** La pantalla de inicio (y su hoja de Ajustes) dibujada por Flutter. */
@@ -129,7 +134,9 @@ internal fun CristalFlutter(x: LayoutArgs, nav: CristalNav, modifier: Modifier =
     LaunchedEffect(x.glance?.seq) { x.glance?.let { channel.invokeMethod("glance", listOf(it.x.toDouble(), it.y.toDouble())) } }
 
     AndroidView(
-        factory = { ctx -> FlutterView(ctx, FlutterTextureView(ctx)).apply { attachToFlutterEngine(engine) } },
+        // Una superficie propia (no una textura): la gráfica no tiene que copiar toda la pantalla de Flutter en cada cuadro.
+        // Lo de Compose que va encima (el riel, los editores) se dibuja igual sobre ella.
+        factory = { ctx -> FlutterView(ctx, FlutterSurfaceView(ctx)).apply { attachToFlutterEngine(engine) } },
         onRelease = { it.detachFromFlutterEngine() },
         modifier = modifier,
     )
@@ -183,6 +190,7 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     o.put("linked", ui.link == LinkStatus.OPEN || m.brainOnPhone)
     o.put("sheet", nav.showMore)
     o.put("railInset", nav.railInset.toDouble())
+    o.put("safe", JSONArray().apply { nav.safe.forEach { put(it.toDouble()) } })
     o.put("fade", nav.sleepFade.toDouble())
     ui.camera.let { c ->
         o.put("camera", JSONObject().put("available", c.available).put("on", c.on).put("busy", c.busy).put("facing", c.facing).put("torch", c.torch).put("zoom", c.zoom.toDouble()))

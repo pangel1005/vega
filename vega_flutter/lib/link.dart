@@ -2,6 +2,8 @@
 // toques. Flutter no sabe nada del PC ni del micrófono: solo dibuja lo que le cuentan.
 
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +23,14 @@ class J {
   J? o(String k) => m[k] is Map ? J((m[k] as Map).cast<String, dynamic>()) : null;
   List<J> list(String k) => ((m[k] as List?) ?? const []).whereType<Map>().map((e) => J(e.cast<String, dynamic>())).toList();
   List<String> strings(String k) => ((m[k] as List?) ?? const []).whereType<String>().toList();
+
+  /// Los márgenes seguros que manda Kotlin (la vista de Flutter dentro de Compose no los recibe), o los de Flutter si son mayores.
+  EdgeInsets safe(BuildContext context) {
+    final mine = MediaQuery.paddingOf(context);
+    final l = ((m['safe'] as List?) ?? const []).whereType<num>().map((e) => e.toDouble()).toList();
+    if (l.length < 4) return mine;
+    return EdgeInsets.fromLTRB(math.max(l[0], mine.left), math.max(l[1], mine.top), math.max(l[2], mine.right), math.max(l[3], mine.bottom));
+  }
 }
 
 class Link extends ChangeNotifier {
@@ -46,8 +56,15 @@ class Link extends ChangeNotifier {
         notifyListeners();
       case 'image':
         final a = (call.arguments as Map).cast<String, dynamic>();
-        images[a['key'] as String] = MemoryImage(a['bytes'] as Uint8List);
+        final key = a['key'] as String;
+        final bytes = a['bytes'] as Uint8List;
+        images[key] = MemoryImage(bytes);
         notifyListeners();
+        final edge = await edgeColor(bytes);
+        if (edge != null) {
+          imageColors[key] = edge;
+          notifyListeners();
+        }
       case 'pulse':
         pulse.value = (call.arguments as num).toDouble();
       case 'glance':
@@ -58,6 +75,36 @@ class Link extends ChangeNotifier {
   }
 
   ImageProvider? image(String? key) => key == null ? null : images[key];
+
+  /// El color del borde de cada dibujo (para rellenar las esquinas del icono con él).
+  final imageColors = <String, Color>{};
+  Color? imageColor(String? key) => key == null ? null : imageColors[key];
+
+  /// El color de un dibujo cerca de su borde de arriba (dentro del círculo, si el logo es redondo): con él se rellenan las
+  /// esquinas del icono, como en los iconos de verdad de Discord o Spotify, en vez de un círculo sobre otro color.
+  static Future<Color?> edgeColor(Uint8List bytes) async {
+    try {
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 48, targetHeight: 48);
+      final image = (await codec.getNextFrame()).image;
+      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      codec.dispose();
+      if (data == null) return null;
+      Color at(int x, int y) {
+        final i = (y * 48 + x) * 4;
+        return Color.fromARGB(data.getUint8(i + 3), data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2));
+      }
+      // Arriba, abajo, izquierda y derecha, un poco hacia dentro; se queda con el más repetido que no sea transparente.
+      final probes = [at(24, 5), at(24, 42), at(5, 24), at(42, 24)].where((c) => c.a > 0.9).toList();
+      if (probes.isEmpty) return null;
+      probes.sort((a, b) => probes.where((c) => _near(c, b)).length.compareTo(probes.where((c) => _near(c, a)).length));
+      return probes.first.withValues(alpha: 1);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _near(Color a, Color b) => (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() < 0.12;
 
   /// Un toque: Kotlin sabe qué hacer con él.
   void act(String name, [Object? arg]) => _call('act', {'name': name, 'arg': arg});

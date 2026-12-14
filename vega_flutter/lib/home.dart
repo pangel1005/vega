@@ -32,7 +32,7 @@ class Home extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context);
+    final inset = s.safe(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -45,7 +45,10 @@ class Home extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(flex: 40, child: FaceSide(link: link, p: p)),
+                    Expanded(
+                      flex: 40,
+                      child: FaceSide(link: link, p: p),
+                    ),
                     const SizedBox(width: 14),
                     Expanded(
                       flex: 60,
@@ -56,15 +59,25 @@ class Home extends StatelessWidget {
                             height: 74,
                             child: Row(
                               children: [
-                                Expanded(child: LockClock(link: link, p: p)),
-                                SizedBox(width: 206, child: PcWidget(link: link, p: p)),
+                                Expanded(
+                                  child: LockClock(link: link, p: p),
+                                ),
+                                SizedBox(
+                                  width: 206,
+                                  child: PcWidget(link: link, p: p),
+                                ),
                               ],
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Expanded(child: NowWidget(link: link, p: p)),
+                          Expanded(
+                            child: NowWidget(link: link, p: p),
+                          ),
                           const SizedBox(height: 10),
-                          SizedBox(height: 60, child: SmallWidgets(link: link, p: p)),
+                          SizedBox(
+                            height: 60,
+                            child: SmallWidgets(link: link, p: p),
+                          ),
                         ],
                       ),
                     ),
@@ -83,25 +96,24 @@ class Home extends StatelessWidget {
 }
 
 Color? _accent(J s) => switch (s.s('now')) {
-      'game' => Color(s.o('game')?.i('accent') ?? 0xFFFF375F),
-      'music' => Color(s.o('media')?.i('accent') ?? 0xFFFF9F0A),
-      _ => null,
-    };
+  'game' => Color(s.o('game')?.i('accent') ?? 0xFFFF375F),
+  'music' => Color(s.o('media')?.i('accent') ?? 0xFFFF9F0A),
+  _ => null,
+};
 
 /// El color de Vega según su ánimo, con los colores de iOS (naranja al escuchar, como el punto del micrófono).
 Color moodColor(String mood, Ios p, Color? base) => switch (mood) {
-      'LISTEN' => p.orange,
-      'THINK' => p.purple,
-      'HAPPY' => p.green,
-      'ERROR' || 'ALERT' => p.red,
-      'SLEEP' || 'OFFLINE' => p.gray,
-      _ => base ?? (p.night ? const Color(0xFF64D2FF) : p.blue),
-    };
-
+  'LISTEN' => p.orange,
+  'THINK' => p.purple,
+  'HAPPY' => p.green,
+  'ERROR' || 'ALERT' => p.red,
+  'SLEEP' || 'OFFLINE' => p.gray,
+  _ => base ?? (p.night ? const Color(0xFF64D2FF) : p.blue),
+};
 
 // ───────────────────────── el fondo ─────────────────────────
 
-/// El fondo: un degradado de malla (como los fondos de iOS 26), que se tiñe con la música o el juego y respira despacio.
+/// El fondo: un degradado de malla (como los fondos de iOS 26), que se tiñe con la música o el juego.
 class Wallpaper extends StatefulWidget {
   const Wallpaper({super.key, required this.p, this.accent});
   final Ios p;
@@ -111,53 +123,43 @@ class Wallpaper extends StatefulWidget {
   State<Wallpaper> createState() => _WallpaperState();
 }
 
-class _WallpaperState extends State<Wallpaper> with SingleTickerProviderStateMixin {
-  // Una vuelta cada minuto: se nota que está vivo sin gastar (la malla se dibuja en la GPU).
-  late final c = AnimationController(vsync: this, duration: const Duration(seconds: 60))..repeat();
-
-  @override
-  void dispose() {
-    c.dispose();
-    super.dispose();
-  }
-
+class _WallpaperState extends State<Wallpaper> {
   @override
   Widget build(BuildContext context) {
     final night = widget.p.night;
     final tone = widget.accent ?? (night ? const Color(0xFF3B4BFF) : const Color(0xFFFF8F5C));
+    // Quieto: un fondo que se mueve obliga a redibujar todo el cristal de encima en cada cuadro. Solo cambia de tono (en un
+    // segundo) cuando empieza la música o un juego.
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: tone),
       duration: const Duration(milliseconds: 1200),
-      builder: (_, t, _) => AnimatedBuilder(
-        animation: c,
-        builder: (_, _) {
-          final a = c.value * 2 * math.pi;
-          double w(double k) => math.sin(a + k) * 0.06;
-          final colors = night
-              ? [
-                  const Color(0xFF070A1F), const Color(0xFF101A4A), const Color(0xFF1B0F3D), //
-                  const Color(0xFF0E1F6B), t ?? tone, const Color(0xFF3A1670), //
-                  const Color(0xFF050716), const Color(0xFF0B1442), const Color(0xFF120A2E),
-                ]
-              : [
-                  const Color(0xFF9CC8FF), const Color(0xFF6F8BFF), const Color(0xFFB38CFF), //
-                  const Color(0xFF4C6BF5), t ?? tone, const Color(0xFF8A5CF0), //
-                  const Color(0xFF3550D8), const Color(0xFFFF7BAC), const Color(0xFF5B3FD9),
-                ];
-          return OMeshGradient(
+      builder: (_, t, _) {
+        final colors = night
+            ? [
+                const Color(0xFF070A1F), const Color(0xFF101A4A), const Color(0xFF1B0F3D), //
+                const Color(0xFF0E1F6B), t ?? tone, const Color(0xFF3A1670), //
+                const Color(0xFF050716), const Color(0xFF0B1442), const Color(0xFF120A2E),
+              ]
+            : [
+                const Color(0xFF9CC8FF), const Color(0xFF6F8BFF), const Color(0xFFB38CFF), //
+                const Color(0xFF4C6BF5), t ?? tone, const Color(0xFF8A5CF0), //
+                const Color(0xFF3550D8), const Color(0xFFFF7BAC), const Color(0xFF5B3FD9),
+              ];
+        return RepaintBoundary(
+          child: OMeshGradient(
             mesh: OMeshRect(
               width: 3,
               height: 3,
               vertices: [
                 (0.0, 0.0).v, (0.5, 0.0).v, (1.0, 0.0).v, //
-                (0.0, 0.5 + w(1)).v, (0.55 + w(2), 0.55 + w(0)).v, (1.0, 0.45 + w(3)).v, //
-                (0.0, 1.0).v, (0.45 + w(4), 1.0).v, (1.0, 1.0).v,
+                (0.0, 0.55).v, (0.58, 0.52).v, (1.0, 0.42).v, //
+                (0.0, 1.0).v, (0.42, 1.0).v, (1.0, 1.0).v,
               ],
               colors: colors,
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -184,24 +186,43 @@ class FaceSide extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Align(alignment: Alignment.centerLeft, child: StatusPill(s: s, p: p))),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: StatusPill(s: s, p: p),
+              ),
+            ),
             const SizedBox(width: 8),
             if (cam.b('available')) ...[
               Opacity(
                 opacity: cam.b('busy') ? 0.45 : 1,
-                child: CircleButton(icon: 'camera', on: cam.b('on'), color: p.green, onTap: () => link.act('camera'), label: cam.b('on') ? 'Apagar cámara' : 'Encender cámara'),
+                child: CircleButton(
+                  icon: 'camera',
+                  on: cam.b('on'),
+                  color: p.green,
+                  onTap: () => link.act('camera'),
+                  label: cam.b('on') ? 'Apagar cámara' : 'Encender cámara',
+                ),
               ),
               const SizedBox(width: 6),
             ],
             Opacity(
               opacity: s.b('linked') ? 1 : 0.45,
-              child: CircleButton(icon: 'mic', on: s.b('mic'), color: p.orange, onTap: () => link.act('mic'), label: s.b('mic') ? 'Apagar micrófono' : 'Encender micrófono'),
+              child: CircleButton(
+                icon: 'mic',
+                on: s.b('mic'),
+                color: p.orange,
+                onTap: () => link.act('mic'),
+                label: s.b('mic') ? 'Apagar micrófono' : 'Encender micrófono',
+              ),
             ),
             const SizedBox(width: 6),
             // Dormir pide mantener el dedo (un roce no duerme a Vega).
             GestureDetector(
               onLongPress: () => link.act('sleep'),
-              child: const IgnorePointer(child: CircleButton(icon: 'sleep', on: false, color: Color(0xFF8E8E93), label: 'Dormir (mantén pulsado)')),
+              child: const IgnorePointer(
+                child: CircleButton(icon: 'sleep', on: false, color: Color(0xFF8E8E93), label: 'Dormir (mantén pulsado)'),
+              ),
             ),
           ],
         ),
@@ -211,24 +232,34 @@ class FaceSide extends StatelessWidget {
             onTap: () => link.act('face'),
             child: Padding(
               padding: EdgeInsets.fromLTRB(14, hat ? 18 : 6, 14, 6),
-              child: Face(
-                mood: mood,
-                // Sobre el fondo, la cara es luz: blanca de día y de su color de noche.
-                ink: p.night ? glow : const Color(0xFFFFFFFF),
-                night: true,
-                hot: face.b('hot'),
-                low: face.b('low'),
-                game: face.b('game'),
-                outfit: face.s('outfit'),
-                bob: face.b('bob'),
-                pulse: link.pulse,
-                glance: link.glance,
+              // La cara se mueve siempre (parpadea, respira): en su propia capa, para no repintar lo de alrededor.
+              child: RepaintBoundary(
+                child: Face(
+                  mood: mood,
+                  // Sobre el fondo, la cara es luz: blanca de día y de su color de noche.
+                  ink: p.night ? glow : const Color(0xFFFFFFFF),
+                  night: true,
+                  hot: face.b('hot'),
+                  low: face.b('low'),
+                  game: face.b('game'),
+                  outfit: face.s('outfit'),
+                  bob: face.b('bob'),
+                  pulse: link.pulse,
+                  glance: link.glance,
+                ),
               ),
             ),
           ),
         ),
         if (reply.s('line').isNotEmpty)
-          Notice(p: p, name: s.s('assistant'), who: reply.s('who'), line: reply.s('line'), bad: reply.b('bad'), onTap: () => link.act('chat')),
+          Notice(
+            p: p,
+            name: s.s('assistant'),
+            who: reply.s('who'),
+            line: reply.s('line'),
+            bad: reply.b('bad'),
+            onTap: () => link.act('chat'),
+          ),
       ],
     );
   }
@@ -244,16 +275,28 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final mood = s.s('mood');
     final confirming = s.b('confirming');
-    final color = confirming ? p.red : mood == 'IDLE' ? p.label : moodColor(mood, p, null);
+    final color = confirming
+        ? p.red
+        : mood == 'IDLE'
+        ? p.label
+        : moodColor(mood, p, null);
     final timer = s.s('timer');
     return Glass(
       p: p,
+      liquid: true,
       radius: 22,
       padding: const EdgeInsets.fromLTRB(5, 5, 12, 5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          VegaMini(color: confirming ? p.red : mood == 'IDLE' ? p.blue : moodColor(mood, p, null), size: 26),
+          VegaMini(
+            color: confirming
+                ? p.red
+                : mood == 'IDLE'
+                ? p.blue
+                : moodColor(mood, p, null),
+            size: 26,
+          ),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
@@ -266,7 +309,10 @@ class StatusPill extends StatelessWidget {
           if (mood == 'LISTEN' || mood == 'TALK') ...[const SizedBox(width: 7), Bars(color: mood == 'LISTEN' ? p.orange : p.blue)],
           if (mood == 'THINK') ...[const SizedBox(width: 7), Dots(color: p.purple)],
           // El temporizador, solo cuando no hay ondas ni puntos (no caben los dos; también sale en los avisos).
-          if (timer.isNotEmpty && !confirming && mood != 'LISTEN' && mood != 'TALK' && mood != 'THINK') ...[const SizedBox(width: 8), Text(timer, style: t(15, p.orange, weight: FontWeight.w600))],
+          if (timer.isNotEmpty && !confirming && mood != 'LISTEN' && mood != 'TALK' && mood != 'THINK') ...[
+            const SizedBox(width: 8),
+            Text(timer, style: t(15, p.orange, weight: FontWeight.w600)),
+          ],
         ],
       ),
     );
@@ -284,15 +330,15 @@ class CircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassIconButton(
-        icon: Icon(symbol(icon)),
-        onPressed: onTap ?? () {},
-        size: 36,
-        iconSize: 17,
-        iconColor: on ? const Color(0xFFFFFFFF) : null,
-        style: on ? GlassButtonStyle.prominent : GlassButtonStyle.filled,
-        tintColor: on ? color : null,
-        semanticLabel: label,
-      );
+    icon: Icon(symbol(icon)),
+    onPressed: onTap ?? () {},
+    size: 36,
+    iconSize: 17,
+    iconColor: on ? const Color(0xFFFFFFFF) : null,
+    style: on ? GlassButtonStyle.prominent : GlassButtonStyle.filled,
+    tintColor: on ? color : null,
+    semanticLabel: label,
+  );
 }
 
 class Bars extends StatefulWidget {
@@ -312,19 +358,22 @@ class _BarsState extends State<Bars> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 17,
-        height: 14,
-        child: CustomPaint(
-          painter: _Painter(c, (canvas, size) {
-            final bw = size.width / 7;
-            for (var i = 0; i < 4; i++) {
-              final v = 0.3 + 0.7 * math.sin((c.value + i * 0.27) * 2 * math.pi).abs();
-              final bh = size.height * v;
-              canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(i * bw * 2, (size.height - bh) / 2, bw, bh), Radius.circular(bw / 2)), Paint()..color = widget.color);
-            }
-          }),
-        ),
-      );
+    width: 17,
+    height: 14,
+    child: CustomPaint(
+      painter: _Painter(c, (canvas, size) {
+        final bw = size.width / 7;
+        for (var i = 0; i < 4; i++) {
+          final v = 0.3 + 0.7 * math.sin((c.value + i * 0.27) * 2 * math.pi).abs();
+          final bh = size.height * v;
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(Rect.fromLTWH(i * bw * 2, (size.height - bh) / 2, bw, bh), Radius.circular(bw / 2)),
+            Paint()..color = widget.color,
+          );
+        }
+      }),
+    ),
+  );
 }
 
 /// Tres puntos que se encienden por turnos (pensar).
@@ -345,18 +394,22 @@ class _DotsState extends State<Dots> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 20,
-        height: 8,
-        child: CustomPaint(
-          painter: _Painter(c, (canvas, size) {
-            final r = size.height / 2, ph = c.value * 3;
-            for (var i = 0; i < 3; i++) {
-              final on = 1 - math.min(1.0, (ph - i - 0.5).abs());
-              canvas.drawCircle(Offset(r + i * (size.width - 2 * r) / 2, r), r, Paint()..color = widget.color.withValues(alpha: 0.35 + 0.65 * on));
-            }
-          }),
-        ),
-      );
+    width: 20,
+    height: 8,
+    child: CustomPaint(
+      painter: _Painter(c, (canvas, size) {
+        final r = size.height / 2, ph = c.value * 3;
+        for (var i = 0; i < 3; i++) {
+          final on = 1 - math.min(1.0, (ph - i - 0.5).abs());
+          canvas.drawCircle(
+            Offset(r + i * (size.width - 2 * r) / 2, r),
+            r,
+            Paint()..color = widget.color.withValues(alpha: 0.35 + 0.65 * on),
+          );
+        }
+      }),
+    ),
+  );
 }
 
 class _Painter extends CustomPainter {
@@ -498,14 +551,16 @@ class VegaMini extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        width: size,
-        height: size,
-        decoration: ShapeDecoration(shape: squircle(size * 0.225), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighter(color), color])),
-        child: CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF))),
-      );
+    duration: const Duration(milliseconds: 300),
+    width: size,
+    height: size,
+    decoration: ShapeDecoration(
+      shape: squircle(size * 0.225),
+      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighter(color), color]),
+    ),
+    child: CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF))),
+  );
 }
-
 
 // ───────────────────────── la hora y el PC ─────────────────────────
 
@@ -527,7 +582,10 @@ class LockClock extends StatelessWidget {
           Row(
             children: [
               Text(s.s('date'), style: t(16, const Color(0xF2FFFFFF), weight: FontWeight.w600, shadow: true)),
-              if (s.s('link').isNotEmpty) ...[const SizedBox(width: 8), Text(s.s('link'), style: t(14, p.yellow, weight: FontWeight.w600, shadow: true))],
+              if (s.s('link').isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Text(s.s('link'), style: t(14, p.yellow, weight: FontWeight.w600, shadow: true)),
+              ],
               if (s.b('update')) ...[
                 const SizedBox(width: 8),
                 GlassButton.custom(
@@ -558,7 +616,11 @@ class PcWidget extends StatelessWidget {
   final Link link;
   final Ios p;
 
-  Color level(double f) => f >= 0.9 ? p.red : f >= 0.75 ? p.orange : p.green;
+  Color level(double f) => f >= 0.9
+      ? p.red
+      : f >= 0.75
+      ? p.orange
+      : p.green;
 
   @override
   Widget build(BuildContext context) {
@@ -581,9 +643,21 @@ class PcWidget extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  Gauge(f: load == null ? null : load / 100, color: load == null ? p.gray : level(load / 100), icon: 'cpu', value: load == null ? '—' : '$load %', p: p),
+                  Gauge(
+                    f: load == null ? null : load / 100,
+                    color: load == null ? p.gray : level(load / 100),
+                    icon: 'cpu',
+                    value: load == null ? '—' : '$load %',
+                    p: p,
+                  ),
                   Gauge(f: tf, color: tf == null ? p.gray : level(tf), icon: 'thermo', value: temp == null ? '—' : '$temp°', p: p),
-                  Gauge(f: ram, color: ram == null ? p.gray : level(ram), icon: 'memory', value: ram == null ? '—' : '${(ram * 100).round()} %', p: p),
+                  Gauge(
+                    f: ram,
+                    color: ram == null ? p.gray : level(ram),
+                    icon: 'memory',
+                    value: ram == null ? '—' : '${(ram * 100).round()} %',
+                    p: p,
+                  ),
                 ],
               ),
             ),
@@ -592,7 +666,10 @@ class PcWidget extends StatelessWidget {
             Positioned(
               right: -4,
               top: -4,
-              child: GestureDetector(onTap: () => link.act('notes'), child: Badge(n: notes, p: p)),
+              child: GestureDetector(
+                onTap: () => link.act('notes'),
+                child: Badge(n: notes, p: p),
+              ),
             ),
         ],
       ),
@@ -606,13 +683,13 @@ class Badge extends StatelessWidget {
   final Ios p;
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minWidth: 22),
-        height: 22,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: p.red, borderRadius: BorderRadius.circular(11)),
-        child: Text(n > 99 ? '99+' : '$n', style: t(13, const Color(0xFFFFFFFF), weight: FontWeight.w600)),
-      );
+    constraints: const BoxConstraints(minWidth: 22),
+    height: 22,
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: p.red, borderRadius: BorderRadius.circular(11)),
+    child: Text(n > 99 ? '99+' : '$n', style: t(13, const Color(0xFFFFFFFF), weight: FontWeight.w600)),
+  );
 }
 
 class Gauge extends StatelessWidget {
@@ -631,10 +708,7 @@ class Gauge extends StatelessWidget {
           tween: Tween(end: (f ?? 0).clamp(0, 1)),
           duration: const Duration(milliseconds: 600),
           curve: Curves.easeOutCubic,
-          builder: (_, v, child) => CustomPaint(
-            painter: _Ring(v, color, p.label.withValues(alpha: 0.1)),
-            child: child,
-          ),
+          builder: (_, v, child) => CustomPaint(painter: _Ring(v, color, p.label.withValues(alpha: 0.1)), child: child),
           child: SizedBox(width: 42, height: 42, child: Icon(symbol(icon), size: 18, color: p.label)),
         ),
         const SizedBox(height: 3),
@@ -653,9 +727,28 @@ class _Ring extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const w = 4.0;
     final r = Rect.fromLTWH(w / 2, w / 2, size.width - w, size.height - w);
-    canvas.drawArc(r, 0, 2 * math.pi, false, Paint()..color = track..style = PaintingStyle.stroke..strokeWidth = w);
+    canvas.drawArc(
+      r,
+      0,
+      2 * math.pi,
+      false,
+      Paint()
+        ..color = track
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w,
+    );
     if (v > 0) {
-      canvas.drawArc(r, -math.pi / 2, 2 * math.pi * math.max(v, 0.03), false, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = w..strokeCap = StrokeCap.round);
+      canvas.drawArc(
+        r,
+        -math.pi / 2,
+        2 * math.pi * math.max(v, 0.03),
+        false,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeCap = StrokeCap.round,
+      );
     }
   }
 
@@ -701,16 +794,18 @@ class Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        clipBehavior: Clip.antiAlias,
-        decoration: ShapeDecoration(
-          shape: squircle(12),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [lighter(accent, 0.3), accent]),
-          shadows: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 4))],
-        ),
-        child: image != null ? Image(image: image!, fit: BoxFit.cover, gaplessPlayback: true) : Icon(symbol(icon), color: const Color(0xFFFFFFFF), size: size * 0.42),
-      );
+    width: size,
+    height: size,
+    clipBehavior: Clip.antiAlias,
+    decoration: ShapeDecoration(
+      shape: squircle(12),
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [lighter(accent, 0.3), accent]),
+      shadows: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 4))],
+    ),
+    child: image != null
+        ? Image(image: image!, fit: BoxFit.cover, gaplessPlayback: true)
+        : Icon(symbol(icon), color: const Color(0xFFFFFFFF), size: size * 0.42),
+  );
 }
 
 /// El título de un widget de iOS: un símbolo y una palabra en el color del widget.
@@ -720,13 +815,20 @@ class WidgetTitle extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(symbol(icon), size: 14, color: color),
-          const SizedBox(width: 5),
-          Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(13, color, weight: FontWeight.w600))),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(symbol(icon), size: 14, color: color),
+      const SizedBox(width: 5),
+      Flexible(
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: t(13, color, weight: FontWeight.w600),
+        ),
+      ),
+    ],
+  );
 }
 
 String _clock(double seconds) {
@@ -758,7 +860,12 @@ class _NowMusic extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(m.s('title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(17, p.label, weight: FontWeight.w600)),
+                  Text(
+                    m.s('title'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t(17, p.label, weight: FontWeight.w600),
+                  ),
                   Text(m.s('artist'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(15, p.label2)),
                   const SizedBox(height: 9),
                   // La barra avanza sola entre lectura y lectura.
@@ -795,14 +902,16 @@ class Bar extends StatelessWidget {
   final Color color, track;
   @override
   Widget build(BuildContext context) => Container(
-        height: h,
-        decoration: BoxDecoration(color: track, borderRadius: BorderRadius.circular(h / 2)),
-        alignment: Alignment.centerLeft,
-        child: FractionallySizedBox(
-          widthFactor: f.clamp(0, 1),
-          child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(h / 2))),
-        ),
-      );
+    height: h,
+    decoration: BoxDecoration(color: track, borderRadius: BorderRadius.circular(h / 2)),
+    alignment: Alignment.centerLeft,
+    child: FractionallySizedBox(
+      widthFactor: f.clamp(0, 1),
+      child: Container(
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(h / 2)),
+      ),
+    ),
+  );
 }
 
 class _Glyph extends StatelessWidget {
@@ -813,10 +922,14 @@ class _Glyph extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Press(
-        onTap: onTap,
-        scale: 0.82,
-        child: SizedBox(width: 44, height: 44, child: Icon(symbol(icon), color: color, size: size)),
-      );
+    onTap: onTap,
+    scale: 0.82,
+    child: SizedBox(
+      width: 44,
+      height: 44,
+      child: Icon(symbol(icon), color: color, size: size),
+    ),
+  );
 }
 
 class _NowGame extends StatelessWidget {
@@ -844,13 +957,21 @@ class _NowGame extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   WidgetTitle(icon: 'pad', text: g.s('source'), color: p.red),
-                  Text(g.s('name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(17, p.label, weight: FontWeight.w600)),
+                  Text(
+                    g.s('name'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t(17, p.label, weight: FontWeight.w600),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Text('Gráfica', style: t(12, p.label2)),
                       const Spacer(),
-                      Text('${gpu == null ? '—' : '$gpu %'}${temp == null ? '' : ' · $temp°'}', style: t(12, p.label, weight: FontWeight.w600)),
+                      Text(
+                        '${gpu == null ? '—' : '$gpu %'}${temp == null ? '' : ' · $temp°'}',
+                        style: t(12, p.label, weight: FontWeight.w600),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -886,14 +1007,18 @@ class _NowAlerts extends StatelessWidget {
     final next = list.isEmpty ? null : list.first;
     final local = s.s('timer');
     final isTimer = next == null || next.s('kind') == 'timer';
-    final title = next == null && local.isEmpty ? 'Avisos' : isTimer ? 'Temporizador' : 'Recordatorio';
+    final title = next == null && local.isEmpty
+        ? 'Avisos'
+        : isTimer
+        ? 'Temporizador'
+        : 'Recordatorio';
     Widget big(String a, String b) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(a, maxLines: 1, style: t(24, p.label, weight: FontWeight.w600)),
-            Text(b, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(14, p.label2)),
-          ],
-        );
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(a, maxLines: 1, style: t(24, p.label, weight: FontWeight.w600)),
+        Text(b, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(14, p.label2)),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
@@ -906,7 +1031,8 @@ class _NowAlerts extends StatelessWidget {
                 const Spacer(),
                 if (next != null || local.isNotEmpty) ...[
                   Text(next?.s('left') ?? local, style: t(38, p.label, weight: FontWeight.w600)),
-                  if (next != null && next.s('kind') != 'timer') Text(next.s('text'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(14, p.label2)),
+                  if (next != null && next.s('kind') != 'timer')
+                    Text(next.s('text'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(14, p.label2)),
                 ] else if (!s.b('linked'))
                   big('Sin conexión', 'Los avisos vuelven con el PC')
                 else
@@ -921,7 +1047,11 @@ class _NowAlerts extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   for (final (i, u) in list.skip(1).take(2).indexed) ...[
-                    if (i > 0) Padding(padding: const EdgeInsets.only(left: 22), child: Container(height: 0.5, color: p.separator)),
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 22),
+                        child: Container(height: 0.5, color: p.separator),
+                      ),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 9),
                       child: Row(
@@ -929,10 +1059,20 @@ class _NowAlerts extends StatelessWidget {
                           Container(
                             width: 14,
                             height: 14,
-                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: u.s('kind') == 'timer' ? p.orange : p.blue, width: 1.6)),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: u.s('kind') == 'timer' ? p.orange : p.blue, width: 1.6),
+                            ),
                           ),
                           const SizedBox(width: 8),
-                          Expanded(child: Text(u.s('kind') == 'timer' ? 'Temporizador' : u.s('text'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(14, p.label))),
+                          Expanded(
+                            child: Text(
+                              u.s('kind') == 'timer' ? 'Temporizador' : u.s('text'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t(14, p.label),
+                            ),
+                          ),
                           const SizedBox(width: 8),
                           Text(u.s('left'), style: t(14, p.label2)),
                         ],
@@ -952,12 +1092,12 @@ class _NowAlerts extends StatelessWidget {
 // ───────────────────────── widgets pequeños ─────────────────────────
 
 Color fichaColor(String key, Ios p) => switch (key) {
-      'moodle' => p.blue,
-      'gastos' => p.green,
-      'estudio' => p.indigo,
-      'gym' => p.orange,
-      _ => p.teal,
-    };
+  'moodle' => p.blue,
+  'gastos' => p.green,
+  'estudio' => p.indigo,
+  'gym' => p.orange,
+  _ => p.teal,
+};
 
 /// Las fichas elegidas, como widgets pequeños de iOS: el título en su color arriba y el valor grande debajo.
 class SmallWidgets extends StatelessWidget {
@@ -992,7 +1132,8 @@ class SmallWidgets extends StatelessWidget {
                         Text(f.s('value'), maxLines: 1, style: t(17, p.label, weight: FontWeight.w600)),
                         if (f.s('sub').isNotEmpty) ...[
                           const SizedBox(width: 5),
-                          Expanded(child: Text(f.s('sub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, f.b('alert') ? p.red : p.label2))),
+                          // Entero o nada: un «UD …» cortado se ve descuidado (los widgets de iOS no cortan así).
+                          Expanded(child: WholeOrNothing(f.s('sub'), style: t(12, f.b('alert') ? p.red : p.label2))),
                         ],
                       ],
                     ),
@@ -1006,7 +1147,6 @@ class SmallWidgets extends StatelessWidget {
     );
   }
 }
-
 
 // ───────────────────────── el dock ─────────────────────────
 
@@ -1023,7 +1163,8 @@ class Dock extends StatelessWidget {
     final pending = s.s('pendingId');
     return Glass(
       p: p,
-      premium: true,
+      // Cristal líquido normal (no el «premium» con dispersión): el Redmi no da para más a 60 cuadros por segundo.
+      liquid: true,
       radius: 32,
       color: p.night ? const Color(0x331C1C1E) : const Color(0x40FFFFFF),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -1037,6 +1178,7 @@ class Dock extends StatelessWidget {
               icon: a.s('icon'),
               color: p.tone(a.s('color')),
               image: link.image(a.m['art'] as String?),
+              imageColor: link.imageColor(a.m['art'] as String?),
               enabled: s.b('canAct'),
               confirming: pending == a.s('id'),
               secondsLeft: s.i('secondsLeft'),
@@ -1046,7 +1188,14 @@ class Dock extends StatelessWidget {
           // Una raya separa lo del PC de lo de Vega (como las apps recientes del dock del iPad).
           Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 6), color: p.label.withValues(alpha: 0.15)),
           HomeIcon(p: p, label: 'Mesa', icon: 'sliders', color: p.indigo, onTap: () => link.act('mesa'), tag: 'dock-mesa'),
-          HomeIcon(p: p, label: 'Ajustes', icon: 'gear', color: const Color(0xFF8E8E93), onTap: () => link.act('more', true), tag: 'dock-mas'),
+          HomeIcon(
+            p: p,
+            label: 'Ajustes',
+            icon: 'gear',
+            color: const Color(0xFF8E8E93),
+            onTap: () => link.act('more', true),
+            tag: 'dock-mas',
+          ),
         ],
       ),
     );
@@ -1062,6 +1211,7 @@ class HomeIcon extends StatelessWidget {
     required this.icon,
     required this.color,
     this.image,
+    this.imageColor,
     this.enabled = true,
     this.confirming = false,
     this.secondsLeft = 0,
@@ -1076,6 +1226,7 @@ class HomeIcon extends StatelessWidget {
   final String label, icon;
   final Color color;
   final ImageProvider? image;
+  final Color? imageColor;
   final bool enabled, confirming, showLabel;
   final int secondsLeft;
   final VoidCallback onTap;
@@ -1090,10 +1241,13 @@ class HomeIcon extends StatelessWidget {
             width: size,
             height: size,
             alignment: Alignment.center,
-            decoration: ShapeDecoration(shape: squircle(size * 0.225), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighter(p.red), p.red])),
+            decoration: ShapeDecoration(
+              shape: squircle(size * 0.225),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighter(p.red), p.red]),
+            ),
             child: Text('$secondsLeft', style: t(24, const Color(0xFFFFFFFF), weight: FontWeight.w600)),
           )
-        : AppIcon(icon: icon, color: color, size: size, image: image);
+        : AppIcon(icon: icon, color: color, size: size, image: image, imageColor: imageColor);
     final canTap = enabled || confirming;
     Widget body = Press(onTap: canTap ? onTap : null, scale: 0.86, dim: true, child: picture);
     if (onEdit != null) {
@@ -1135,4 +1289,25 @@ class HomeIcon extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Un texto de una línea que se muestra entero o no se muestra.
+class WholeOrNothing extends StatelessWidget {
+  const WholeOrNothing(this.text, {super.key, required this.style});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final tp = TextPainter(
+        text: TextSpan(text: text, style: style),
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final fits = tp.width <= box.maxWidth;
+      tp.dispose();
+      return fits ? Text(text, maxLines: 1, style: style) : const SizedBox.shrink();
+    },
+  );
 }

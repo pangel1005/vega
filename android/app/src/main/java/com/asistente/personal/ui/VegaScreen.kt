@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -379,6 +383,13 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
             if (flutter) {
                 // Flutter ocupa toda la pantalla (dibuja su propio fondo) y deja libre la franja del riel.
                 val railInset = LocalRailInset.current?.value ?: 0f
+                val safeArea = WindowInsets.safeDrawing.asPaddingValues()
+                val safe = floatArrayOf(
+                    safeArea.calculateLeftPadding(LayoutDirection.Ltr).value,
+                    safeArea.calculateTopPadding().value,
+                    safeArea.calculateRightPadding(LayoutDirection.Ltr).value,
+                    safeArea.calculateBottomPadding().value,
+                )
                 CristalFlutter(
                     LayoutArgs(
                         m, a, mood, glance, elapsed, secondsLeft, canAct, press,
@@ -397,7 +408,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                         onOpenNotes = { showAvisos = true },
                         confirmFraction = null,
                     ),
-                    CristalNav(showMore, { showMore = it }, { editing = it }, railInset, sleepFade),
+                    CristalNav(showMore, { showMore = it }, { editing = it }, railInset, sleepFade, safe),
                     Modifier.fillMaxSize(),
                 )
             }

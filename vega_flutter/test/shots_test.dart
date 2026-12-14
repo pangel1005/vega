@@ -2,7 +2,9 @@
 // los símbolos de verdad. Se guardan en `test/capturas/` con `flutter test --update-goldens`.
 
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -20,6 +22,17 @@ String _pubFile(String package, String rel) {
   var root = m.group(1)!;
   root = root.startsWith('file:///') ? Uri.parse(root).toFilePath() : '.dart_tool/$root';
   return '$root/$rel';
+}
+
+/// Un logo redondo de prueba (como los que manda el PC para Discord o Spotify): un círculo de color con un dibujo blanco.
+Future<Uint8List> _logo(Color color) async {
+  final rec = ui.PictureRecorder();
+  final c = Canvas(rec);
+  c.drawCircle(const Offset(48, 48), 48, Paint()..color = color);
+  c.drawRRect(RRect.fromLTRBR(26, 34, 70, 62, const Radius.circular(12)), Paint()..color = const Color(0xFFFFFFFF));
+  final img = await rec.endRecording().toImage(96, 96);
+  final data = await img.toByteData(format: ui.ImageByteFormat.png);
+  return data!.buffer.asUint8List();
 }
 
 Map<String, dynamic> _base({bool night = false}) => {
@@ -52,10 +65,10 @@ Map<String, dynamic> _base({bool night = false}) => {
         {'key': 'gym', 'name': 'Gimnasio', 'icon': 'flame', 'value': '6 días', 'sub': 'racha', 'alert': false},
       ],
       'quick': [
-        {'id': 'spotify', 'label': 'Spotify', 'icon': 'app', 'color': 'green'},
+        {'id': 'spotify', 'label': 'Spotify', 'icon': 'app', 'color': 'green', 'art': 'logo_verde'},
         {'id': 'off', 'label': 'Apagar PC', 'icon': 'power', 'color': 'red'},
         {'id': 'rec', 'label': 'Grabar', 'icon': 'record', 'color': 'red'},
-        {'id': 'discord', 'label': 'Discord', 'icon': 'app', 'color': 'orange'},
+        {'id': 'discord', 'label': 'Discord', 'icon': 'app', 'color': 'orange', 'art': 'logo_morado'},
         {'id': 'play', 'label': 'Play / pausa', 'icon': 'play', 'color': 'orange'},
         {'id': 'mute', 'label': 'Silenciar', 'icon': 'mute', 'color': 'orange'},
       ],
@@ -109,7 +122,21 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final link = Link()..set(state);
+    await tester.runAsync(() async {
+      for (final (key, color) in [('logo_verde', const Color(0xFF1ED760)), ('logo_morado', const Color(0xFF5865F2))]) {
+        final bytes = await _logo(color);
+        link.images[key] = MemoryImage(bytes);
+        link.imageColors[key] = (await Link.edgeColor(bytes))!;
+      }
+    });
     await tester.pumpWidget(LiquidGlassWidgets.wrap(child: VegaApp(link: link)));
+    // Las imágenes se descodifican fuera del reloj falso de la prueba.
+    final ctx = tester.element(find.byType(VegaApp));
+    await tester.runAsync(() async {
+      for (final img in link.images.values) {
+        await precacheImage(img, ctx);
+      }
+    });
     await tester.pump(const Duration(milliseconds: 500));
     if (sheet) {
       link.set({...state, 'sheet': true});

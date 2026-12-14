@@ -23,6 +23,9 @@ class Ios {
   /// El velo de los widgets de la pantalla de inicio: casi opaco, sobre el fondo desenfocado.
   Color get widget => night ? const Color(0x8C1C1C1E) : const Color(0xB8FFFFFF);
 
+  /// Los paneles de contenido (widgets, notificación): casi opacos, sin desenfoque.
+  Color get panel => night ? const Color(0xD91C1C1E) : const Color(0xE6F7F7FA);
+
   /// El fondo de una lista agrupada (Ajustes) y sus tarjetas.
   Color get grouped => night ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
   Color get card => night ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
@@ -108,26 +111,46 @@ IconData symbol(String name) => switch (name) {
 /// Esquinas continuas de iOS (la curva que no se nota dónde empieza).
 ShapeBorder squircle(double r) => RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(r));
 
-/// El material de los widgets de iOS 26: cristal líquido (`liquid_glass_widgets`, calibrado contra iOS 26/27) con un velo
-/// encima para que el texto se lea: refracta el fondo y lleva el brillo del borde.
+/// El material de iOS 26. Como manda Apple, el cristal líquido (`liquid_glass_widgets`, que refracta lo de detrás) va solo en
+/// lo que flota: el dock, la cápsula de estado, los botones. El contenido (widgets, notificación) va en un panel casi opaco,
+/// sin desenfoque: así se lee mejor y, sobre todo, no obliga a la gráfica a recalcular el cristal de media pantalla en cada
+/// cuadro (en el Redmi eso hacía que todo fuera a tirones).
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.p, required this.child, this.radius = 24, this.color, this.padding, this.premium = false});
+  const Glass({super.key, required this.p, required this.child, this.radius = 24, this.color, this.padding, this.premium = false, this.liquid = false});
   final Ios p;
   final Widget child;
   final double radius;
   final Color? color;
   final EdgeInsets? padding;
 
-  /// La calidad alta (refracción con dispersión): solo para lo que flota, como el dock.
+  /// La calidad alta (refracción con dispersión): solo para el dock.
   final bool premium;
+
+  /// Cristal líquido de verdad (si no, panel casi opaco).
+  final bool liquid;
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      shape: LiquidRoundedSuperellipse(borderRadius: radius),
-      quality: premium ? GlassQuality.premium : GlassQuality.standard,
-      settings: LiquidGlassSettings(glassColor: color ?? p.widget, blur: 14, thickness: 18, saturation: 1.6, lightIntensity: 0.6),
+    if (premium || liquid) {
+      return GlassContainer(
+        shape: LiquidRoundedSuperellipse(borderRadius: radius),
+        quality: premium ? GlassQuality.premium : GlassQuality.standard,
+        settings: LiquidGlassSettings(glassColor: color ?? p.widget, blur: 14, thickness: 18, saturation: 1.6, lightIntensity: 0.6),
+        padding: padding,
+        child: child,
+      );
+    }
+    return Container(
       padding: padding,
+      decoration: ShapeDecoration(
+        color: color ?? p.panel,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(radius),
+          // El filo de luz de los widgets de iOS 26, muy fino.
+          side: BorderSide(color: p.night ? const Color(0x1FFFFFFF) : const Color(0x66FFFFFF), width: 0.8),
+        ),
+        shadows: p.night ? null : const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4))],
+      ),
       child: child,
     );
   }
@@ -137,41 +160,96 @@ Color lighter(Color c, [double f = 0.22]) => Color.lerp(c, const Color(0xFFFFFFF
 
 /// Un icono de app: un degradado suave de su color con esquinas continuas y el símbolo en blanco (o la imagen de la app).
 class AppIcon extends StatelessWidget {
-  const AppIcon({super.key, required this.icon, required this.color, this.size = 54, this.image});
+  const AppIcon({super.key, required this.icon, required this.color, this.size = 54, this.image, this.imageColor});
   final String icon;
   final Color color;
   final double size;
   final ImageProvider? image;
 
+  /// El color del borde del dibujo de la app: rellena las esquinas para que el logo llegue al borde, como un icono de verdad.
+  final Color? imageColor;
+
   @override
   Widget build(BuildContext context) {
+    final art = image != null;
+    final base = art ? (imageColor ?? const Color(0xFF1C1C1E)) : color;
     return Container(
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
       decoration: ShapeDecoration(
         shape: squircle(size * 0.225),
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighter(color), color]),
-        shadows: const [BoxShadow(color: Color(0x24000000), blurRadius: 6, offset: Offset(0, 1.5))],
+        // Los iconos de iOS: un degradado suave de arriba (algo más claro) a abajo; los logos, planos.
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: art ? [base, base] : [lighter(color), color]),
+        shadows: const [BoxShadow(color: Color(0x2E000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
       foregroundDecoration: ShapeDecoration(
-        // El brillo de los iconos de iOS 26: un filo de luz arriba a la izquierda que se apaga hacia abajo.
+        // El brillo de los iconos de iOS 26: un filo de luz fino arriba que se apaga hacia abajo y una luz suave en la esquina.
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(size * 0.225),
-          side: BorderSide(color: const Color(0x59FFFFFF), width: size / 54),
+          side: BorderSide(color: const Color(0x40FFFFFF), width: size / 70),
         ),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0x38FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x14000000)],
-          stops: [0, 0.45, 0.7, 1],
+          colors: [Color(0x2EFFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x10000000)],
+          stops: [0, 0.4, 0.7, 1],
         ),
       ),
-      child: image != null
-          ? Image(image: image!, fit: BoxFit.cover, gaplessPlayback: true)
+      child: art
+          ? Image(image: image!, fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.medium)
           : icon == 'vega'
               ? CustomPaint(painter: VegaEyes(const Color(0xFFFFFFFF)))
-              : Icon(symbol(icon), color: const Color(0xFFFFFFFF), size: size * 0.54, shadows: const [Shadow(color: Color(0x26000000), blurRadius: 3, offset: Offset(0, 1))]),
+              : Center(child: Glyph(symbol(icon), size: size * 0.52, color: const Color(0xFFFFFFFF), weight: size / 42)),
+    );
+  }
+}
+
+/// Un símbolo con el grosor de los de iOS. Los de `cupertino_icons` son finos (están pensados para barras); en un icono de
+/// app iOS usa los gruesos. Se engorda el trazo con un contorno redondeado del mismo color, y lleva una sombra muy suave.
+class Glyph extends StatelessWidget {
+  const Glyph(this.icon, {super.key, required this.size, required this.color, this.weight = 1.6, this.shadow = true});
+  final IconData icon;
+  final double size;
+  final Color color;
+
+  /// Cuánto se engorda el trazo (en puntos).
+  final double weight;
+  final bool shadow;
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle style(Paint? paint, {List<Shadow>? shadows}) => TextStyle(
+          inherit: false,
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          fontSize: size,
+          height: 1,
+          foreground: paint,
+          color: paint == null ? color : null,
+          shadows: shadows,
+        );
+    final text = String.fromCharCode(icon.codePoint);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Text(
+            text,
+            style: style(
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = weight
+                ..strokeJoin = StrokeJoin.round
+                ..color = color,
+              shadows: shadow ? const [Shadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1))] : null,
+            ),
+          ),
+          Text(text, style: style(null)),
+        ],
+      ),
     );
   }
 }

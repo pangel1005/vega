@@ -21,7 +21,7 @@ class Settings extends StatelessWidget {
       builder: (context, _) {
         final s = link.state;
         final p = s.b('night') ? Ios.dark : Ios.day;
-        final inset = MediaQuery.paddingOf(context);
+        final inset = s.safe(context);
         return CupertinoTheme(
           data: CupertinoThemeData(brightness: p.night ? Brightness.dark : Brightness.light, primaryColor: p.blue),
           child: ColoredBox(
@@ -118,6 +118,7 @@ class _Buttons extends StatelessWidget {
                         icon: a.s('icon'),
                         color: p.tone(a.s('color')),
                         image: link.image(a.m['art'] as String?),
+                        imageColor: link.imageColor(a.m['art'] as String?),
                         enabled: s.b('canAct'),
                         confirming: pending == a.s('id'),
                         secondsLeft: s.i('secondsLeft'),
