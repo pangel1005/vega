@@ -148,23 +148,50 @@ class _NewExpenseState extends State<_NewExpense> {
           // La categoría en un menú desplegable de iOS, y «Apuntar» en una cápsula de su color.
           Row(
             children: [
-              GlassPullDownButton(
-                icon: Icon(categoryIcon(cat), color: accent, size: 17),
-                label: _cap(cat),
-                buttonHeight: 40,
-                menuWidth: 230,
-                items: [
-                  for (final c in cats)
-                    GlassMenuItem(
-                      title: _cap(c),
-                      icon: Icon(categoryIcon(c)),
-                      iconColor: categoryColor(c, p),
-                      isSelected: c == cat,
-                      semanticsSelected: c == cat,
-                      trailing: c == cat ? const Icon(CupertinoIcons.checkmark_alt, size: 17) : null,
-                      onTap: () => setState(() => category = c),
+              // La categoría: una cápsula lisa que abre la hoja de acciones de iOS (sin cristal: ver `RoundIcon`).
+              Press(
+                onTap: () => showCupertinoModalPopup<void>(
+                  context: context,
+                  builder: (ctx) => CupertinoActionSheet(
+                    title: Text('Categoría', style: t(13, p.label2, weight: FontWeight.w600)),
+                    actions: [
+                      for (final c in cats)
+                        CupertinoActionSheetAction(
+                          onPressed: () {
+                            setState(() => category = c);
+                            Navigator.of(ctx).pop();
+                          },
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(categoryIcon(c), size: 19, color: categoryColor(c, p)),
+                              const SizedBox(width: 10),
+                              Text(_cap(c), style: t(18, p.label, weight: c == cat ? FontWeight.w600 : FontWeight.w400)),
+                            ],
+                          ),
+                        ),
+                    ],
+                    cancelButton: CupertinoActionSheetAction(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: Text('Cancelar', style: t(18, p.blue, weight: FontWeight.w600)),
                     ),
-                ],
+                  ),
+                ),
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: ShapeDecoration(color: p.fill, shape: const StadiumBorder()),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(categoryIcon(cat), color: accent, size: 17),
+                      const SizedBox(width: 8),
+                      Text(_cap(cat), style: t(16, p.label, weight: FontWeight.w500)),
+                      const SizedBox(width: 6),
+                      Icon(CupertinoIcons.chevron_up_chevron_down, size: 13, color: p.label2),
+                    ],
+                  ),
+                ),
               ),
               const Spacer(),
               Press(

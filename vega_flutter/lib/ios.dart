@@ -344,3 +344,41 @@ class _PressState extends State<Press> {
     );
   }
 }
+
+/// Un botón redondo liso (gris de iOS, o de un color), para las cabeceras de las pantallas. Sin cristal: el cristal se vuelve a
+/// calcular en cada cuadro mientras algo se mueve en pantalla (la Pompa de la isla), y en el Redmi eso bajaba a 30 cuadros.
+class RoundIcon extends StatelessWidget {
+  const RoundIcon({
+    super.key,
+    required this.p,
+    required this.icon,
+    required this.onTap,
+    this.size = 44,
+    this.iconSize = 19,
+    this.color,
+    this.ink,
+    this.label,
+  });
+  final Ios p;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final double size, iconSize;
+  final Color? color, ink;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    child: Press(
+      onTap: onTap,
+      scale: .9,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: color ?? (p.night ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA)), shape: BoxShape.circle),
+        child: Icon(icon, size: iconSize, color: ink ?? p.label),
+      ),
+    ),
+  );
+}

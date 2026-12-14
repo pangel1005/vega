@@ -8,6 +8,7 @@
 //   · y se para sola cuando algo la tapa (TickerMode) o no está en pantalla.
 // Si el sombreador no carga, se ve la cara de siempre (`fallback`).
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -118,9 +119,13 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
   bool failed = false;
   late final Ticker ticker;
   final frame = ValueNotifier<int>(0);
-  Duration lastPaint = Duration.zero;
-  Duration lastTick = Duration.zero;
+  Duration? lastTick;
   double time = 0;
+
+  /// Entre cuadro y cuadro el reloj se para y lo vuelve a arrancar este temporizador: un reloj de animación en marcha hace que
+  /// Flutter dibuje la pantalla entera 60 veces por segundo aunque nada cambie (medido en el Redmi: 60 cuadros y ~80 % de
+  /// procesador con el inicio quieto). Así se dibujan solo los cuadros de la Pompa.
+  Timer? wake;
 
   /// La expresión de ahora (va camino de la del ánimo) y lo que se le suma al animar.
   final cur = List<double>.of(Expr.reposo.v);
@@ -151,6 +156,7 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    wake?.cancel();
     ticker.dispose();
     shader?.dispose();
     held.image?.dispose();
@@ -158,8 +164,10 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  void _tick(Duration now) {
-    final dt = math.min((now - lastTick).inMicroseconds / 1e6, 0.1);
+  void _tick(Duration _) {
+    // La hora del cuadro (no la del reloj, que se reinicia al pararlo); en las pruebas, la del reloj falso.
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    final dt = lastTick == null ? 0.0 : math.min((now - lastTick!).inMicroseconds / 1e6, 0.1);
     lastTick = now;
     time += dt;
     final pose = widget.pose;
@@ -174,11 +182,16 @@ class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
     for (var i = 0; i < cur.length; i++) {
       cur[i] += (target[i] - cur[i]) * k;
     }
-    // Como mucho 30 cuadros por segundo: de sobra para una cara y la mitad de trabajo para la gráfica.
-    if ((now - lastPaint).inMicroseconds < 1e6 / widget.fps - 2000) return;
-    lastPaint = now;
     _animate();
     frame.value++;
+    // Como mucho `fps` cuadros por segundo (30 de sobra para una cara): para el reloj hasta el siguiente.
+    if (widget.fps < 55) {
+      ticker.stop();
+      wake?.cancel();
+      wake = Timer(Duration(microseconds: (1e6 / widget.fps).round() - 6000), () {
+        if (mounted && !ticker.isActive) ticker.start();
+      });
+    }
   }
 
   /// Lo que se mueve solo encima de la expresión: el bote, la respiración, la boca al hablar, la mirada al pensar…

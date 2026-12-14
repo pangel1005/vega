@@ -9,6 +9,7 @@ import 'home.dart';
 import 'ios.dart';
 import 'link.dart';
 import 'moodle.dart';
+import 'paginas.dart';
 import 'settings.dart';
 
 Future<void> main() async {
@@ -80,6 +81,7 @@ class _HomePageState extends State<HomePage> {
   void _cover() {
     _covers++;
     stage.covers = _covers;
+    stage.poke();
     if (_covers == 1) {
       _snapshot.allowSnapshotting = true;
       setState(() {});
@@ -90,6 +92,7 @@ class _HomePageState extends State<HomePage> {
     if (_covers == 0) return;
     _covers--;
     stage.covers = _covers;
+    stage.poke();
     if (_covers == 0) {
       _snapshot.allowSnapshotting = false;
       setState(() {});
@@ -128,6 +131,11 @@ class _HomePageState extends State<HomePage> {
     final Widget? page = switch (want) {
       'gastos' => GastosPage(link: link),
       'moodle' => MoodlePage(link: link),
+      'avisos' => AvisosPage(link: link),
+      'musica' => MusicaPage(link: link),
+      'juego' => JuegoPage(link: link),
+      'mesa' => MesaPage(link: link),
+      'chat' => ChatPage(link: link),
       _ => null,
     };
     if (page == null) return;

@@ -36,25 +36,25 @@ class Settings extends StatelessWidget {
                     child: Row(
                       children: [
                         const SizedBox(width: 16),
-                        GlassIconButton(
-                          icon: const Icon(CupertinoIcons.xmark),
+                        RoundIcon(
+                          p: p,
+                          icon: CupertinoIcons.xmark,
                           iconSize: 17,
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          semanticLabel: 'Cerrar',
+                          onTap: () => Navigator.of(context).maybePop(),
+                          label: 'Cerrar',
                         ),
                         Expanded(
                           child: Center(
                             child: Text('Ajustes', style: t(17, p.label, weight: FontWeight.w600)),
                           ),
                         ),
-                        GlassIconButton(
-                          icon: const Icon(CupertinoIcons.checkmark_alt),
-                          iconSize: 19,
-                          style: GlassButtonStyle.prominent,
-                          tintColor: p.blue,
-                          iconColor: const Color(0xFFFFFFFF),
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          semanticLabel: 'Hecho',
+                        RoundIcon(
+                          p: p,
+                          icon: CupertinoIcons.checkmark_alt,
+                          color: p.blue,
+                          ink: const Color(0xFFFFFFFF),
+                          onTap: () => Navigator.of(context).maybePop(),
+                          label: 'Hecho',
                         ),
                         const SizedBox(width: 16),
                       ],
@@ -163,14 +163,24 @@ Widget _icon(String icon, Color color) => Container(
 );
 
 /// Un control segmentado de iOS 26 que ocupa todo el ancho: la píldora se estira al moverse y se vuelve lente al tocarla.
-Widget _segmented(Ios p, List<String> labels, int selected, ValueChanged<int> onChanged) => GlassSegmentedControl(
-  segments: [for (final l in labels) GlassSegment(label: l)],
-  selectedIndex: selected,
-  onSegmentSelected: onChanged,
-  height: 34,
-  selectedTextStyle: t(14, p.label, weight: FontWeight.w600),
-  unselectedTextStyle: t(14, p.label, weight: FontWeight.w500),
-  backgroundColor: p.fill,
+Widget _segmented(Ios p, List<String> labels, int selected, ValueChanged<int> onChanged) => SizedBox(
+  width: double.infinity,
+  child: CupertinoSlidingSegmentedControl<int>(
+    groupValue: selected,
+    backgroundColor: p.fill,
+    thumbColor: p.night ? const Color(0xFF636366) : const Color(0xFFFFFFFF),
+    padding: const EdgeInsets.all(3),
+    onValueChanged: (i) {
+      if (i != null) onChanged(i);
+    },
+    children: {
+      for (var i = 0; i < labels.length; i++)
+        i: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(labels[i], style: t(14, p.label, weight: i == selected ? FontWeight.w600 : FontWeight.w500)),
+        ),
+    },
+  ),
 );
 
 class _Block extends StatelessWidget {
@@ -240,7 +250,7 @@ class _List extends StatelessWidget {
             'vega',
             p.blue,
             'Accesorios',
-            trailing: GlassSwitch(value: st.b('dress'), activeColor: p.green, onChanged: (v) => link.act('dress', v)),
+            trailing: CupertinoSwitch(value: st.b('dress'), activeTrackColor: p.green, onChanged: (v) => link.act('dress', v)),
           ),
         ]),
         _section(p, 'Pantalla', [
@@ -283,7 +293,7 @@ class _List extends StatelessWidget {
                 'flame',
                 p.yellow,
                 'Linterna',
-                trailing: GlassSwitch(value: cam.b('torch'), activeColor: p.green, onChanged: (v) => link.act('torch', v)),
+                trailing: CupertinoSwitch(value: cam.b('torch'), activeTrackColor: p.green, onChanged: (v) => link.act('torch', v)),
               ),
           ]),
         _section(p, null, [_row('gear', p.gray, 'Ajustes de Android', onTap: () => link.act('android'))]),

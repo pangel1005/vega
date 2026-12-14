@@ -272,6 +272,27 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
     androidx.activity.compose.BackHandler(enabled = showStudy) { showStudy = false }
     androidx.activity.compose.BackHandler(enabled = showExpenses) { showExpenses = false }
     androidx.activity.compose.BackHandler(enabled = showAvisos) { showAvisos = false }
+    androidx.activity.compose.BackHandler(enabled = showChat) { showChat = false }
+    // Una pantalla pedida desde fuera (`adb shell am start … --es open avisos`): así se miden sus transiciones desde el PC,
+    // porque este Xiaomi no deja simular toques.
+    val request = OpenRequest.name
+    LaunchedEffect(request) {
+        when (request) {
+            "avisos" -> showAvisos = true
+            "musica" -> showMusic = true
+            "juego" -> showGame = true
+            "mesa" -> showMesa = true
+            "chat" -> showChat = true
+            "gastos" -> showExpenses = true
+            "moodle" -> showTablero = true
+            "ajustes" -> showMore = true
+            "cerrar" -> {
+                showAvisos = false; showMusic = false; showGame = false; showMesa = false; showChat = false
+                showExpenses = false; showTablero = false; showMore = false
+            }
+        }
+        OpenRequest.name = null
+    }
 
     // Cuenta atrás de la confirmación (compartida por las teclas y la hoja «Más»).
     var secondsLeft by remember { mutableIntStateOf(ui.pending?.expiresIn ?: 0) }
@@ -410,14 +431,25 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                     ),
                     CristalNav(
                         showMore, { showMore = it }, { editing = it }, railInset, sleepFade, safe,
+                        // Con Flutter, estas pantallas también las dibuja Flutter (con el estilo «Ambiente»).
                         page = when {
                             showExpenses -> "gastos"
                             showTablero -> "moodle"
+                            showAvisos -> "avisos"
+                            showMusic && ui.media != null -> "musica"
+                            showGame && ui.game != null -> "juego"
+                            showMesa -> "mesa"
+                            showChat -> "chat"
                             else -> null
                         },
                         closePage = {
                             showExpenses = false
                             showTablero = false
+                            showAvisos = false
+                            showMusic = false
+                            showGame = false
+                            showMesa = false
+                            showChat = false
                         },
                     ),
                     Modifier.fillMaxSize(),
@@ -452,7 +484,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                 if (cristal) CristalHome(args, backdrop, ios) else HomeLayout2(args)
             }
             AnimatedVisibility(
-                visible = showMesa,
+                visible = showMesa && !flutter,
                 enter = fadeIn(tween(120)) + slideInVertically(spring(dampingRatio = 0.85f, stiffness = 900f)) { it / 4 },
                 exit = fadeOut(tween(120)) + slideOutVertically(tween(160)) { it / 4 },
                 modifier = Modifier.fillMaxSize(),
@@ -476,7 +508,7 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
                 }
             }
             // Todos los avisos del PC: crecen desde su tarjeta del mosaico.
-            Expand(visible = showAvisos, origin = Origins.nowTile) {
+            Expand(visible = showAvisos && !flutter, origin = Origins.nowTile) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding().padding(10.dp)) {
                     AvisosSheet2(
                         m, a, pal, onClose = { showAvisos = false },
@@ -591,20 +623,25 @@ fun VegaScreen(m: ScreenModel, a: ScreenActions, modifier: Modifier = Modifier) 
             )
         }
         if (ui.pending != null && sleepFade == 0f) AlertFrame()
-        AnimatedVisibility(visible = showChat && sleepFade == 0f, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
+        AnimatedVisibility(visible = showChat && !flutter && sleepFade == 0f, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
             ChatOverlay2(m, pal, onClose = { showChat = false })
         }
         // La pantalla del juego crece desde su tarjeta del mosaico y vuelve a ella al cerrar.
         val playingGame = ui.game
-        Expand(visible = showGame && playingGame != null && sleepFade == 0f, origin = Origins.nowTile) {
+        Expand(visible = showGame && !flutter && playingGame != null && sleepFade == 0f, origin = Origins.nowTile) {
             if (playingGame != null) GameScreen2(m, a, pal, onClose = { showGame = false }, samples = m.gameSamples, canAct = canAct)
         }
         // La de la música, igual.
         val playing = ui.media
-        Expand(visible = showMusic && playing != null && sleepFade == 0f, origin = Origins.nowTile) {
+        Expand(visible = showMusic && !flutter && playing != null && sleepFade == 0f, origin = Origins.nowTile) {
             if (playing != null) MusicScreen2(m, a, pal, onClose = { showMusic = false })
         }
     }
+}
+
+/** La pantalla que se pidió abrir desde fuera (ver `MainActivity.onNewIntent`). */
+internal object OpenRequest {
+    var name by mutableStateOf<String?>(null)
 }
 
 /** Capa en caché: se dibuja una vez y se reutiliza hasta que su contenido cambia. */

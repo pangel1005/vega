@@ -103,6 +103,8 @@ class MainActivity : ComponentActivity() {
         // Solo en la versión de depuración: permite probar desde el PC con
         // `adb shell am start … --es test_message "texto"` (Xiaomi sin SIM no deja simular toques).
         if (BuildConfig.DEBUG) intent.getStringExtra("test_message")?.let(controller::send)
+        // Abrir una pantalla (`--es open avisos`, `--es open cerrar`): solo abre y cierra pantallas, para medirlas desde el PC.
+        intent.getStringExtra("open")?.let { com.asistente.personal.ui.OpenRequest.name = it }
     }
 
     override fun onStart() {

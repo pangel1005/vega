@@ -37,114 +37,132 @@ Future<Uint8List> _logo(Color color) async {
 }
 
 Map<String, dynamic> _base({bool night = false}) => {
-      'night': night,
-      'clock': night ? '21:48' : '14:05',
-      'date': 'Jueves 22 oct',
-      'mood': 'IDLE',
-      'moodLabel': 'Di «Vega»',
-      'assistant': 'Vega',
-      'canAct': true,
-      'mic': true,
-      'linked': true,
-      'timer': '',
-      'link': '',
-      'notes': 3,
-      'camera': {'available': true, 'on': false, 'busy': false, 'facing': 'front', 'torch': false, 'zoom': 1.0},
-      'reply': {'who': 'Tú: ¿Cómo está el PC?', 'line': 'El PC va bien: procesador al 21 %, la gráfica a 62 grados y con 7 de 8 GB de memoria.', 'bad': false},
-      'face': {'outfit': 'NONE', 'hot': false, 'low': false, 'game': false, 'bob': false, 'accent': null},
-      'pc': {'load': 21, 'temp': 62, 'ram': 0.73, 'calm': true},
-      'now': 'alerts',
-      'upcoming': [
-        {'kind': 'timer', 'text': '', 'left': '4:58'},
-        {'kind': 'reminder', 'text': 'llamar a mamá', 'left': '59:59'},
-        {'kind': 'reminder', 'text': 'sacar la basura', 'left': '1:59:59'},
-      ],
-      'fichas': [
-        {'key': 'moodle', 'name': 'Moodle', 'icon': 'cap', 'value': 'mañana', 'sub': 'Práctica 3', 'alert': false},
-        {'key': 'gastos', 'name': 'Gastos', 'icon': 'wallet', 'value': '124 €', 'sub': '7 días: 31 €', 'alert': false},
-        {'key': 'estudio', 'name': 'Estudio', 'icon': 'book', 'value': '1 h 20', 'sub': 'hoy', 'alert': false},
-        {'key': 'gym', 'name': 'Gimnasio', 'icon': 'flame', 'value': '6 días', 'sub': 'racha', 'alert': false},
-      ],
-      'quick': [
-        {'id': 'spotify', 'label': 'Spotify', 'icon': 'app', 'color': 'green', 'art': 'logo_verde'},
+  'night': night,
+  'clock': night ? '21:48' : '14:05',
+  'date': 'Jueves 22 oct',
+  'mood': 'IDLE',
+  'moodLabel': 'Di «Vega»',
+  'assistant': 'Vega',
+  'canAct': true,
+  'mic': true,
+  'linked': true,
+  'timer': '',
+  'link': '',
+  'notes': 3,
+  'camera': {'available': true, 'on': false, 'busy': false, 'facing': 'front', 'torch': false, 'zoom': 1.0},
+  'reply': {
+    'who': 'Tú: ¿Cómo está el PC?',
+    'line': 'El PC va bien: procesador al 21 %, la gráfica a 62 grados y con 7 de 8 GB de memoria.',
+    'bad': false,
+  },
+  'face': {'outfit': 'NONE', 'hot': false, 'low': false, 'game': false, 'bob': false, 'accent': null},
+  'pc': {'load': 21, 'temp': 62, 'ram': 0.73, 'calm': true},
+  'now': 'alerts',
+  'upcoming': [
+    {'kind': 'timer', 'text': '', 'left': '4:58'},
+    {'kind': 'reminder', 'text': 'llamar a mamá', 'left': '59:59'},
+    {'kind': 'reminder', 'text': 'sacar la basura', 'left': '1:59:59'},
+  ],
+  'fichas': [
+    {'key': 'moodle', 'name': 'Moodle', 'icon': 'cap', 'value': 'mañana', 'sub': 'Práctica 3', 'alert': false},
+    {'key': 'gastos', 'name': 'Gastos', 'icon': 'wallet', 'value': '124 €', 'sub': '7 días: 31 €', 'alert': false},
+    {'key': 'estudio', 'name': 'Estudio', 'icon': 'book', 'value': '1 h 20', 'sub': 'hoy', 'alert': false},
+    {'key': 'gym', 'name': 'Gimnasio', 'icon': 'flame', 'value': '6 días', 'sub': 'racha', 'alert': false},
+  ],
+  'quick': [
+    {'id': 'spotify', 'label': 'Spotify', 'icon': 'app', 'color': 'green', 'art': 'logo_verde'},
+    {'id': 'off', 'label': 'Apagar PC', 'icon': 'power', 'color': 'red'},
+    {'id': 'rec', 'label': 'Grabar', 'icon': 'record', 'color': 'red'},
+    {'id': 'discord', 'label': 'Discord', 'icon': 'app', 'color': 'orange', 'art': 'logo_morado'},
+    {'id': 'play', 'label': 'Play / pausa', 'icon': 'play', 'color': 'orange'},
+    {'id': 'mute', 'label': 'Silenciar', 'icon': 'mute', 'color': 'orange'},
+  ],
+  'groups': [
+    {
+      'name': 'Equipo',
+      'items': [
         {'id': 'off', 'label': 'Apagar PC', 'icon': 'power', 'color': 'red'},
-        {'id': 'rec', 'label': 'Grabar', 'icon': 'record', 'color': 'red'},
-        {'id': 'discord', 'label': 'Discord', 'icon': 'app', 'color': 'orange', 'art': 'logo_morado'},
-        {'id': 'play', 'label': 'Play / pausa', 'icon': 'play', 'color': 'orange'},
+        {'id': 'restart', 'label': 'Reiniciar', 'icon': 'restart', 'color': 'red'},
+        {'id': 'sleep', 'label': 'Suspender', 'icon': 'sleep', 'color': 'amber'},
+        {'id': 'lock', 'label': 'Bloquear', 'icon': 'lock', 'color': 'amber'},
+      ],
+    },
+    {
+      'name': 'Sonido',
+      'items': [
         {'id': 'mute', 'label': 'Silenciar', 'icon': 'mute', 'color': 'orange'},
+        {'id': 'vd', 'label': 'Bajar volumen', 'icon': 'volume-down', 'color': 'teal'},
+        {'id': 'vu', 'label': 'Subir volumen', 'icon': 'volume-up', 'color': 'teal'},
+        {'id': 'play', 'label': 'Play / pausa', 'icon': 'play', 'color': 'orange'},
       ],
-      'groups': [
-        {
-          'name': 'Equipo',
-          'items': [
-            {'id': 'off', 'label': 'Apagar PC', 'icon': 'power', 'color': 'red'},
-            {'id': 'restart', 'label': 'Reiniciar', 'icon': 'restart', 'color': 'red'},
-            {'id': 'sleep', 'label': 'Suspender', 'icon': 'sleep', 'color': 'amber'},
-            {'id': 'lock', 'label': 'Bloquear', 'icon': 'lock', 'color': 'amber'},
-          ],
-        },
-        {
-          'name': 'Sonido',
-          'items': [
-            {'id': 'mute', 'label': 'Silenciar', 'icon': 'mute', 'color': 'orange'},
-            {'id': 'vd', 'label': 'Bajar volumen', 'icon': 'volume-down', 'color': 'teal'},
-            {'id': 'vu', 'label': 'Subir volumen', 'icon': 'volume-up', 'color': 'teal'},
-            {'id': 'play', 'label': 'Play / pausa', 'icon': 'play', 'color': 'orange'},
-          ],
-        },
-      ],
-      'settings': {
-        'brainOnPhone': false,
-        'brainStatus': '',
-        'voice': 'Elvira',
-        'touch': 'Suave',
-        'dress': true,
-        'theme': 0,
-        'tiles': ['moodle', 'gastos', 'estudio', 'gym'],
-        'allTiles': [
-          {'key': 'moodle', 'label': 'Moodle'},
-          {'key': 'gastos', 'label': 'Gastos'},
-          {'key': 'estudio', 'label': 'Estudio'},
-          {'key': 'gym', 'label': 'Gimnasio'},
-          {'key': 'pc', 'label': 'El PC'},
-        ],
-      },
-    };
+    },
+  ],
+  'settings': {
+    'brainOnPhone': false,
+    'brainStatus': '',
+    'voice': 'Elvira',
+    'touch': 'Suave',
+    'dress': true,
+    'theme': 0,
+    'tiles': ['moodle', 'gastos', 'estudio', 'gym'],
+    'allTiles': [
+      {'key': 'moodle', 'label': 'Moodle'},
+      {'key': 'gastos', 'label': 'Gastos'},
+      {'key': 'estudio', 'label': 'Estudio'},
+      {'key': 'gym', 'label': 'Gimnasio'},
+      {'key': 'pc', 'label': 'El PC'},
+    ],
+  },
+};
 
 /// Datos de ejemplo de Gastos y Moodle (inventados).
 Map<String, dynamic> _paginas({bool night = false}) => {
-      ..._base(night: night),
-      'safe': [0, 0, 47, 0],
-      'expenses': {
-        'label': 'diciembre 2026',
-        'total': 12480.5,
-        'week': 3150.0,
-        'categories': ['comida', 'transporte', 'universidad', 'ocio', 'compras', 'salud', 'servicios', 'otros'],
-        'byCategory': [
-          {'category': 'comida', 'amount': 5200.0},
-          {'category': 'transporte', 'amount': 2900.0},
-          {'category': 'universidad', 'amount': 2100.0},
-          {'category': 'ocio', 'amount': 1480.5},
-          {'category': 'servicios', 'amount': 800.0},
-        ],
-        'pending': [
-          {'id': 91, 'amount': 845.0, 'category': 'comida', 'note': 'Supermercado', 'at': 1797200000},
-        ],
-        'recent': [
-          {'id': 12, 'amount': 350.0, 'category': 'transporte', 'note': 'Uber', 'at': 1797190000},
-          {'id': 11, 'amount': 1250.5, 'category': 'comida', 'note': '', 'at': 1797100000},
-          {'id': 10, 'amount': 2100.0, 'category': 'universidad', 'note': 'Libro de cálculo', 'at': 1797000000},
-          {'id': 9, 'amount': 480.0, 'category': 'ocio', 'note': 'Cine', 'at': 1796900000},
-        ],
-      },
-      'tasks': [
-        {'uid': 'a', 'title': 'Práctica 2: listas enlazadas', 'course': 'Estructuras de datos', 'lane': 'overdue', 'left': 'hace 2 h', 'big': 'vencida'},
-        {'uid': 'b', 'title': 'Cuestionario del tema 4', 'course': 'Cálculo II', 'lane': 'today', 'left': 'en 3 h', 'big': '3 h'},
-        {'uid': 'c', 'title': 'Práctica 3: árboles binarios de búsqueda', 'course': 'Estructuras de datos', 'lane': 'week', 'left': 'vie 18 · 23:59', 'big': '4 d'},
-        {'uid': 'd', 'title': 'Ensayo sobre ética profesional', 'course': 'Ética', 'lane': 'week', 'left': 'dom 20 · 23:59', 'big': '6 d'},
-        {'uid': 'e', 'title': 'Proyecto final', 'course': 'Bases de datos', 'lane': 'later', 'left': 'mar 12 ene · 23:59', 'big': '29 d'},
-      ],
-    };
+  ..._base(night: night),
+  'safe': [0, 0, 47, 0],
+  'expenses': {
+    'label': 'diciembre 2026',
+    'total': 12480.5,
+    'week': 3150.0,
+    'categories': ['comida', 'transporte', 'universidad', 'ocio', 'compras', 'salud', 'servicios', 'otros'],
+    'byCategory': [
+      {'category': 'comida', 'amount': 5200.0},
+      {'category': 'transporte', 'amount': 2900.0},
+      {'category': 'universidad', 'amount': 2100.0},
+      {'category': 'ocio', 'amount': 1480.5},
+      {'category': 'servicios', 'amount': 800.0},
+    ],
+    'pending': [
+      {'id': 91, 'amount': 845.0, 'category': 'comida', 'note': 'Supermercado', 'at': 1797200000},
+    ],
+    'recent': [
+      {'id': 12, 'amount': 350.0, 'category': 'transporte', 'note': 'Uber', 'at': 1797190000},
+      {'id': 11, 'amount': 1250.5, 'category': 'comida', 'note': '', 'at': 1797100000},
+      {'id': 10, 'amount': 2100.0, 'category': 'universidad', 'note': 'Libro de cálculo', 'at': 1797000000},
+      {'id': 9, 'amount': 480.0, 'category': 'ocio', 'note': 'Cine', 'at': 1796900000},
+    ],
+  },
+  'tasks': [
+    {
+      'uid': 'a',
+      'title': 'Práctica 2: listas enlazadas',
+      'course': 'Estructuras de datos',
+      'lane': 'overdue',
+      'left': 'hace 2 h',
+      'big': 'vencida',
+    },
+    {'uid': 'b', 'title': 'Cuestionario del tema 4', 'course': 'Cálculo II', 'lane': 'today', 'left': 'en 3 h', 'big': '3 h'},
+    {
+      'uid': 'c',
+      'title': 'Práctica 3: árboles binarios de búsqueda',
+      'course': 'Estructuras de datos',
+      'lane': 'week',
+      'left': 'vie 18 · 23:59',
+      'big': '4 d',
+    },
+    {'uid': 'd', 'title': 'Ensayo sobre ética profesional', 'course': 'Ética', 'lane': 'week', 'left': 'dom 20 · 23:59', 'big': '6 d'},
+    {'uid': 'e', 'title': 'Proyecto final', 'course': 'Bases de datos', 'lane': 'later', 'left': 'mar 12 ene · 23:59', 'big': '29 d'},
+  ],
+};
 
 void main() {
   setUpAll(() async {
@@ -178,7 +196,10 @@ void main() {
     if (page.isNotEmpty) {
       link.set({...state, 'page': page});
       await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      // Cuadro a cuadro, para que la Pompa (que va con muelles) llegue a la isla.
+      for (var i = 0; i < 70; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
     }
     if (sheet) {
       link.set({...state, 'sheet': true});
@@ -191,83 +212,276 @@ void main() {
 
   testWidgets('inicio de día', (t) => shot(t, 'F_inicio_dia', _base()));
   testWidgets('inicio de noche', (t) => shot(t, 'F_inicio_noche', _base(night: true)));
-  testWidgets('música de noche', (t) => shot(t, 'F_musica_noche', {
-        ..._base(night: true),
-        'now': 'music',
-        'face': {'outfit': 'HEADPHONES', 'accent': 0xFF6E5BFF},
-        'media': {'title': 'Costa Azul', 'artist': 'Luces de Neón', 'playing': true, 'pos': 197.0, 'dur': 293.0, 'accent': 0xFF6E5BFF},
-      }));
-  testWidgets('escuchando de día', (t) => shot(t, 'F_escuchando_dia', {..._base(), 'mood': 'LISTEN', 'moodLabel': 'Te escucho', 'timer': '5:00'}));
-  testWidgets('jugando de noche', (t) => shot(t, 'F_juego_noche', {
-        ..._base(night: true),
-        'now': 'game',
-        'face': {'outfit': 'HEADSET', 'game': true, 'accent': 0xFFE0475B},
-        'pc': {'load': 96, 'temp': 71, 'ram': 0.73},
-        'game': {'name': 'Counter-Strike 2', 'source': 'Steam', 'session': '1:06:30', 'score': '', 'match': '', 'gpu': 96, 'gpuTemp': 71, 'accent': 0xFFE0475B},
-      }));
-  testWidgets('confirmar de día', (t) => shot(t, 'F_confirmar_dia', {
-        ..._base(),
-        'mood': 'ALERT',
-        'confirming': true,
-        'pendingId': 'off',
-        'secondsLeft': 13,
-        'reply': {'who': 'Confirma', 'line': 'Voy a apagar el PC. Toca la tecla otra vez o di «sí».', 'bad': true},
-      }));
-  testWidgets('sin conexión de noche', (t) => shot(t, 'F_reconectando_noche', {
-        ..._base(night: true),
-        'mood': 'OFFLINE',
-        'moodLabel': 'Sin conexión',
-        'linked': false,
-        'canAct': false,
-        'link': 'Reconectando…',
-        'pc': null,
-        'notes': 0,
-        'upcoming': [],
-        'reply': {'who': '', 'line': 'El PC no responde. ¿Está Vega encendida en el PC? · reintento en 4 s', 'bad': true},
-      }));
+  testWidgets(
+    'música de noche',
+    (t) => shot(t, 'F_musica_noche', {
+      ..._base(night: true),
+      'now': 'music',
+      'face': {'outfit': 'HEADPHONES', 'accent': 0xFF6E5BFF},
+      'media': {'title': 'Costa Azul', 'artist': 'Luces de Neón', 'playing': true, 'pos': 197.0, 'dur': 293.0, 'accent': 0xFF6E5BFF},
+    }),
+  );
+  testWidgets(
+    'escuchando de día',
+    (t) => shot(t, 'F_escuchando_dia', {..._base(), 'mood': 'LISTEN', 'moodLabel': 'Te escucho', 'timer': '5:00'}),
+  );
+  testWidgets(
+    'jugando de noche',
+    (t) => shot(t, 'F_juego_noche', {
+      ..._base(night: true),
+      'now': 'game',
+      'face': {'outfit': 'HEADSET', 'game': true, 'accent': 0xFFE0475B},
+      'pc': {'load': 96, 'temp': 71, 'ram': 0.73},
+      'game': {
+        'name': 'Counter-Strike 2',
+        'source': 'Steam',
+        'session': '1:06:30',
+        'score': '',
+        'match': '',
+        'gpu': 96,
+        'gpuTemp': 71,
+        'accent': 0xFFE0475B,
+      },
+    }),
+  );
+  testWidgets(
+    'confirmar de día',
+    (t) => shot(t, 'F_confirmar_dia', {
+      ..._base(),
+      'mood': 'ALERT',
+      'confirming': true,
+      'pendingId': 'off',
+      'secondsLeft': 13,
+      'reply': {'who': 'Confirma', 'line': 'Voy a apagar el PC. Toca la tecla otra vez o di «sí».', 'bad': true},
+    }),
+  );
+  testWidgets(
+    'sin conexión de noche',
+    (t) => shot(t, 'F_reconectando_noche', {
+      ..._base(night: true),
+      'mood': 'OFFLINE',
+      'moodLabel': 'Sin conexión',
+      'linked': false,
+      'canAct': false,
+      'link': 'Reconectando…',
+      'pc': null,
+      'notes': 0,
+      'upcoming': [],
+      'reply': {'who': '', 'line': 'El PC no responde. ¿Está Vega encendida en el PC? · reintento en 4 s', 'bad': true},
+    }),
+  );
   testWidgets('gastos de día', (t) => shot(t, 'F_gastos_dia', _paginas(), page: 'gastos'));
   testWidgets('gastos de noche', (t) => shot(t, 'F_gastos_noche', _paginas(night: true), page: 'gastos'));
   testWidgets('moodle de día', (t) => shot(t, 'F_moodle_dia', _paginas(), page: 'moodle'));
   testWidgets('moodle de noche', (t) => shot(t, 'F_moodle_noche', _paginas(night: true), page: 'moodle'));
   // El inicio StandBy (el de por defecto).
   Map<String, dynamic> sb(Map<String, dynamic> m) => {
-        ...m,
-        'safe': [0, 0, 47, 0],
-        'settings': {...(m['settings'] as Map<String, dynamic>), 'standby': true},
-      };
+    ...m,
+    'safe': [0, 0, 47, 0],
+    'settings': {...(m['settings'] as Map<String, dynamic>), 'standby': true},
+  };
   testWidgets('ambiente', (t) => shot(t, 'F_ambiente', sb(_base(night: true))));
-  testWidgets('ambiente escuchando', (t) => shot(t, 'F_ambiente_escucha', sb({..._base(), 'mood': 'LISTEN', 'moodLabel': 'Te escucho', 'timer': '5:00'})));
-  testWidgets('ambiente con música', (t) => shot(t, 'F_ambiente_musica', sb({
+  testWidgets(
+    'ambiente escuchando',
+    (t) => shot(t, 'F_ambiente_escucha', sb({..._base(), 'mood': 'LISTEN', 'moodLabel': 'Te escucho', 'timer': '5:00'})),
+  );
+  testWidgets(
+    'ambiente con música',
+    (t) => shot(
+      t,
+      'F_ambiente_musica',
+      sb({
         ..._base(night: true),
         'now': 'music',
         'face': {'outfit': 'HEADPHONES', 'accent': 0xFF6E5BFF},
         'media': {'title': 'Costa Azul', 'artist': 'Luces de Neón', 'playing': true, 'pos': 197.0, 'dur': 293.0, 'accent': 0xFF6E5BFF},
-      })));
-  testWidgets('ambiente jugando', (t) => shot(t, 'F_ambiente_juego', sb({
+      }),
+    ),
+  );
+  testWidgets(
+    'ambiente jugando',
+    (t) => shot(
+      t,
+      'F_ambiente_juego',
+      sb({
         ..._base(night: true),
         'now': 'game',
         'face': {'outfit': 'HEADSET', 'game': true, 'accent': 0xFFE0475B},
         'pc': {'load': 96, 'temp': 71, 'ram': 0.73},
-        'game': {'name': 'Counter-Strike 2', 'source': 'Steam', 'session': '1:06:30', 'score': '', 'match': '', 'gpu': 96, 'gpuTemp': 71, 'accent': 0xFFE0475B},
-      })));
+        'game': {
+          'name': 'Counter-Strike 2',
+          'source': 'Steam',
+          'session': '1:06:30',
+          'score': '',
+          'match': '',
+          'gpu': 96,
+          'gpuTemp': 71,
+          'accent': 0xFFE0475B,
+        },
+      }),
+    ),
+  );
   testWidgets('ambiente, otra tarjeta', (t) => shot(t, 'F_ambiente_tarjetas', sb({..._base(night: true), 'standbyPage': 1})));
-  testWidgets('ambiente, llega un aviso', (t) => shot(t, 'F_ambiente_aviso', sb({
+  testWidgets(
+    'ambiente, llega un aviso',
+    (t) => shot(
+      t,
+      'F_ambiente_aviso',
+      sb({
         ..._base(night: true),
         'notes': 4,
         'noteList': [
           {'id': 9, 'app': 'Universidad', 'title': 'Entrega del trabajo mañana a las 9:00', 'body': '', 'fresh': true},
           {'id': 8, 'app': 'PC', 'title': 'La descarga ha terminado', 'body': '', 'fresh': false},
         ],
-      })));
-  testWidgets('ambiente dormida', (t) => shot(t, 'F_ambiente_dormida', sb({..._base(night: true), 'mood': 'SLEEP', 'moodLabel': 'Dormida'})));
-  testWidgets('ambiente confirmando', (t) => shot(t, 'F_ambiente_confirmar', sb({
+      }),
+    ),
+  );
+  testWidgets(
+    'ambiente dormida',
+    (t) => shot(t, 'F_ambiente_dormida', sb({..._base(night: true), 'mood': 'SLEEP', 'moodLabel': 'Dormida'})),
+  );
+  testWidgets(
+    'ambiente confirmando',
+    (t) => shot(
+      t,
+      'F_ambiente_confirmar',
+      sb({
         ..._base(),
         'mood': 'ALERT',
         'confirming': true,
         'pendingId': 'off',
         'secondsLeft': 13,
         'reply': {'who': 'Confirma', 'line': 'Voy a apagar el PC. Toca la tecla otra vez o di «sí».', 'bad': true},
-      })));
+      }),
+    ),
+  );
   testWidgets('ajustes de día', (t) => shot(t, 'F_ajustes_dia', _base(), sheet: true));
   testWidgets('ajustes de noche', (t) => shot(t, 'F_ajustes_noche', _base(night: true), sheet: true));
+  // Las pantallas del estilo «Ambiente» (datos inventados).
+  final amb = sb(_paginas(night: true));
+  testWidgets(
+    'ambiente: avisos',
+    (t) => shot(t, 'F_pag_avisos', {
+      ...amb,
+      'noteGroups': [
+        {
+          'app': 'Discord',
+          'notes': [
+            {'id': 1, 'title': 'Marta', 'body': '¿Jugamos esta noche? Llevo el portátil', 'ago': 'ahora', 'fresh': true},
+            {'id': 2, 'title': 'Servidor del grupo', 'body': 'Nuevo mensaje en #general', 'ago': 'hace 12 min', 'fresh': false},
+          ],
+        },
+        {
+          'app': 'Correo',
+          'notes': [
+            {
+              'id': 3,
+              'title': 'Universidad',
+              'body': 'Recordatorio: la entrega del trabajo es mañana a las 9:00.',
+              'ago': 'hace 1 h',
+              'fresh': false,
+            },
+          ],
+        },
+        {
+          'app': 'Steam',
+          'notes': [
+            {'id': 4, 'title': 'Descarga terminada', 'body': 'Ya puedes jugar.', 'ago': 'hace 3 h', 'fresh': false},
+          ],
+        },
+      ],
+    }, page: 'avisos'),
+  );
+  testWidgets('ambiente: avisos vacío', (t) => shot(t, 'F_pag_avisos_vacio', {...amb, 'noteGroups': []}, page: 'avisos'));
+  final musica = {
+    ...amb,
+    'now': 'music',
+    'media': {'title': 'Costa Azul', 'artist': 'Luces de Neón', 'playing': true, 'pos': 64.0, 'dur': 213.0, 'accent': 0xFF6E5BFF},
+    'mediaMore': {'app': 'Spotify', 'album': 'Verano en la ciudad'},
+    'lyrics': {
+      'synced': true,
+      'lines': [
+        for (final (i, l) in [
+          'Las luces de la avenida',
+          'se apagan cuando llegas',
+          'y el mar se queda quieto',
+          'mirando cómo te vas',
+          '',
+          'Costa azul, costa azul',
+          'quédate un rato más',
+        ].indexed)
+          {'t': 40.0 + i * 8, 'text': l},
+      ],
+    },
+  };
+  testWidgets('ambiente: música', (t) => shot(t, 'F_pag_musica', musica, page: 'musica'));
+  testWidgets(
+    'ambiente: juego',
+    (t) => shot(t, 'F_pag_juego', {
+      ...amb,
+      'now': 'game',
+      'game': {'name': 'Rocket League', 'source': 'Steam', 'session': '0:42:10', 'accent': 0xFF2E8BFF},
+      'gameMore': {
+        'developer': 'Psyonix',
+        'released': '2015',
+        'hours': '312 h',
+        'size': '24,1 GB',
+        'match': {
+          'title': 'Clasificatoria 3 contra 3',
+          'score': '3 – 2',
+          'colors': ['#2E8BFF', '#FF8A1F'],
+          'clock': '3:12',
+          'stats': [
+            {'label': 'goles', 'value': '2'},
+            {'label': 'paradas', 'value': '4'},
+            {'label': 'asistencias', 'value': '1'},
+            {'label': 'puntos', 'value': '540'},
+          ],
+          'feed': ['¡Gol! Marcaste de volea', 'Parada épica'],
+        },
+        'samples': [
+          for (var i = 0; i < 60; i++) [70 + (i * 7) % 25, 62 + (i * 3) % 12],
+        ],
+        'actions': [
+          {'id': 'captura', 'label': 'Captura', 'icon': 'camera'},
+          {'id': 'grabar', 'label': 'Grabar', 'icon': 'record'},
+        ],
+      },
+    }, page: 'juego'),
+  );
+  testWidgets(
+    'ambiente: mesa',
+    (t) => shot(t, 'F_pag_mesa', {
+      ...amb,
+      'camera': {'available': true, 'on': false, 'facing': 'front'},
+      'desk': {
+        'apps': [
+          {'key': 'spotify', 'label': 'Spotify', 'volume': 0.62, 'muted': false},
+          {'key': 'chrome', 'label': 'Navegador', 'volume': 0.35, 'muted': false},
+          {'key': 'discord', 'label': 'Discord', 'volume': 0.8, 'muted': true},
+        ],
+        'wallAvailable': true,
+        'wallpaper': 'Lluvia en la ciudad',
+        'paused': false,
+        'suggestions': [
+          {'id': 'a', 'title': 'Bosque'},
+          {'id': 'b', 'title': 'Océano'},
+          {'id': 'c', 'title': 'Montañas'},
+        ],
+      },
+    }, page: 'mesa'),
+  );
+  testWidgets(
+    'ambiente: conversación',
+    (t) => shot(t, 'F_pag_chat', {
+      ...amb,
+      'chat': [
+        {'role': 'USER', 'text': '¿Cómo está el PC?'},
+        {'role': 'ASSISTANT', 'text': 'El PC va bien: procesador al 21 %, la gráfica a 62 grados.'},
+        {'role': 'USER', 'text': 'Pon música tranquila'},
+        {'role': 'ASSISTANT', 'text': 'Hecho, suena «Costa Azul».'},
+      ],
+    }, page: 'chat'),
+  );
 }

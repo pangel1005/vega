@@ -3,7 +3,6 @@
 // Se entra con la transición de iOS (la pantalla llega desde la derecha y se vuelve deslizando desde el borde).
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'ios.dart';
 import 'link.dart';
@@ -23,7 +22,8 @@ class AppPage extends StatelessWidget {
       listenable: link,
       builder: (context, _) {
         final s = link.state;
-        final p = s.b('night') ? Ios.dark : Ios.day;
+        // Con el inicio «Ambiente», todas las pantallas son oscuras (como él); con el panel, de día o de noche.
+        final p = s.b('night') || (s.o('settings')?.b('standby') ?? true) ? Ios.dark : Ios.day;
         final inset = s.safe(context);
         return CupertinoTheme(
           data: CupertinoThemeData(brightness: p.night ? Brightness.dark : Brightness.light, primaryColor: p.blue),
@@ -36,34 +36,54 @@ class AppPage extends StatelessWidget {
                 children: [
                   SizedBox(
                     height: 48,
-                    child: Row(
-                      children: [
-                        GlassIconButton(
-                          icon: const Icon(CupertinoIcons.chevron_back),
-                          iconSize: 20,
-                          size: 44,
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          semanticLabel: 'Atrás',
-                        ),
-                        const SizedBox(width: 14),
-                        Text(title, style: t(30, p.label, weight: FontWeight.w700)),
-                        if (subtitle != null && subtitle!.isNotEmpty) ...[
-                          const SizedBox(width: 12),
-                          Flexible(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                subtitle!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: t(15, p.label2, weight: FontWeight.w500),
-                              ),
+                    child: LayoutBuilder(
+                      builder: (context, box) => Row(
+                        children: [
+                          RoundIcon(
+                            p: p,
+                            icon: CupertinoIcons.chevron_back,
+                            iconSize: 20,
+                            onTap: () => Navigator.of(context).maybePop(),
+                            label: 'Atrás',
+                          ),
+                          const SizedBox(width: 14),
+                          // El título no pasa del centro: ahí arriba está la isla de Vega.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: (box.maxWidth / 2 - 186).clamp(120, 2000)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // El título entero (solo se corta si no cabe ni solo); el subtítulo, con lo que sobre.
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: (box.maxWidth / 2 - 186).clamp(120, 2000)),
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: t(30, p.label, weight: FontWeight.w700),
+                                  ),
+                                ),
+                                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                                  const SizedBox(width: 12),
+                                  Flexible(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Text(
+                                        subtitle!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: t(15, p.label2, weight: FontWeight.w500),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
+                          const Spacer(),
+                          ?trailing,
                         ],
-                        const Spacer(),
-                        ?trailing,
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),

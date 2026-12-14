@@ -45,6 +45,10 @@ class AmbienteStage {
   /// Mientras la isla cuenta un aviso (el inicio se atenúa detrás).
   final noting = ValueNotifier<bool>(false);
   final color = ValueNotifier<Color>(const Color(0xFF64B4FF));
+
+  /// Despierta la capa de la pompa (su reloj se para cuando está quieta): cambió el hueco o hay algo encima.
+  VoidCallback? wake;
+  void poke() => wake?.call();
 }
 
 final stage = AmbienteStage();
@@ -133,7 +137,11 @@ class _AmbienteState extends State<Ambiente> {
   void _measure(Duration _) {
     final box = slotKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
-    stage.slot = box.localToGlobal(Offset.zero) & box.size;
+    final slot = box.localToGlobal(Offset.zero) & box.size;
+    if (slot != stage.slot) {
+      stage.slot = slot;
+      stage.poke();
+    }
   }
 
   @override
@@ -1021,8 +1029,12 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
   final pose = PompaPose();
   final x = _Sp(0), y = _Sp(0), size = _Sp(0);
   bool placed = false;
-  Duration last = Duration.zero;
+  Duration? last;
   double now = 0;
+
+  /// Cuando todo está quieto el reloj se para (si no, Flutter dibujaría 60 cuadros por segundo para nada); lo despiertan un
+  /// toque, un cambio de estado, el hueco o las pantallas de encima, o la próxima mirada suelta.
+  Timer? glanceTimer;
 
   // mirada
   final lx = _Sp(0)
@@ -1039,6 +1051,9 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
   Offset? grab;
   bool dragging = false;
 
+  /// Si se está moviendo (volando a la isla, volviendo, arrastrada).
+  bool moving = false;
+
   // la isla
   _Isle isle = _Isle.none;
   J? note;
@@ -1052,6 +1067,7 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     ticker = createTicker(_tick)..start();
+    stage.wake = _wake;
     link.addListener(_notes);
     // Si al abrir ya hay uno recién llegado, también se anuncia.
     WidgetsBinding.instance.addPostFrameCallback((_) => _notes());
@@ -1060,6 +1076,8 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
   @override
   void dispose() {
     link.removeListener(_notes);
+    if (stage.wake == _wake) stage.wake = null;
+    glanceTimer?.cancel();
     ticker.dispose();
     noteTimer?.cancel();
     super.dispose();
@@ -1120,11 +1138,25 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
     return Rect.fromLTWH(cx - w / 2, top, w, h);
   }
 
-  void _tick(Duration t) {
-    final dt = math.min((t - last).inMicroseconds / 1e6, .05);
+  void _wake() {
+    glanceTimer?.cancel();
+    if (!ticker.isActive) {
+      last = null;
+      ticker.start();
+    }
+  }
+
+  void _tick(Duration _) {
+    final t = SchedulerBinding.instance.currentFrameTimeStamp;
+    final dt = last == null ? 1 / 60 : math.min((t - last!).inMicroseconds / 1e6, .05);
     last = t;
     now += dt;
-    if (!mounted || !stage.on) return;
+    if (!mounted) return;
+    if (!stage.on) {
+      // Con el panel (sin «Ambiente») la capa no hace nada: el reloj, parado.
+      ticker.stop();
+      return;
+    }
     final screen = MediaQuery.sizeOf(context);
     // ¿Dónde tiene que estar la pompa?
     if (!noting && stage.covers > 0 && isle != _Isle.compact && stage.on) setState(() => isle = _Isle.compact);
@@ -1190,13 +1222,26 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
     final sp = math.sqrt(x.v * x.v + y.v * y.v);
     pose.squash = isle == _Isle.none ? math.max(-.16, -sp * .00035) : 0;
     pose.tilt = isle == _Isle.none ? (x.v * -.0005).clamp(-.25, .25) : 0;
-    stage.light.value = isle == _Isle.none ? Offset(x.x, y.x) : null;
+    // La luz de las tarjetas solo se mueve si la pompa se movió de verdad (medio píxel): si no, se repintarían todas en cada cuadro.
+    final light = isle == _Isle.none ? Offset(x.x, y.x) : null;
+    final was = stage.light.value;
+    if (light == null || was == null || (light - was).distanceSquared > .25) stage.light.value = light;
+    final nowMoving = dragging || !x.still || !y.still || !size.still || pose.squash < -.01;
+    if (nowMoving != moving) setState(() => moving = nowMoving);
     if ((before.$1 - x.x).abs() > .05 || (before.$2 - y.x).abs() > .05 || (before.$3 - size.x).abs() > .05) setState(() {});
+    // Todo quieto: se para el reloj hasta la próxima mirada (o hasta que algo la despierte).
+    if (!nowMoving && lx.still && ly.still && now - fingerAt > 2.2) {
+      ticker.stop();
+      glanceTimer?.cancel();
+      glanceTimer = Timer(Duration(milliseconds: math.max(50, ((glanceAt - now) * 1000).round())), _wake);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final s = link.state;
+    // Algo cambió (el estado, la isla): que la pompa vaya a su sitio.
+    _wake();
     if (!stage.on) return const SizedBox.shrink();
     if (!placed) return const SizedBox.shrink();
     final mood = s.s('mood');
@@ -1215,10 +1260,12 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
             child: Listener(
               behavior: HitTestBehavior.translucent,
               onPointerDown: (e) {
+                _wake();
                 finger = e.position;
                 fingerAt = now;
               },
               onPointerMove: (e) {
+                _wake();
                 finger = e.position;
                 fingerAt = now;
               },
@@ -1280,7 +1327,8 @@ class _PompaStageState extends State<PompaStage> with SingleTickerProviderStateM
                   confirming: confirming,
                   background: const Color(0xFF000000),
                   pose: pose,
-                  fps: dragging || !home ? 60 : 30,
+                  // 60 cuadros mientras vuela o se arrastra; quieta (en su hueco o en la isla), 30.
+                  fps: moving ? 60 : 30,
                   fallback: Face(
                     mood: mood,
                     ink: pompaLight(mood, confirming: confirming),

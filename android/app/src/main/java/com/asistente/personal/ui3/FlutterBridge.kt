@@ -267,6 +267,7 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
         }
         else -> o.put("now", "alerts")
     }
+    putPage(o, x, nav.page, images)
     val upcoming = JSONArray()
     t?.upcoming.orEmpty().forEach { u ->
         upcoming.put(JSONObject().put("kind", u.kind).put("text", u.text).put("left", countdownText(u.dueIn - x.elapsed)))
@@ -300,6 +301,113 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
             .put("allTiles", JSONArray(Ficha.entries.map { JSONObject().put("key", it.key).put("label", it.label) })),
     )
     return o
+}
+
+/**
+ * Lo que solo necesita la pantalla abierta (Avisos, Música, Juego, Chat): se manda mientras está abierta, para que el estado de
+ * siempre no crezca (la letra de una canción o la lista de avisos no hacen falta en el inicio).
+ */
+@Composable
+private fun putPage(o: JSONObject, x: LayoutArgs, page: String?, images: MutableMap<String, ImageBitmap>) {
+    val m = x.m
+    val ui = m.ui
+    when (page) {
+        "avisos" -> o.put(
+            "noteGroups",
+            JSONArray(
+                com.asistente.personal.ui2.groupNotes(ui.pcNotes).map { g ->
+                    JSONObject().put("app", g.app).put("icon", key("note:${g.icon}", m.noteIcons[g.icon], images) ?: JSONObject.NULL)
+                        .put(
+                            "notes",
+                            JSONArray(
+                                g.notes.map {
+                                    JSONObject().put("id", it.id).put("title", it.title).put("body", it.body.replace('\n', ' '))
+                                        .put("ago", com.asistente.personal.ui.timeAgo(it.at, m.wallMs)).put("fresh", it.id in ui.freshNotes)
+                                },
+                            ),
+                        )
+                },
+            ),
+        )
+        "musica" -> {
+            val media = ui.media ?: return
+            o.put(
+                "mediaMore",
+                JSONObject().put("app", media.app).put("album", media.album).put("canPrevious", media.canPrevious).put("canNext", media.canNext),
+            )
+            val ly = m.lyrics
+            o.put(
+                "lyrics",
+                if (ly == null) JSONObject.NULL
+                else JSONObject().put("synced", ly.synced).put("instrumental", ly.instrumental)
+                    .put("lines", JSONArray(ly.lines.map { JSONObject().put("t", it.t).put("text", it.text) })),
+            )
+        }
+        "juego" -> {
+            val g = ui.game ?: return
+            val match = g.match
+            val info = JSONObject()
+                .put("developer", g.developer).put("released", g.released).put("summary", g.summary)
+                .put("hours", g.hours?.let { com.asistente.personal.ui.hoursLabel(it) } ?: "")
+                .put("size", g.sizeGb?.let { "%.1f GB".format(java.util.Locale.forLanguageTag("es"), it) } ?: "")
+                .put("rating", g.rating ?: JSONObject.NULL)
+                .put("chips", JSONArray((g.genres + g.tags).distinct().take(5)))
+                .put("players", g.players?.let { com.asistente.personal.ui.playersLabel(it) } ?: "")
+                .put("friends", if (g.friends.isEmpty()) "" else com.asistente.personal.ui.friendsLabel(g.friends))
+                .put("achievements", g.achievements ?: JSONObject.NULL).put("achUnlocked", g.achUnlocked ?: JSONObject.NULL)
+                .put("achRecent", JSONArray(g.achRecent.take(3)))
+                .put("news", JSONArray(g.news.take(3).map { it.title }))
+            if (match != null) {
+                info.put(
+                    "match",
+                    JSONObject().put("title", match.title).put("score", match.score).put("hint", match.hint)
+                        .put("colors", JSONArray(match.colors))
+                        .put("clock", com.asistente.personal.ui.matchSeconds(match, ui.gameAt, m.clockMs())?.let { com.asistente.personal.ui.sessionClock(it) } ?: "")
+                        .put("stats", JSONArray(match.stats.take(6).map { (k, v) -> JSONObject().put("label", k).put("value", v) }))
+                        .put("feed", JSONArray(match.feed.take(3))),
+                )
+            }
+            // La gráfica de la sesión: GPU y temperatura (las últimas lecturas).
+            info.put("samples", JSONArray(m.gameSamples.takeLast(90).map { JSONArray().put(it.gpu ?: -1).put(it.temp ?: -1) }))
+            info.put(
+                "actions",
+                JSONArray(
+                    com.asistente.personal.ui.GAME_ACTIONS.mapNotNull { id -> ui.actions.firstOrNull { it.id == id } }
+                        .map { JSONObject().put("id", it.id).put("label", it.label).put("icon", it.icon) },
+                ),
+            )
+            o.put("gameMore", info)
+        }
+        "mesa" -> {
+            // Mientras la Mesa está abierta, el PC manda el volumen y el fondo cada dos segundos.
+            LaunchedEffect(Unit) {
+                while (true) {
+                    x.a.deskRefresh()
+                    kotlinx.coroutines.delay(2000)
+                }
+            }
+            val d = ui.desk
+            o.put(
+                "desk",
+                if (d == null) JSONObject.NULL
+                else JSONObject()
+                    .put("apps", JSONArray(d.apps.map { JSONObject().put("key", it.key).put("label", it.label).put("volume", it.volume.toDouble()).put("muted", it.muted) }))
+                    .put("wallAvailable", d.wallpaperAvailable).put("wallpaper", d.wallpaper).put("paused", d.paused)
+                    .put(
+                        "suggestions",
+                        JSONArray(d.suggestions.take(3).map { JSONObject().put("id", it.id).put("title", it.title).put("thumb", key("wall:${it.id}", m.wallpaperThumbs[it.id], images) ?: JSONObject.NULL) }),
+                    ),
+            )
+        }
+        "chat" -> o.put(
+            "chat",
+            JSONArray(
+                com.asistente.personal.ui.recentChat(ui.messages, 12).map {
+                    JSONObject().put("role", it.role.name).put("text", it.text).put("streaming", it.streaming)
+                },
+            ),
+        )
+    }
 }
 
 /** Los gastos del mes, para la pantalla «Gastos» de Flutter. */
@@ -383,5 +491,13 @@ private fun actionsFor(x: LayoutArgs, nav: CristalNav): Map<String, (Any?) -> Un
             }
         },
         "taskDone" to { v -> (v as? String)?.let(a.taskDone) },
+        "dismissNote" to { v -> a.dismissNote((v as? Number)?.toLong()) },
+        "seek" to { v -> (v as? Number)?.toDouble()?.let(a.mediaSeek) },
+        "deskVolume" to { v -> (v as? Map<*, *>)?.let { a.deskVolume(it["key"] as? String ?: "", (it["level"] as? Number)?.toFloat() ?: 0f, it["final"] == true) } },
+        "deskMute" to { v -> (v as? Map<*, *>)?.let { a.deskMute(it["key"] as? String ?: "", it["muted"] == true) } },
+        "deskWallpaper" to { v -> (v as? String)?.let(a.deskWallpaper) },
+        "deskRandom" to { _ -> a.deskRandom() },
+        "deskMore" to { _ -> a.deskMore() },
+        "deskPause" to { v -> a.deskPause(v == true) },
     )
 }
