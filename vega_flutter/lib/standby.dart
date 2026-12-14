@@ -21,6 +21,7 @@ import 'face.dart';
 import 'home.dart';
 import 'ios.dart';
 import 'link.dart';
+import 'pompa.dart';
 
 /// El fondo de los widgets de StandBy: gris casi negro, sobre negro.
 const _tile = Color(0xFF161618);
@@ -307,19 +308,26 @@ class _VegaTile extends StatelessWidget {
                 link.act('face');
               },
               child: Padding(
-                padding: EdgeInsets.fromLTRB(18, hat ? 22 : 10, 18, 8),
-                child: RepaintBoundary(
-                  child: Face(
-                    mood: mood,
-                    ink: glow,
-                    night: true,
-                    hot: face.b('hot'),
-                    low: face.b('low'),
-                    game: face.b('game'),
-                    outfit: face.s('outfit'),
-                    bob: face.b('bob'),
-                    pulse: link.pulse,
-                    glance: link.glance,
+                padding: EdgeInsets.zero,
+                // La pompa en 3D (si la gráfica no puede, la cara de siempre).
+                child: Pompa(
+                  mood: mood,
+                  confirming: confirming,
+                  background: _tile,
+                  fallback: Padding(
+                    padding: EdgeInsets.fromLTRB(18, hat ? 22 : 10, 18, 8),
+                    child: Face(
+                      mood: mood,
+                      ink: glow,
+                      night: true,
+                      hot: face.b('hot'),
+                      low: face.b('low'),
+                      game: face.b('game'),
+                      outfit: face.s('outfit'),
+                      bob: face.b('bob'),
+                      pulse: link.pulse,
+                      glance: link.glance,
+                    ),
                   ),
                 ),
               ),

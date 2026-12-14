@@ -1,0 +1,214 @@
+// La cara «Pompa» de Vega: una pompa de jabón en 3D con la cara de luz dentro, dibujada por la gráfica con un sombreador
+// (`shaders/pompa.frag`).
+//
+// Aquí se decide la expresión según el ánimo de Vega y se suaviza el paso de una a otra (los ojos se curvan, la boca se
+// abre, la cabeza se inclina…). Para no cargar el teléfono:
+//   · se dibuja a la mitad de resolución de la pantalla y se amplía (es una pompa borrosa por naturaleza: no se nota),
+//   · como mucho 30 veces por segundo,
+//   · y se para sola cuando algo la tapa (TickerMode) o no está en pantalla.
+// Si el sombreador no carga, se ve la cara de siempre (`fallback`).
+
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/scheduler.dart';
+
+/// Una expresión: lo que el sombreador necesita (ojos, mirada y cabeza, boca, extras y color).
+class Expr {
+  const Expr(this.v);
+
+  /// alto de ojo, ancho, alegría, — · mirada x, y, inclinación, aplastado · curva de la boca, abierta, «o», ancho ·
+  /// mofletes, —, energía, dormida · color (r, g, b).
+  final List<double> v;
+
+  static const reposo = Expr([.13, .075, 0, 0, 0, 0, 0, 0, .5, 0, 0, .15, 0, 0, .3, 0, .4, .75, 1]);
+  static const feliz = Expr([.1, .085, 1, 0, 0, .02, .07, .05, 1, .28, 0, .2, 1, 0, .8, 0, 1, .78, .3]);
+  static const escucho = Expr([.17, .082, 0, 0, 0, .02, -.13, -.03, .2, 0, .55, .1, 0, 0, .75, 0, 1, .58, .15]);
+  static const pensando = Expr([.1, .075, 0, 0, .07, .08, .1, 0, 0, 0, 0, .07, 0, 0, .6, 0, .72, .45, 1]);
+  static const hablando = Expr([.13, .078, 0, 0, 0, 0, .03, 0, .5, .3, 0, .15, 0, 0, .7, 0, .35, .6, 1]);
+  static const sorpresa = Expr([.2, .1, 0, 0, 0, .03, 0, -.09, 0, 0, 1, .1, 0, 0, 1, 0, 1, .4, .6]);
+  static const alerta = Expr([.19, .095, 0, 0, 0, .02, 0, -.06, -.2, 0, .6, .1, 0, 0, 1, 0, 1, .27, .23]);
+  static const triste = Expr([.1, .07, 0, 0, 0, -.06, -.06, .04, -.9, 0, 0, .13, 0, 0, .2, 0, .45, .55, .85]);
+  static const dormida = Expr([.012, .09, 0, 0, 0, -.03, .05, .05, .3, 0, 0, .07, 0, 0, .1, 1, .45, .45, .9]);
+
+  /// La expresión de cada ánimo de Vega (los de `Mood` en Kotlin).
+  static Expr of(String mood, {bool confirming = false}) {
+    if (confirming) return alerta;
+    return switch (mood) {
+      'LISTEN' => escucho,
+      'THINK' => pensando,
+      'TALK' => hablando,
+      'HAPPY' => feliz,
+      'SLEEP' => dormida,
+      'ALERT' => sorpresa,
+      'ERROR' => alerta,
+      'OFFLINE' => triste,
+      _ => reposo,
+    };
+  }
+}
+
+class Pompa extends StatefulWidget {
+  const Pompa({super.key, required this.mood, this.confirming = false, required this.background, required this.fallback});
+
+  final String mood;
+  final bool confirming;
+
+  /// El color de lo que hay detrás (la tarjeta), para que el borde no se note.
+  final Color background;
+
+  /// Lo que se ve si el sombreador no carga.
+  final Widget fallback;
+
+  /// Carga el sombreador por adelantado (las pruebas lo esperan antes de la primera captura).
+  static Future<void> preload() => _PompaState.preload();
+
+  @override
+  State<Pompa> createState() => _PompaState();
+}
+
+class _PompaState extends State<Pompa> with SingleTickerProviderStateMixin {
+  static Future<ui.FragmentProgram>? _program;
+
+  /// Carga el sombreador antes de que haga falta (en las pruebas, para que la primera captura ya lo tenga).
+  static Future<ui.FragmentProgram> preload() => _program ??= ui.FragmentProgram.fromAsset('shaders/pompa.frag');
+
+  ui.FragmentShader? shader;
+  bool failed = false;
+  late final Ticker ticker;
+  final frame = ValueNotifier<int>(0);
+  Duration lastPaint = Duration.zero;
+  Duration lastTick = Duration.zero;
+  double time = 0;
+
+  /// La expresión de ahora (va camino de la del ánimo) y lo que se le suma al animar.
+  final cur = List<double>.of(Expr.reposo.v);
+  final held = _Held();
+  final out = List<double>.filled(19, 0);
+
+  @override
+  void initState() {
+    super.initState();
+    ticker = createTicker(_tick)..start();
+    preload().then(
+      (p) {
+        if (mounted) setState(() => shader = p.fragmentShader());
+      },
+      onError: (_) {
+        if (mounted) setState(() => failed = true);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    ticker.dispose();
+    shader?.dispose();
+    held.image?.dispose();
+    frame.dispose();
+    super.dispose();
+  }
+
+  void _tick(Duration now) {
+    final dt = math.min((now - lastTick).inMicroseconds / 1e6, 0.1);
+    lastTick = now;
+    time += dt;
+    // Hacia la expresión del ánimo, suave (como un muelle amortiguado).
+    final target = Expr.of(widget.mood, confirming: widget.confirming).v;
+    final k = math.min(1.0, dt * 7);
+    for (var i = 0; i < cur.length; i++) {
+      cur[i] += (target[i] - cur[i]) * k;
+    }
+    // Como mucho 30 cuadros por segundo: de sobra para una cara y la mitad de trabajo para la gráfica.
+    if ((now - lastPaint).inMilliseconds < 32) return;
+    lastPaint = now;
+    _animate();
+    frame.value++;
+  }
+
+  /// Lo que se mueve solo encima de la expresión: el bote, la respiración, la boca al hablar, la mirada al pensar…
+  void _animate() {
+    final t = time;
+    for (var i = 0; i < 19; i++) {
+      out[i] = cur[i];
+    }
+    final mood = widget.confirming ? 'CONFIRM' : widget.mood;
+    out[13] = math.sin(t * 1.6) * .03 * (1 + cur[14]);
+    out[7] += math.sin(t * 2.1) * .012;
+    switch (mood) {
+      case 'HAPPY':
+        out[7] += (math.sin(t * 6)).abs() * .05 - .025;
+      case 'TALK':
+        out[9] = .12 + .32 * (math.sin(t * 9) * math.sin(t * 3.7 + 1)).abs();
+      case 'THINK':
+        out[4] = .05 * math.cos(t * .9) + .03;
+        out[5] = .08 + .02 * math.sin(t * 1.3);
+      case 'LISTEN':
+        out[6] += math.sin(t * 2.4) * .02;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (failed) return widget.fallback;
+    final s = shader;
+    if (s == null) return const SizedBox.expand();
+    return RepaintBoundary(
+      child: CustomPaint(size: Size.infinite, painter: _PompaPainter(s, out, () => time, widget.background, held, frame)),
+    );
+  }
+}
+
+/// La imagen del cuadro anterior: se suelta al pintar el siguiente.
+class _Held {
+  ui.Image? image;
+}
+
+class _PompaPainter extends CustomPainter {
+  _PompaPainter(this.shader, this.v, this.time, this.background, this.held, Listenable repaint) : super(repaint: repaint);
+
+  final ui.FragmentShader shader;
+  final List<double> v;
+  final double Function() time;
+  final Color background;
+  final _Held held;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    // A la mitad de resolución de la pantalla (en puntos lógicos, que en el Redmi es ~la mitad de los píxeles).
+    final w = size.width.ceil(), h = size.height.ceil();
+    var i = 0;
+    shader
+      ..setFloat(i++, w.toDouble())
+      ..setFloat(i++, h.toDouble())
+      ..setFloat(i++, time());
+    for (final x in v.take(16)) {
+      shader.setFloat(i++, x);
+    }
+    for (final x in v.skip(16)) {
+      shader.setFloat(i++, x);
+    }
+    shader
+      ..setFloat(i++, background.r)
+      ..setFloat(i++, background.g)
+      ..setFloat(i++, background.b);
+    final rec = ui.PictureRecorder();
+    Canvas(rec).drawRect(Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Paint()..shader = shader);
+    final pic = rec.endRecording();
+    final img = pic.toImageSync(w, h);
+    pic.dispose();
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    held.image?.dispose();
+    held.image = img;
+  }
+
+  @override
+  bool shouldRepaint(_PompaPainter old) => old.shader != shader || old.background != background;
+}

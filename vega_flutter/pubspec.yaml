@@ -21,6 +21,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: false
+  # La cara «Pompa» en 3D (ver lib/pompa.dart).
+  shaders:
+    - shaders/pompa.frag
   fonts:
     - family: Inter
       fonts:
