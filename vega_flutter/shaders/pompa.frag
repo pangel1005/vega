@@ -172,7 +172,9 @@ void main() {
     }
   }
 
-  vec3 ec = mix(vec3(1.0), uC, 0.4) * 1.7 * (1.0 - 0.55 * uX.w);
+  // La cara es luz; sobre un fondo claro (el día de «Vega viva») sería invisible: entonces es tinta oscura de su color.
+  float light = step(0.5, dot(uBg, vec3(0.299, 0.587, 0.114)));
+  vec3 ec = mix(mix(vec3(1.0), uC, 0.4) * 1.7, uC * 0.12, light) * (1.0 - 0.55 * uX.w);
   vec3 tr = pow(bg, vec3(2.2)) + inside(uv * 1.25) * 0.55;
   if (hit > 0.5) {
     tr = ec;

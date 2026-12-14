@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.asistente.personal.ui.led.Glance
 import com.asistente.personal.ui.led.Mood
@@ -167,8 +168,25 @@ internal fun outfitFor(gaming: Boolean, studying: Boolean, playing: Boolean): Ou
 
 private class FaceIn(val mood: Mood, val hot: Boolean, val low: Boolean, val game: Boolean, val bob: Boolean)
 
+/**
+ * La cara de Vega: la Pompa en 3D (ver Pompa.kt) donde el teléfono puede; si no, la cara dibujada de siempre. [background] es
+ * lo que hay detrás (si no se da, se deduce de la tinta: tinta oscura, fondo claro).
+ */
 @Composable
 internal fun Face2(
+    mood: Mood, pulse: Int, pulseAmount: Float, glance: Glance?, ink: Color, night: Boolean,
+    hot: Boolean, low: Boolean, game: Boolean, modifier: Modifier = Modifier,
+    outfit: Outfit = Outfit.NONE, bob: Boolean = false, confirming: Boolean = false, background: Color? = null,
+) {
+    val back = background ?: if (ink.luminance() < 0.4f) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)
+    Pompa(mood, confirming, back, modifier) {
+        FaceDrawn(mood, pulse, pulseAmount, glance, ink, night, hot, low, game, modifier, outfit, bob)
+    }
+}
+
+/** La cara dibujada de siempre (líneas de luz, con lo que lleve puesto). */
+@Composable
+internal fun FaceDrawn(
     mood: Mood, pulse: Int, pulseAmount: Float, glance: Glance?, ink: Color, night: Boolean,
     hot: Boolean, low: Boolean, game: Boolean, modifier: Modifier = Modifier,
     outfit: Outfit = Outfit.NONE, bob: Boolean = false,

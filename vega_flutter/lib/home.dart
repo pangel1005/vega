@@ -22,6 +22,7 @@ import 'package:mesh/mesh.dart';
 import 'face.dart';
 import 'ios.dart';
 import 'link.dart';
+import 'pompa.dart';
 
 class Home extends StatelessWidget {
   const Home({super.key, required this.link, required this.p});
@@ -230,10 +231,14 @@ class FaceSide extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => link.act('face'),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(14, hat ? 18 : 6, 14, 6),
-              // La cara se mueve siempre (parpadea, respira): en su propia capa, para no repintar lo de alrededor.
-              child: RepaintBoundary(
+            // La pompa en 3D sobre el fondo (si la gráfica no puede, la cara de siempre).
+            child: Pompa(
+              mood: mood,
+              confirming: s.b('confirming'),
+              // Lo que hay detrás es el fondo de colores: un tono medio suyo, para lo que se ve a través de la pompa.
+              background: p.night ? const Color(0xFF101A4A) : const Color(0xFF3550D8),
+              fallback: Padding(
+                padding: EdgeInsets.fromLTRB(14, hat ? 18 : 6, 14, 6),
                 child: Face(
                   mood: mood,
                   // Sobre el fondo, la cara es luz: blanca de día y de su color de noche.

@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        com.asistente.personal.ui2.checkPompa(this)
         controller.start()
         // Escucha continua: hace falta el permiso de micrófono (se pide una sola vez).
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {

@@ -234,6 +234,7 @@ private fun FaceTile(x: LayoutArgs, p: Pal, modifier: Modifier) {
                     // Se viste según lo que pasa: auriculares al jugar, gafas al estudiar, cascos con la música (y asiente con ella).
                     outfit = outfit,
                     bob = outfit == Outfit.HEADPHONES && x.mood == com.asistente.personal.ui.led.Mood.IDLE,
+                    confirming = m.ui.pending != null,
                 )
                 // La racha del gimnasio vive en la cara: una llama con los días; al tocarla, Vega en el gimnasio.
                 FaceFlame(ui.streak, text, x.onRacha, Modifier.align(Alignment.CenterEnd))

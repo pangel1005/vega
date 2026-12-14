@@ -193,6 +193,7 @@ private fun FaceWidget(x: LayoutArgs, b: Backdrop, p: Ios, modifier: Modifier) {
                     modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = faceTop, bottom = 4.dp),
                     outfit = outfit,
                     bob = outfit == Outfit.HEADPHONES && x.mood == Mood.IDLE,
+                    confirming = m.ui.pending != null,
                 )
             }
             if (line.isNotEmpty()) Notice(p, ui.assistant.ifEmpty { "Vega" }, who, line, bad, x.onChat)

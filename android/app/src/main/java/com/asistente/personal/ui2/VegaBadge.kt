@@ -54,12 +54,15 @@ internal fun VegaBadge(outfit: Outfit, color: Color, modifier: Modifier = Modifi
     // Tinta oscura sobre casi todos los colores (se lee mejor en una ficha tan pequeña); crema solo sobre los muy oscuros.
     val ink = if (color.luminance() > 0.18f) Color(0xFF211D17) else Color(0xFFFDF8EE)
     Box(modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(16.dp)).background(color).testTag("vega-badge")) {
-        Face2(
-            mood = Mood.IDLE, pulse = 0, pulseAmount = 0f, glance = null, ink = ink, night = false,
-            hot = false, low = false, game = VegaDress.on && outfit == Outfit.HEADSET,
-            modifier = Modifier.fillMaxSize().padding(start = 7.dp, end = 7.dp, top = 11.dp, bottom = 6.dp),
-            outfit = if (VegaDress.on) outfit else Outfit.NONE,
-        )
+        // La pompa ocupa la ficha entera; la cara dibujada (si no hay pompa) lleva su margen.
+        Pompa(Mood.IDLE, false, color, Modifier.fillMaxSize()) {
+            FaceDrawn(
+                mood = Mood.IDLE, pulse = 0, pulseAmount = 0f, glance = null, ink = ink, night = false,
+                hot = false, low = false, game = VegaDress.on && outfit == Outfit.HEADSET,
+                modifier = Modifier.fillMaxSize().padding(start = 7.dp, end = 7.dp, top = 11.dp, bottom = 6.dp),
+                outfit = if (VegaDress.on) outfit else Outfit.NONE,
+            )
+        }
     }
 }
 
