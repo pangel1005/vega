@@ -4,6 +4,7 @@
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 /// Los colores del sistema de iOS, de día o de noche.
@@ -290,19 +291,33 @@ class Press extends StatefulWidget {
 class _PressState extends State<Press> {
   bool down = false;
 
+  bool get live => widget.onTap != null || widget.onLong != null;
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => down = true),
-      onTapUp: (_) => setState(() => down = false),
-      onTapCancel: () => setState(() => down = false),
-      onTap: widget.onTap,
-      onLongPress: widget.onLong,
+      onTapDown: live ? (_) => setState(() => down = true) : null,
+      onTapUp: live ? (_) => setState(() => down = false) : null,
+      onTapCancel: live ? () => setState(() => down = false) : null,
+      // Un toque leve en la mano al pulsar, como los botones del iPhone.
+      onTap: widget.onTap == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              widget.onTap!();
+            },
+      onLongPress: widget.onLong == null
+          ? null
+          : () {
+              HapticFeedback.mediumImpact();
+              widget.onLong!();
+            },
       child: AnimatedScale(
         scale: down ? widget.scale : 1,
-        duration: Duration(milliseconds: down ? 90 : 320),
-        curve: down ? Curves.easeOut : Curves.easeOutBack,
+        duration: Duration(milliseconds: down ? 90 : 380),
+        // Al soltar vuelve con un muelle (se pasa un poco y se asienta), como en iOS.
+        curve: down ? Curves.easeOut : const ElasticOutCurve(0.9),
         child: AnimatedOpacity(
           opacity: widget.dim && down ? 0.75 : 1,
           duration: const Duration(milliseconds: 90),

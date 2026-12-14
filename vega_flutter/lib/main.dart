@@ -61,6 +61,28 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   bool _sheetOpen = false;
 
+  /// Mientras hay algo encima (una pantalla o Ajustes), el inicio se congela en una foto: la transición solo mueve
+  /// imágenes y la gráfica no recalcula el cristal ni la cara en cada cuadro. Así va fluida en el Redmi.
+  final _snapshot = SnapshotController();
+  int _covers = 0;
+
+  void _cover() {
+    _covers++;
+    if (_covers == 1) {
+      _snapshot.allowSnapshotting = true;
+      setState(() {});
+    }
+  }
+
+  void _uncover() {
+    if (_covers == 0) return;
+    _covers--;
+    if (_covers == 0) {
+      _snapshot.allowSnapshotting = false;
+      setState(() {});
+    }
+  }
+
   Link get link => widget.link;
 
   @override
@@ -72,6 +94,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     link.removeListener(_sync);
+    _snapshot.dispose();
     super.dispose();
   }
 
@@ -92,7 +115,9 @@ class _HomePageState extends State<HomePage> {
       _ => null,
     };
     if (page == null) return;
+    _cover();
     nav.push(CupertinoPageRoute<void>(builder: (_) => page)).then((_) {
+      _uncover();
       if (_page == want) {
         _page = '';
         // Se cerró aquí (atrás o deslizando): Kotlin tiene que saberlo.
@@ -107,8 +132,10 @@ class _HomePageState extends State<HomePage> {
     final want = link.state.b('sheet');
     if (want && !_sheetOpen) {
       _sheetOpen = true;
+      _cover();
       // Una hoja de iOS: sube, y el inicio se encoge detrás con las esquinas redondeadas.
       Navigator.of(context).push(CupertinoSheetRoute<void>(scrollableBuilder: (_, _) => Settings(link: link))).then((_) {
+        _uncover();
         _sheetOpen = false;
         // Se cerró aquí (deslizando hacia abajo u «OK»): Kotlin tiene que saberlo.
         if (link.state.b('sheet')) link.act('more', false);
@@ -125,7 +152,14 @@ class _HomePageState extends State<HomePage> {
       listenable: link,
       builder: (context, _) => CupertinoPageScaffold(
         backgroundColor: const Color(0xFF000000),
-        child: Opacity(opacity: (1 - link.state.d('fade')).clamp(0, 1), child: Home(link: link, p: p)),
+        child: Opacity(
+          opacity: (1 - link.state.d('fade')).clamp(0, 1),
+          // Tapado: sin relojes (la cara se queda quieta) y pintado como una foto.
+          child: TickerMode(
+            enabled: _covers == 0,
+            child: SnapshotWidget(controller: _snapshot, child: Home(link: link, p: p)),
+          ),
+        ),
       ),
     );
   }
