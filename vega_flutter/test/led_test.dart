@@ -98,6 +98,8 @@ void main() {
         await then(link);
         await settle(tester);
       }
+      // Que la cinta acabe su cortinilla.
+      await tester.pump(const Duration(milliseconds: 600));
       await expectLater(find.byType(VegaApp), matchesGoldenFile('capturas/${portrait ? 'V' : 'F'}_led_$name.png'));
       await tester.pumpWidget(const SizedBox());
     }

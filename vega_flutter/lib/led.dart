@@ -325,7 +325,7 @@ class DotGrid {
     }
   }
 
-  void paint(Canvas canvas, Offset o, double cell) {
+  void paint(Canvas canvas, Offset o, double cell, {double bright = 1}) {
     final r = cell * .72;
     final groups = <int, List<double>>{};
     for (var y = 0; y < rows; y++) {
@@ -343,10 +343,10 @@ class DotGrid {
     for (final e in groups.entries) {
       final k = e.key;
       paint.color = k == 0
-          ? const Color(0x12FFFFFF)
+          ? Color.fromRGBO(255, 255, 255, .07 * bright)
           : k > 10
-          ? _red.withValues(alpha: (k - 10) / 10)
-          : Color.fromRGBO(255, 255, 255, k / 10);
+          ? _red.withValues(alpha: (k - 10) / 10 * bright)
+          : Color.fromRGBO(255, 255, 255, k / 10 * bright);
       canvas.drawRawPoints(ui.PointMode.points, Float32List.fromList(e.value), paint);
     }
   }
@@ -354,41 +354,128 @@ class DotGrid {
 
 // ───────────────────────── la cara ─────────────────────────
 
-/// La cara de Vega en un círculo de radio `r` (en puntos) con centro en (cx, cy). `t` son segundos que corren.
-void dotFace(DotGrid g, double cx, double cy, double r, String mood, double t, {bool confirming = false}) {
+/// Lo que la cara recuerda entre cuadros: hacia dónde mira (y hacia dónde va) y cuándo parpadea.
+class FaceState {
+  Offset look = Offset.zero, target = Offset.zero;
+  double lastT = 0, nextGlance = 2.5, nextBlink = 3, fingerUntil = -1;
+  final _rnd = math.Random(7);
+
+  /// Un dedo en la pantalla: mira hacia él un par de segundos. `dir` va de -1 a 1 en cada eje.
+  void touch(Offset dir, double t) {
+    target = Offset(dir.dx.clamp(-1.0, 1.0), dir.dy.clamp(-1.0, 1.0));
+    fingerUntil = t + 2.2;
+    nextGlance = t + 2.2;
+  }
+
+  /// Avanza hasta `t`: vistazos sueltos cuando está tranquila y un muelle suave hacia donde quiere mirar.
+  void step(double t, String mood) {
+    final dt = (t - lastT).clamp(0.0, .1);
+    lastT = t;
+    if (t > fingerUntil && t > nextGlance) {
+      final calm = mood == 'IDLE' || mood == 'HAPPY';
+      target = calm && _rnd.nextDouble() < .6 ? Offset(_rnd.nextDouble() * 1.6 - .8, _rnd.nextDouble() * 1.0 - .5) : Offset.zero;
+      nextGlance = t + 2 + _rnd.nextDouble() * 4;
+    }
+    if (mood == 'THINK') target = const Offset(.7, -.8);
+    if (mood == 'LISTEN' || mood == 'TALK') target = t < fingerUntil ? target : Offset.zero;
+    final k = 1 - math.exp(-dt * 14);
+    look += (target - look) * k;
+  }
+
+  /// Parpadea cada 3–6 s (unas 0,15 s con los ojos cerrados).
+  bool blink(double t) {
+    if (t > nextBlink + .15) nextBlink = t + 3 + _rnd.nextDouble() * 3;
+    return t >= nextBlink && t < nextBlink + .15;
+  }
+}
+
+/// La cara de Vega en un círculo de radio `r` (en puntos) con centro en (cx, cy). Dibujada en unidades de una cara de
+/// 17 puntos y escalada, así se ve igual de grande o de pequeña. `t` son segundos que corren.
+void dotFace(DotGrid g, double cx, double cy, double r, String mood, double t, {bool confirming = false, FaceState? face}) {
+  face?.step(t, mood);
+  final look = face?.look ?? Offset.zero;
+  final blink = mood != 'SLEEP' && (face?.blink(t) ?? false);
   final frame = t * 60;
-  final blink = (frame % 220) < 6;
   final redEyes = mood == 'LISTEN' || mood == 'ALERT' || mood == 'ERROR' || confirming;
   final dimAll = mood == 'OFFLINE';
+  final k = 8.5 / r;
+  // Los ojos: dónde están y su medio alto (el ancho es fijo: 1,15).
+  final ex = look.dx * 1.1, ey = -.7 + look.dy * .9;
+  var eh = switch (mood) {
+    'LISTEN' => 3.1,
+    'THINK' => 1.5,
+    'ALERT' => 1.8,
+    'OFFLINE' => .55,
+    _ => 2.5,
+  };
+  if (mood == 'TALK') eh = 2.3 + math.sin(frame * .12) * .15;
+  if (blink) eh = .55;
+  bool eye(double ux, double uy) {
+    switch (mood) {
+      case 'HAPPY': // «^ ^»: media luna de arriba
+        final d = math.sqrt(ux * ux + (uy - 1) * (uy - 1));
+        return uy < 1 && d > 1.2 && d < 2.3;
+      case 'SLEEP': // cerrados, como una sonrisa pequeña: «‿ ‿»
+        final d = math.sqrt(ux * ux + (uy + 1.4) * (uy + 1.4));
+        return uy > -.6 && d > 1.3 && d < 2.2;
+      case 'ERROR': // «× ×»
+        return ((ux.abs() - uy.abs()).abs() < .65) && math.max(ux.abs(), uy.abs()) < 1.7;
+      case 'ALERT': // redondos, muy abiertos
+        return math.sqrt(ux * ux + uy * uy) < 1.75;
+    }
+    final ay = math.max(0.0, uy.abs() - math.max(0.0, eh - 1.15));
+    return math.sqrt(ux * ux + ay * ay) < 1.15 && uy.abs() < eh + .2;
+  }
+
   for (var y = (cy - r).floor(); y <= cy + r; y++) {
     for (var x = (cx - r).floor(); x <= cx + r; x++) {
-      final k = 8.5 / r;
       final dx = (x + .5 - cx) * k, dy = (y + .5 - cy) * k, d = math.sqrt(dx * dx + dy * dy);
       if (d > 8.3) continue;
       var on = 0.0;
       final rim = d > 7.2;
-      if (rim) on = .22;
+      if (rim) on = .2;
       if (mood == 'THINK' && rim) {
         final q = ((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * 24 + frame * .25) % 24;
         if (q < 6) on = 1;
       }
-      if (mood == 'LISTEN' && rim) on = math.sin(frame * .25 + d) > 0 ? 1 : .3;
-      if (confirming && rim) on = (frame ~/ 20).isEven ? 1 : .3;
-      // Los ojos: dos píldoras un poco inclinadas.
-      final eh = mood == 'SLEEP' || blink ? .6 : (mood == 'LISTEN' ? 3.2 : 2.6);
-      for (final ex in const [-2.6, 2.4]) {
-        final ux = dx - ex - dy * .28, uy = dy + .6;
-        final ay = math.max(0.0, uy.abs() - math.max(0.0, eh - 1.05));
-        if (math.sqrt(ux * ux + ay * ay) < 1.1 && uy.abs() < eh + .3) on = 1;
+      // Escuchando: ondas que salen del centro y llegan al borde.
+      if (mood == 'LISTEN' && rim) on = math.sin(frame * .25 + math.atan2(dy, dx) * 3) > 0 ? 1 : .3;
+      if ((confirming || mood == 'ALERT') && rim) on = (frame ~/ 20).isEven ? 1 : .3;
+      for (final side in const [-2.5, 2.5]) {
+        if (eye(dx - side - ex, dy - ey)) on = 1;
       }
-      if (mood == 'TALK') {
-        final open = 1 + (math.sin(frame * .35)).abs() * 1.4;
-        if (dx.abs() < 2.2 && dy > 3.2 && dy < 3.2 + open) on = 1;
+      // La boca (va un poco con la mirada).
+      final mx = dx - look.dx * .5, my = dy - look.dy * .4;
+      switch (mood) {
+        case 'IDLE':
+          if (my > 3.4 && my < 4.4 && mx.abs() < 2.2 - (my - 3.9).abs() * 1.4) on = .9;
+          if (my > 3.0 && my < 3.9 && mx.abs() > 1.5 && mx.abs() < 2.4) on = .9;
+        case 'HAPPY':
+          final dm = math.sqrt(mx * mx + (my - 2.2) * (my - 2.2));
+          if (my > 2.6 && dm > 1.6 && dm < 2.6) on = 1;
+        case 'TALK':
+          final open = .4 + (math.sin(frame * .35) * math.sin(frame * .13 + 1)).abs() * 1.8;
+          if ((mx * mx) / 4.4 + ((my - 3.9) * (my - 3.9)) / (open * open) < 1) on = 1;
+        case 'ERROR' || 'OFFLINE':
+          if (my > 3.6 && my < 4.4 && mx.abs() < 1.8) on = 1;
+        case 'ALERT':
+          if (math.sqrt(mx * mx + (my - 3.9) * (my - 3.9)) < .9) on = 1;
       }
-      if ((mood == 'IDLE' || mood == 'HAPPY') && dy > 3.6 && dy < 4.6 && dx.abs() < (mood == 'HAPPY' ? 3 : 2.4) - (dy - 4.1).abs()) on = .9;
-      if (mood == 'ERROR' && dy > 3.8 && dy < 4.6 && dx.abs() < 2) on = 1;
       if (dimAll) on *= .45;
-      g.put(x, y, on, redEyes && on >= 1);
+      g.put(x, y, on, redEyes && on >= 1 && !rim || (redEyes && rim && on >= 1));
+    }
+  }
+  // Dormida: «z» de puntos que suben y se apagan.
+  if (mood == 'SLEEP') {
+    for (var i = 0; i < 3; i++) {
+      final p = ((t * .35) + i / 3) % 1;
+      final zx = cx + r * (.55 + p * .35), zy = cy - r * (.35 + p * .6), s = (r / 8.5 * (.8 + p)).roundToDouble().clamp(1.0, 4.0);
+      final v = (1 - p) * .6;
+      for (var j = 0; j <= s * 2; j++) {
+        g.put(zx - s + j, zy - s, v, true);
+        g.put(zx - s + j, zy + s, v, true);
+        g.put(zx + s - j, zy - s + j, v, true);
+      }
     }
   }
 }
@@ -465,49 +552,68 @@ List<Seg> tickerSegs(J s, {J? fresh, DateTime? now}) {
   return out;
 }
 
-/// La cinta guarda cuándo empezó lo que enseña y dónde quedó cada trozo (para saber qué se toca).
+/// La cinta recuerda qué enseña y desde cuándo, y dónde quedó (para saber qué se toca).
 class TickerState {
   String key = '';
   double t0 = 0;
+  int page = 0;
   final spans = <(double, double, Seg)>[];
 }
 
+/// La cinta, por páginas: cada cosa aparece entera con una cortinilla de puntos, se queda unos segundos y deja paso a la
+/// siguiente. Lo que no cabe se queda un momento al principio y luego corre hasta que se ve el final.
 void drawTicker(DotGrid g, TickerState st, List<Seg> segs, int x0, int x1, int y, double speed, double t) {
-  final loop = segs.length > 1;
+  segs = [
+    for (final e in segs)
+      if (e.text.trim().isNotEmpty) e,
+  ];
+  if (segs.isEmpty) {
+    st.spans.clear();
+    return;
+  }
   final key = segs.map((e) => e.text).join('|');
   if (key != st.key) {
+    // Si solo cambia un dato de lo mismo (los minutos, el %), sigue en la misma página.
+    final same = st.key.split('|').length == segs.length;
     st.key = key;
-    st.t0 = t;
-  }
-  final texts = [for (final s in segs) pixelText(s.text)];
-  st.spans.clear();
-  const gap = 7;
-  final total = texts.fold<double>(0, (a, e) => a + e.w + gap), w = x1 - x0;
-  final off = (t - st.t0) * speed;
-  // Una sola cosa (lo que dice Vega, un aviso): empieza a la izquierda, se queda un segundo y pasa; luego vuelve a entrar
-  // por la derecha. Si cabe, quieta.
-  double base;
-  if (loop) {
-    base = x0 - off % total;
-  } else if (texts.first.w <= w) {
-    base = x0.toDouble();
-  } else {
-    final o = math.max(0.0, off - speed * 1.2), first = texts.first.w.toDouble();
-    base = o < first ? x0 - o : x1 - (o - first) % (first + gap + w);
-  }
-  final reps = loop ? (w / total).ceil() + 2 : 1;
-  for (var rep = 0; rep < reps; rep++) {
-    for (var i = 0; i < segs.length; i++) {
-      final td = texts[i];
-      if (base < x1 && base + td.w > x0) {
-        g.text(td, base.round(), y, isRed: segs[i].red, cx0: x0, cx1: x1);
-        st.spans.add((base, base + td.w, segs[i]));
-      }
-      final sx = (base + td.w + gap / 2).floor();
-      if (loop && sx >= x0 && sx < x1) g.put(sx, y + 3, .5);
-      base += td.w + gap;
+    if (!same) {
+      st.page = 0;
+      st.t0 = t;
     }
   }
+  final w = x1 - x0;
+  const wipe = .35, hold = 4.0, lead = 1.2, tail = 1.4;
+  double length(DotText td) => td.w <= w ? hold : lead + (td.w - w) / speed + tail;
+  // Avanza las páginas que ya acabaron (con una sola cosa, vuelve a empezar la misma).
+  var td = pixelText(segs[st.page % segs.length].text);
+  while (t - st.t0 > wipe + length(td)) {
+    st.t0 += wipe + length(td);
+    st.page = (st.page + 1) % segs.length;
+    td = pixelText(segs[st.page].text);
+  }
+  final seg = segs[st.page % segs.length];
+  final local = t - st.t0;
+  final scroll = td.w <= w ? 0.0 : ((local - wipe - lead) * speed).clamp(0.0, (td.w - w).toDouble());
+  final base = (x0 - scroll).round();
+  // La cortinilla: se descubre de izquierda a derecha con un borde de puntos encendidos.
+  final edge = local < wipe ? x0 + (local / wipe * (w + 2)).round() : x1 + 2;
+  g.text(td, base, y, isRed: seg.red, cx0: x0, cx1: math.min(x1, edge));
+  if (edge < x1) {
+    for (var yy = -1; yy < 9; yy++) {
+      g.put(edge, y + yy, .8, seg.red);
+      g.put(edge - 1, y + yy, .3, seg.red);
+    }
+  }
+  // Varias cosas: unos puntitos debajo dicen cuál es.
+  if (segs.length > 1) {
+    final dots = math.min(segs.length, 8);
+    for (var i = 0; i < dots; i++) {
+      g.put(x0 + i * 3, y + 11, i == st.page % dots ? .9 : .25, i == st.page % dots && seg.red);
+    }
+  }
+  st.spans
+    ..clear()
+    ..add((x0.toDouble(), x1.toDouble(), seg));
 }
 
 // ───────────────────────── el panel ─────────────────────────
@@ -520,13 +626,21 @@ class PanelHits {
 }
 
 class _PanelPainter extends CustomPainter {
-  _PanelPainter({required this.s, required this.time, required this.st, required this.hits, required this.fresh, required this.bottom})
-    : super(repaint: Listenable.merge([time, DotFont.ready]));
+  _PanelPainter({
+    required this.s,
+    required this.time,
+    required this.st,
+    required this.hits,
+    required this.fresh,
+    required this.bottom,
+    required this.face,
+  }) : super(repaint: Listenable.merge([time, DotFont.ready]));
   final J s;
   final ValueNotifier<double> time;
   final TickerState st;
   final PanelHits hits;
   final J? fresh;
+  final FaceState face;
 
   /// Lo que tapa la barra de abajo (dp).
   final double bottom;
@@ -536,7 +650,7 @@ class _PanelPainter extends CustomPainter {
     final t = time.value;
     final cols = (size.width / pitch).floor(), rows = (size.height / pitch).floor();
     final g = DotGrid(cols, rows);
-    final o = Offset((size.width - cols * pitch) / 2, (size.height - rows * pitch) / 2);
+    final o = Offset((size.width - cols * pitch) / 2, (size.height - rows * pitch) / 2) + burnShift(s);
     final portrait = size.height > size.width;
     final mood = fresh != null ? 'ALERT' : s.s('mood');
     final sleep = mood == 'SLEEP';
@@ -551,7 +665,7 @@ class _PanelPainter extends CustomPainter {
     if (!portrait) {
       final r = math.min((usable - 8) / 2, cols * .16).floorToDouble();
       final cx = r + 6, cy = math.max(r + 4, usable / 2 + 1);
-      dotFace(g, cx, cy, r, mood, t, confirming: s.b('confirming'));
+      dotFace(g, cx, cy, r, mood, t, confirming: s.b('confirming'), face: face);
       hits.face = Rect.fromCircle(center: o + Offset(cx * pitch, cy * pitch), radius: (r + 2) * pitch);
       final x0 = (cx + r + 10).round(), x1 = cols - 2, w = x1 - x0;
       final px = (30 * w / 94).clamp(18, 34).roundToDouble();
@@ -569,9 +683,9 @@ class _PanelPainter extends CustomPainter {
         if (colon || sleep) g.text(c, x - c.l, y, v: clockV, isRed: sleep, top: h.top);
         x += c.ww + 3;
         g.text(m, x - m.l, y, v: clockV, isRed: sleep);
-        final ty = y + h.hh + 8;
+        final ty = y + h.hh + 6;
         for (var i = x0; i < x1; i += 2) {
-          g.put(i, ty - 4, .22);
+          g.put(i, ty - 3, .22);
         }
         drawTicker(g, st, segs, x0, x1, ty, 16, t);
         hits.ticker = Rect.fromLTWH(o.dx + x0 * pitch, o.dy + (ty - 3) * pitch, w * pitch, 14 * pitch);
@@ -597,16 +711,24 @@ class _PanelPainter extends CustomPainter {
         final top = ty + 12, r = math.min(cols * .25, (usable - top - 3) / 2).floorToDouble();
         if (r > 4) {
           final cy = top + r + 1;
-          dotFace(g, cols / 2, cy, r, mood, t, confirming: s.b('confirming'));
+          dotFace(g, cols / 2, cy, r, mood, t, confirming: s.b('confirming'), face: face);
           hits.face = Rect.fromCircle(center: o + Offset(cols / 2 * pitch, cy * pitch), radius: (r + 2) * pitch);
         }
       }
     }
-    g.paint(canvas, o, pitch);
+    // De noche, los LEDs bajan (y la pantalla sufre menos).
+    g.paint(canvas, o, pitch, bright: s.b('night') ? .72 : 1);
   }
 
   @override
   bool shouldRepaint(_PanelPainter old) => true;
+}
+
+/// Para que no se queden marcados el reloj ni la cara: todo se mueve unos pocos dp cada 3 minutos (no se nota).
+Offset burnShift(J s) {
+  final parts = s.s('clock').split(':');
+  final step = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0) ~/ 3;
+  return Offset((step * 2 % 5) - 2.0, (step * 3 % 5) - 2.0);
 }
 
 // ───────────────────────── el inicio ─────────────────────────
@@ -623,6 +745,7 @@ class _LedHomeState extends State<LedHome> with SingleTickerProviderStateMixin {
   final time = ValueNotifier<double>(0);
   final st = TickerState();
   final hits = PanelHits();
+  final face = FaceState();
   late final Ticker _ticker;
   bool open = false;
 
@@ -717,12 +840,27 @@ class _LedHomeState extends State<LedHome> with SingleTickerProviderStateMixin {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: _tap,
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _PanelPainter(s: s, time: time, st: st, hits: hits, fresh: fresh, bottom: sleep ? 0 : barH + barBottom + 4),
+            Listener(
+              // Vega mira hacia donde tocas.
+              onPointerDown: (e) {
+                final c = hits.face.center, half = math.max(1.0, hits.face.width / 2);
+                face.touch((e.localPosition - c) / (half * 1.5), time.value);
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: _tap,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _PanelPainter(
+                      s: s,
+                      time: time,
+                      st: st,
+                      hits: hits,
+                      fresh: fresh,
+                      face: face,
+                      bottom: sleep ? 0 : barH + barBottom + 4,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -755,7 +893,10 @@ class _LedHomeState extends State<LedHome> with SingleTickerProviderStateMixin {
                             )
                           : const SizedBox(),
                     ),
-                    _Bar(link: link, open: open, onPlus: () => setState(() => open = !open)),
+                    Transform.translate(
+                      offset: burnShift(s),
+                      child: _Bar(link: link, open: open, onPlus: () => setState(() => open = !open)),
+                    ),
                   ],
                 ),
               ),
