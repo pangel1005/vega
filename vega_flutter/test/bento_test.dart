@@ -44,6 +44,7 @@ Map<String, dynamic> _base() => {
   'noteList': [
     {'id': 3, 'app': 'Discord', 'title': 'Ana', 'body': '¿jugamos esta noche?', 'fresh': false},
     {'id': 2, 'app': 'Correo', 'title': 'Tu pedido ha salido', 'body': '', 'fresh': false},
+    {'id': 1, 'app': 'Discord', 'title': 'Luis', 'body': 'Ya subí la partida', 'fresh': false},
   ],
   'camera': {'available': true, 'on': false},
   'reply': {'who': '', 'line': '', 'bad': false},
@@ -153,10 +154,12 @@ void main() {
   testWidgets('el aviso vuelve a «avisos» a los 5 s', (t) async {
     final link = await show(t, _base());
     await arrive(t, link);
-    expect(find.text('Hola, ¿vienes luego?'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsOneWidget);
     await t.pump(const Duration(seconds: 5));
     await t.pump(const Duration(milliseconds: 500));
-    expect(find.text('Hola, ¿vienes luego?'), findsNothing);
+    // En grande ya no (el nombre de la app solo sale ahí); el aviso queda como el último, debajo de «4 avisos».
+    expect(find.text('WhatsApp'), findsNothing);
+    expect(find.text('Hola, ¿vienes luego?'), findsOneWidget);
     expect(find.text('4 avisos'), findsOneWidget);
   });
 

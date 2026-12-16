@@ -60,7 +60,7 @@ class Updater(private val context: Context) {
             http.newCall(Request.Builder().url("$SERVER_HTTP/app/notifications/icon/$id.png").build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
                 val bytes = resp.body.bytes()
-                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let(::trimTransparent)?.asImageBitmap()
             }
         } catch (_: Exception) {
             null
@@ -167,4 +167,35 @@ class Updater(private val context: Context) {
         )
         return null
     }
+}
+
+/**
+ * Quita el borde transparente de un icono (los de Windows traen mucho aire alrededor y en pantalla salían diminutos) y lo
+ * deja cuadrado y centrado, con un poco de margen.
+ */
+internal fun trimTransparent(b: android.graphics.Bitmap): android.graphics.Bitmap {
+    val w = b.width
+    val h = b.height
+    if (!b.hasAlpha() || w < 4 || h < 4) return b
+    val px = IntArray(w * h)
+    b.getPixels(px, 0, w, 0, 0, w, h)
+    var l = w
+    var t = h
+    var r = -1
+    var bo = -1
+    for (y in 0 until h) for (x in 0 until w) {
+        if ((px[y * w + x] ushr 24) > 24) {
+            if (x < l) l = x
+            if (x > r) r = x
+            if (y < t) t = y
+            if (y > bo) bo = y
+        }
+    }
+    if (r < 0) return b
+    val side = maxOf(r - l + 1, bo - t + 1)
+    val size = side + 2 * (side / 12)
+    if (size >= w && size >= h) return b
+    val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(out).drawBitmap(b, (size - (l + r + 1)) / 2f, (size - (t + bo + 1)) / 2f, null)
+    return out
 }

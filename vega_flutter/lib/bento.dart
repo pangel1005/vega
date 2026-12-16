@@ -482,48 +482,108 @@ class _NowTile extends StatelessWidget {
     final accent = o.i('accent') == 0 ? (game ? p.green : p.orange) : Color(o.i('accent'));
     final title = game ? o.s('name') : o.s('title');
     final sub = game ? o.s('session') : o.s('artist');
+    final art = link.image(o.m['art'] as String?);
+    final playing = !game && o.b('playing');
+    final dur = o.d('dur'), pos = o.d('pos');
+    const soft = Color(0xFFAAAAAA);
+    if (title.isEmpty) {
+      return _Tile(
+        label: 'Música',
+        onTap: () => onTap('music'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _lab(CupertinoIcons.music_note, 'En el PC', p.orange),
+            const Spacer(),
+            Text('Nada suena', style: t(15, _dim, weight: FontWeight.w600)),
+          ],
+        ),
+      );
+    }
     final c = lighter(accent, .35);
     return _Tile(
-      label: title.isEmpty ? 'Música' : '$title, $sub',
+      label: '$title, $sub',
       onTap: () => onTap(game ? 'game' : 'music'),
+      // Un poco del color de la portada arriba, como las demás tarjetas de color.
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color.lerp(accent, _tile, .62)!, _tile],
-        stops: const [0, .7],
+        colors: [Color.lerp(accent, _tile, .6)!, _tile],
+        stops: const [0, .75],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _lab(game ? CupertinoIcons.game_controller_solid : CupertinoIcons.music_note, game ? 'Jugando' : 'En el PC', c),
+          Row(
+            children: [
+              Expanded(
+                child: _lab(game ? CupertinoIcons.game_controller_solid : CupertinoIcons.music_note, game ? 'Jugando' : 'En el PC', c),
+              ),
+              if (playing) _Eq(color: c) else if (!game) Icon(CupertinoIcons.pause_fill, size: 13, color: c),
+            ],
+          ),
           const Spacer(),
-          if (title.isEmpty)
-            Text('Nada suena', style: t(15, _dim, weight: FontWeight.w600))
-          else
-            Row(
-              children: [
-                Cover(image: link.image(o.m['art'] as String?), accent: accent, icon: game ? 'gamepad' : 'note', size: 38),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t(13, _white, weight: FontWeight.w600),
-                      ),
-                      Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, const Color(0xFFAAAAAA))),
-                    ],
-                  ),
+          Row(
+            children: [
+              Cover(image: art, accent: accent, icon: game ? 'gamepad' : 'note', size: 44),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t(14, _white, weight: FontWeight.w700, height: 17),
+                    ),
+                    if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, soft)),
+                  ],
                 ),
-              ],
+              ),
+            ],
+          ),
+          if (!game && dur > 0) ...[
+            const SizedBox(height: 8),
+            Container(
+              height: 3,
+              decoration: const ShapeDecoration(color: Color(0x33FFFFFF), shape: StadiumBorder()),
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: (pos / dur).clamp(0.0, 1.0),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(color: c, shape: const StadiumBorder()),
+                ),
+              ),
             ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// Tres barritas de ecualizador (está sonando).
+class _Eq extends StatelessWidget {
+  const _Eq({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      for (final h in const [7.0, 12.0, 9.0]) ...[
+        Container(
+          width: 3,
+          height: h,
+          margin: const EdgeInsets.only(left: 2),
+          decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
+        ),
+      ],
+    ],
+  );
 }
 
 /// Una de las fichas elegidas (la del gimnasio si está): su nombre, su valor grande y lo de debajo.
@@ -697,40 +757,79 @@ class _AvisosTile extends StatelessWidget {
       );
     } else {
       final n = s.i('notes');
-      final apps = <String, J>{for (final a in s.list('noteList').reversed) a.s('app'): a}.values.toList().reversed.take(5).toList();
+      final list = s.list('noteList');
+      // Las apps, de la más reciente a la más vieja, con cuántos avisos tiene cada una.
+      final count = <String, int>{};
+      final first = <String, J>{};
+      for (final a in list) {
+        count[a.s('app')] = (count[a.s('app')] ?? 0) + 1;
+        first.putIfAbsent(a.s('app'), () => a);
+      }
+      final apps = first.values.take(wide ? 6 : 4).toList();
+      final latest = list.firstOrNull;
       label = n == 0 ? 'Sin avisos' : '$n avisos';
-      child = Column(
-        key: const ValueKey('avisos'),
-        crossAxisAlignment: CrossAxisAlignment.start,
+      final head = _lab(
+        CupertinoIcons.bell_fill,
+        n == 0
+            ? 'Sin avisos'
+            : n == 1
+            ? '1 aviso'
+            : '$n avisos',
+        n == 0 ? _dim : p.red,
+      );
+      final icons = Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _lab(
-            CupertinoIcons.bell_fill,
-            n == 0
-                ? 'Sin avisos'
-                : n == 1
-                ? '1 aviso'
-                : '$n avisos',
-            n == 0 ? _dim : p.red,
-          ),
-          const Spacer(),
-          SizedBox(
-            height: 30,
-            child: Stack(
-              children: [
-                for (final (i, a) in apps.indexed)
-                  Positioned(
-                    left: i * 24.0,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: ShapeDecoration(color: _tile, shape: squircle(10)),
-                      child: AppBadge(app: a.s('app'), image: link.image(a.m['icon'] as String?), color: appColor(a.s('app'), p), size: 26),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          for (final (i, a) in apps.indexed) ...[
+            if (i > 0) SizedBox(width: wide ? 8 : 6),
+            _AppIcon(link: link, p: p, note: a, size: wide ? 26 : 28, count: count[a.s('app')] ?? 0),
+          ],
         ],
       );
+      Widget preview(double big) => latest == null
+          ? Text('Todo al día', style: t(15, _dim, weight: FontWeight.w600))
+          : Row(
+              children: [
+                _AppIcon(link: link, p: p, note: latest, size: big, count: 0),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        latest.s('title').isEmpty ? latest.s('app') : latest.s('title'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t(13, _white, weight: FontWeight.w600),
+                      ),
+                      if (latest.s('body').isNotEmpty)
+                        Text(latest.s('body'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, _dim)),
+                    ],
+                  ),
+                ),
+              ],
+            );
+      child = wide
+          ? Column(
+              key: const ValueKey('avisos'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: head),
+                    icons,
+                  ],
+                ),
+                const Spacer(),
+                preview(32),
+              ],
+            )
+          : Column(
+              key: const ValueKey('avisos'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [head, const SizedBox(height: 8), preview(24), const Spacer(), icons],
+            );
     }
     return _Tile(
       label: label,
@@ -749,6 +848,55 @@ class _AvisosTile extends StatelessWidget {
         layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
         child: child,
       ),
+    );
+  }
+}
+
+/// El icono de una app en un azulejo oscuro (los iconos del PC vienen pequeños y con aire alrededor), con cuántos avisos
+/// tiene en una burbuja roja.
+class _AppIcon extends StatelessWidget {
+  const _AppIcon({required this.link, required this.p, required this.note, required this.size, required this.count});
+  final Link link;
+  final Ios p;
+  final J note;
+  final double size;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = note.s('app');
+    final img = link.image(note.m['icon'] as String?);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: size,
+          height: size,
+          padding: EdgeInsets.all(img == null ? 0 : size * .14),
+          decoration: ShapeDecoration(color: img == null ? appColor(app, p) : const Color(0xFF2C2C2E), shape: squircle(size * .28)),
+          child: img != null
+              ? Image(image: img, fit: BoxFit.contain, filterQuality: FilterQuality.medium)
+              : Center(
+                  child: Text(app.isEmpty ? '?' : app.substring(0, 1).toUpperCase(), style: t(size * .46, _white, weight: FontWeight.w700)),
+                ),
+        ),
+        if (count > 1)
+          Positioned(
+            right: -5,
+            top: -5,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 16),
+              height: 16,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: ShapeDecoration(
+                color: p.red,
+                shape: const StadiumBorder(side: BorderSide(color: _tile, width: 1.5)),
+              ),
+              alignment: Alignment.center,
+              child: Text('$count', style: t(10, _white, weight: FontWeight.w700, height: 12)),
+            ),
+          ),
+      ],
     );
   }
 }
