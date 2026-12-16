@@ -16,28 +16,43 @@ import 'ios.dart';
 import 'link.dart';
 import 'page.dart';
 
-const _card = Color(0xFF1C1C1E);
+const _card = Color(0xFF151517);
 const _card2 = Color(0xFF2C2C2E);
 
-/// Una tarjeta lisa de las pantallas: casi negra, con esquinas continuas.
+/// Un bloque de las pantallas, como los del inicio «Bento»: casi negro, borde fino y esquinas continuas. Con `tint`, arriba
+/// a la izquierda lleva un poco de ese color.
 class Tile extends StatelessWidget {
-  const Tile({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.radius = 24, this.color = _card});
+  const Tile({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.radius = 22, this.color = _card, this.tint});
   final Widget child;
   final EdgeInsets padding;
   final double radius;
   final Color color;
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: padding,
-    decoration: ShapeDecoration(color: color, shape: squircle(radius)),
+    decoration: ShapeDecoration(
+      color: tint == null ? color : null,
+      gradient: tint == null
+          ? null
+          : LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color.lerp(tint, color, .72)!, color],
+              stops: const [0, .6],
+            ),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: color == _card && tint == null ? const Color(0xFF232326) : const Color(0x00000000)),
+      ),
+    ),
     child: child,
   );
 }
 
-/// Un título pequeño en mayúsculas, como los de las listas de iOS.
-Widget caps(String text, Ios p, {Color? color}) =>
-    Text(text.toUpperCase(), maxLines: 1, style: t(12, color ?? p.label2, weight: FontWeight.w600));
+/// El título de un bloque, como en el inicio «Bento»: un símbolo (si lo hay) y unas palabras en su color.
+Widget caps(String text, Ios p, {Color? color, IconData? icon}) => blockLabel(icon, text, color ?? p.label2);
 
 /// Una cápsula que se toca (un botón de texto de iOS).
 class Pill extends StatelessWidget {
@@ -139,30 +154,6 @@ Widget _frame(BuildContext context, Link link, {required Widget top, required Wi
           ),
         ),
       ],
-    ),
-  );
-}
-
-/// Un fondo con la luz de un color (la portada, el juego) que se funde con el negro; cambia de color despacio.
-class _Glow extends StatelessWidget {
-  const _Glow({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
-    tween: ColorTween(end: color),
-    duration: const Duration(milliseconds: 900),
-    builder: (_, c, _) => RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(-.75, -.55),
-            radius: 1.25,
-            colors: [c!.withValues(alpha: .42), c.withValues(alpha: .12), c.withValues(alpha: 0)],
-            stops: const [0, .45, 1],
-          ),
-        ),
-      ),
     ),
   );
 }
@@ -370,7 +361,7 @@ class _AppHeader extends StatelessWidget {
         children: [
           AppBadge(app: app, image: link.image(g.m['icon'] as String?), color: appColor(app, p)),
           const SizedBox(width: 9),
-          Expanded(child: caps(app, p)),
+          Expanded(child: caps(app, p, color: p.label)),
           Text('${g.list('notes').length}', style: t(15, p.label2, weight: FontWeight.w600)),
         ],
       ),
@@ -534,7 +525,6 @@ class _MusicaPageState extends State<MusicaPage> {
       return _frame(
         context,
         link,
-        background: _Glow(color: accent),
         top: _TopBar(
           p: p,
           dot: playing ? accent : p.gray,
@@ -652,7 +642,9 @@ class _MusicaPageState extends State<MusicaPage> {
               return Column(
                 children: [
                   if (!showLyrics) ...[Center(child: cover), const SizedBox(height: 28)],
-                  Expanded(child: panel),
+                  Expanded(
+                    child: Tile(tint: accent, padding: const EdgeInsets.fromLTRB(20, 14, 20, 10), child: panel),
+                  ),
                 ],
               );
             }
@@ -660,7 +652,9 @@ class _MusicaPageState extends State<MusicaPage> {
               children: [
                 cover,
                 const SizedBox(width: 28),
-                Expanded(child: panel),
+                Expanded(
+                  child: Tile(tint: accent, padding: const EdgeInsets.fromLTRB(20, 14, 20, 10), child: panel),
+                ),
               ],
             );
           },
@@ -846,7 +840,6 @@ class _JuegoPageState extends State<JuegoPage> {
       return _frame(
         context,
         link,
-        background: _Glow(color: accent),
         top: _TopBar(p: p, dot: p.red, label: g.s('source').isEmpty ? 'Jugando' : 'Jugando en ${g.s('source')}'),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -855,7 +848,7 @@ class _JuegoPageState extends State<JuegoPage> {
               child: Builder(
                 builder: (context) {
                   final art = AspectRatio(
-                    aspectRatio: 2.14,
+                    aspectRatio: tall(context) ? 2.14 : 2.4,
                     child: Container(
                       clipBehavior: Clip.antiAlias,
                       decoration: ShapeDecoration(
@@ -875,16 +868,16 @@ class _JuegoPageState extends State<JuegoPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       art,
-                      const SizedBox(height: 14),
-                      caps('En esta sesión', p, color: p.label3),
+                      const SizedBox(height: 10),
+                      caps('En esta sesión', p, color: p.green, icon: CupertinoIcons.clock_fill),
                       Text(
                         g.s('session'),
                         maxLines: 1,
                         style: t(
-                          50,
+                          44,
                           accent,
                           weight: FontWeight.w700,
-                          height: 54,
+                          height: 48,
                         ).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()]),
                       ),
                       if (totals.isNotEmpty) Text(totals, maxLines: 2, style: t(14, p.label2)),
@@ -937,7 +930,10 @@ class _JuegoPageState extends State<JuegoPage> {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(width: 250, child: left),
+                        SizedBox(
+                          width: 270,
+                          child: Tile(tint: accent, padding: const EdgeInsets.all(12), child: left),
+                        ),
                         const SizedBox(width: 26),
                         Expanded(child: right),
                       ],
@@ -955,7 +951,7 @@ class _JuegoPageState extends State<JuegoPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                caps('En esta sesión', p, color: p.label3),
+                                caps('En esta sesión', p, color: p.green, icon: CupertinoIcons.clock_fill),
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
@@ -1306,7 +1302,7 @@ class _PeoplePart extends StatelessWidget {
         ],
         if (more.strings('news').isNotEmpty) ...[
           const SizedBox(height: 12),
-          caps('Novedades', p, color: p.label3),
+          caps('Novedades', p, color: p.blue, icon: CupertinoIcons.news_solid),
           for (final n in more.strings('news'))
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -1362,7 +1358,7 @@ class _AchPart extends StatelessWidget {
         ],
         if (more.strings('achRecent').isNotEmpty) ...[
           const SizedBox(height: 12),
-          caps('Últimos desbloqueados', p, color: p.label3),
+          caps('Últimos desbloqueados', p, color: p.yellow, icon: CupertinoIcons.rosette),
           for (final a in more.strings('achRecent'))
             Padding(
               padding: const EdgeInsets.only(top: 5),
@@ -1413,7 +1409,7 @@ class _MesaPageState extends State<MesaPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  caps('Volumen', p),
+                  caps('Volumen', p, color: p.teal, icon: CupertinoIcons.speaker_2_fill),
                   Expanded(
                     child: desk == null
                         ? empty(linked ? 'Leyendo el PC…' : 'Sin conexión con el PC.')
@@ -1442,7 +1438,7 @@ class _MesaPageState extends State<MesaPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     child: Row(
                       children: [
-                        caps('Cámara', p),
+                        caps('Cámara', p, color: p.green, icon: CupertinoIcons.videocam_fill),
                         const SizedBox(width: 12),
                         Pill(
                           text: cam.b('busy')
@@ -1622,7 +1618,7 @@ class _MesaPageState extends State<MesaPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          caps('Fondo de pantalla', p),
+          caps('Fondo de pantalla', p, color: p.purple, icon: CupertinoIcons.photo_fill),
           const SizedBox(height: 6),
           Expanded(child: body),
         ],
@@ -1901,7 +1897,7 @@ class _EstudioPageState extends State<EstudioPage> {
         const SizedBox(height: 10),
         Row(
           children: [
-            caps('Ritmo', p),
+            caps('Ritmo', p, color: p.orange, icon: CupertinoIcons.timer),
             const SizedBox(width: 12),
             Expanded(
               child: CupertinoSlidingSegmentedControl<bool>(
@@ -2000,7 +1996,7 @@ class _EstudioPageState extends State<EstudioPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                caps('Esta semana por materia', p),
+                caps('Esta semana por materia', p, color: p.indigo, icon: CupertinoIcons.book_fill),
                 const SizedBox(height: 6),
                 if (by.isEmpty) Text('Aún nada esta semana.', style: t(15, p.label2)),
                 Expanded(
@@ -2172,168 +2168,174 @@ class GimnasioPage extends StatelessWidget {
       return _frame(
         context,
         link,
-        background: _Glow(color: lit ? p.orange : p.indigo),
         top: _TopBar(p: p, dot: lit ? p.orange : p.gray, label: 'Racha del gimnasio'),
         body: Flex(
           direction: tall(context) ? Axis.vertical : Axis.horizontal,
           children: [
             Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Press(
-                      onTap: !lit ? () => link.act('streakLight') : null,
-                      scale: .92,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: heat),
-                        duration: const Duration(milliseconds: 1400),
-                        curve: Curves.easeOutBack,
-                        builder: (_, h, _) => AspectRatio(
-                          aspectRatio: .78,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: RadialGradient(
-                                center: const Alignment(0, .25),
-                                radius: .5,
-                                colors: [
-                                  const Color(0xFFFF6A1A).withValues(alpha: .32 * h.clamp(0, 1)),
-                                  const Color(0xFFFF6A1A).withValues(alpha: 0),
-                                ],
-                              ),
-                            ),
-                            child: CustomPaint(painter: FlamePainter(h)),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    lit ? '¡Encendida hoy!' : 'Toca la llama al volver del gimnasio',
-                    style: t(15, lit ? p.orange : p.label2, weight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox.square(dimension: 24),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('$count', style: t(96, p.label, weight: FontWeight.w800, height: 96)),
-                      const SizedBox(width: 10),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(count == 1 ? 'día' : 'días', style: t(22, p.label, weight: FontWeight.w700)),
-                            Text('seguidos', style: t(15, p.label2)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                          decoration: ShapeDecoration(color: chip.withValues(alpha: .2), shape: const StadiumBorder()),
-                          child: Text(
-                            st?.s('status') ?? 'Leyendo tu racha…',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t(14, const Color(0xFFFFFFFF), weight: FontWeight.w600),
-                          ),
-                        ),
-                      ),
-                      if (lit) ...[
-                        const SizedBox(width: 6),
-                        Press(
-                          onTap: () => link.act('streakOut'),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                            child: Text('Apagar hoy', style: t(14, p.label2, weight: FontWeight.w500)),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  caps('Esta semana', p),
-                  const SizedBox(height: 6),
-                  Tile(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-                    radius: 20,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        for (var i = 0; i < 7; i++)
-                          Builder(
-                            builder: (_) {
-                              final day = monday.add(Duration(days: i));
-                              final iso = _iso(day);
-                              final isOn = on.contains(iso);
-                              final isToday = day == today;
-                              final future = day.isAfter(today);
-                              return Press(
-                                onTap: future ? null : () => link.act(isOn ? 'streakOut' : 'streakLight', iso),
-                                child: Column(
-                                  children: [
-                                    Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: isOn ? const Color(0x38FF7A1A) : Color.fromRGBO(255, 255, 255, future ? .03 : .07),
-                                        border: isToday ? Border.all(color: isOn ? p.orange : const Color(0xB3FFFFFF), width: 2) : null,
-                                      ),
-                                      child: isOn
-                                          ? Padding(
-                                              padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
-                                              child: CustomPaint(painter: FlamePainter(1)),
-                                            )
-                                          : null,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      _days[i],
-                                      style: t(11, isToday ? p.label : p.label2, weight: isToday ? FontWeight.w700 : FontWeight.w500),
-                                    ),
+              child: Tile(
+                tint: lit ? p.orange : p.indigo,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Press(
+                        onTap: !lit ? () => link.act('streakLight') : null,
+                        scale: .92,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(end: heat),
+                          duration: const Duration(milliseconds: 1400),
+                          curve: Curves.easeOutBack,
+                          builder: (_, h, _) => AspectRatio(
+                            aspectRatio: .78,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: RadialGradient(
+                                  center: const Alignment(0, .25),
+                                  radius: .5,
+                                  colors: [
+                                    const Color(0xFFFF6A1A).withValues(alpha: .32 * h.clamp(0, 1)),
+                                    const Color(0xFFFF6A1A).withValues(alpha: 0),
                                   ],
                                 ),
-                              );
-                            },
+                              ),
+                              child: CustomPaint(painter: FlamePainter(h)),
+                            ),
                           ),
-                      ],
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text.rich(
-                    TextSpan(
+                    const SizedBox(height: 10),
+                    Text(
+                      lit ? '¡Encendida hoy!' : 'Toca la llama al volver del gimnasio',
+                      style: t(15, lit ? p.orange : p.label2, weight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox.square(dimension: 10),
+            Expanded(
+              child: Tile(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        TextSpan(text: 'Mejor ', style: t(14, p.label2)),
-                        TextSpan(
-                          text: '${st?.i('best') ?? 0} ${(st?.i('best') ?? 0) == 1 ? 'día' : 'días'}',
-                          style: t(14, p.label, weight: FontWeight.w700),
+                        Text('$count', style: t(80, p.label, weight: FontWeight.w800, height: 80)),
+                        const SizedBox(width: 10),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(count == 1 ? 'día' : 'días', style: t(22, p.label, weight: FontWeight.w700)),
+                              Text('seguidos', style: t(15, p.label2)),
+                            ],
+                          ),
                         ),
-                        TextSpan(text: '  ·  ', style: t(14, p.label3)),
-                        TextSpan(
-                          text: '${st?.i('total') ?? 0} ',
-                          style: t(14, p.label, weight: FontWeight.w700),
-                        ),
-                        TextSpan(text: (st?.i('total') ?? 0) == 1 ? 'entreno' : 'entrenos', style: t(14, p.label2)),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration: ShapeDecoration(color: chip.withValues(alpha: .2), shape: const StadiumBorder()),
+                            child: Text(
+                              st?.s('status') ?? 'Leyendo tu racha…',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t(14, const Color(0xFFFFFFFF), weight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                        if (lit) ...[
+                          const SizedBox(width: 6),
+                          Press(
+                            onTap: () => link.act('streakOut'),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                              child: Text('Apagar hoy', style: t(14, p.label2, weight: FontWeight.w500)),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    caps('Esta semana', p, color: p.orange, icon: CupertinoIcons.flame_fill),
+                    const SizedBox(height: 6),
+                    Tile(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+                      radius: 18,
+                      color: const Color(0xFF1F1F22),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          for (var i = 0; i < 7; i++)
+                            Builder(
+                              builder: (_) {
+                                final day = monday.add(Duration(days: i));
+                                final iso = _iso(day);
+                                final isOn = on.contains(iso);
+                                final isToday = day == today;
+                                final future = day.isAfter(today);
+                                return Press(
+                                  onTap: future ? null : () => link.act(isOn ? 'streakOut' : 'streakLight', iso),
+                                  child: Column(
+                                    children: [
+                                      Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: isOn ? const Color(0x38FF7A1A) : Color.fromRGBO(255, 255, 255, future ? .03 : .07),
+                                          border: isToday ? Border.all(color: isOn ? p.orange : const Color(0xB3FFFFFF), width: 2) : null,
+                                        ),
+                                        child: isOn
+                                            ? Padding(
+                                                padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
+                                                child: CustomPaint(painter: FlamePainter(1)),
+                                              )
+                                            : null,
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        _days[i],
+                                        style: t(11, isToday ? p.label : p.label2, weight: isToday ? FontWeight.w700 : FontWeight.w500),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: 'Mejor ', style: t(14, p.label2)),
+                          TextSpan(
+                            text: '${st?.i('best') ?? 0} ${(st?.i('best') ?? 0) == 1 ? 'día' : 'días'}',
+                            style: t(14, p.label, weight: FontWeight.w700),
+                          ),
+                          TextSpan(text: '  ·  ', style: t(14, p.label3)),
+                          TextSpan(
+                            text: '${st?.i('total') ?? 0} ',
+                            style: t(14, p.label, weight: FontWeight.w700),
+                          ),
+                          TextSpan(text: (st?.i('total') ?? 0) == 1 ? 'entreno' : 'entrenos', style: t(14, p.label2)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

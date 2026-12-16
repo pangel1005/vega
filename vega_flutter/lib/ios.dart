@@ -31,7 +31,12 @@ class Ios {
 
   /// El fondo de una lista agrupada (Ajustes) y sus tarjetas.
   Color get grouped => night ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
-  Color get card => night ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
+
+  /// De noche, el gris de los bloques del inicio «Bento».
+  Color get card => night ? const Color(0xFF151517) : const Color(0xFFFFFFFF);
+
+  /// El borde fino de los bloques (solo de noche: de día no hace falta).
+  Color get edge => night ? const Color(0xFF232326) : const Color(0x00000000);
 
   Color get blue => night ? const Color(0xFF0A84FF) : const Color(0xFF007AFF);
   Color get green => night ? const Color(0xFF30D158) : const Color(0xFF34C759);
@@ -119,6 +124,28 @@ IconData symbol(String name) => switch (name) {
 
 /// Esquinas continuas de iOS (la curva que no se nota dónde empieza).
 ShapeBorder squircle(double r) => RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(r));
+
+/// Un bloque del estilo «Bento»: esquinas continuas de 22 y, de noche, un borde fino.
+ShapeBorder block(Ios p, [double r = 22]) => RoundedSuperellipseBorder(
+  borderRadius: BorderRadius.circular(r),
+  side: BorderSide(color: p.edge),
+);
+
+/// La etiqueta de arriba de un bloque «Bento»: un símbolo y unas palabras en su color.
+Widget blockLabel(IconData? icon, String text, Color c) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    if (icon != null) ...[Icon(icon, size: 14, color: c), const SizedBox(width: 5)],
+    Flexible(
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: t(13, c, weight: FontWeight.w600),
+      ),
+    ),
+  ],
+);
 
 /// El material de iOS 26. Como manda Apple, el cristal líquido (`liquid_glass_widgets`, que refracta lo de detrás) va solo en
 /// lo que flota: el dock, la cápsula de estado, los botones. El contenido (widgets, notificación) va en un panel casi opaco,

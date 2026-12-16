@@ -142,10 +142,7 @@ class _LaneTile extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.fromLTRB(12, 11, 14, 10),
-        decoration: ShapeDecoration(
-          color: on ? color : p.card,
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(22)),
-        ),
+        decoration: ShapeDecoration(color: on ? color : p.card, shape: on ? squircle(22) : block(p)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -179,7 +176,7 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: ShapeDecoration(color: p.card, shape: squircle(24)),
+    decoration: ShapeDecoration(color: p.card, shape: block(p)),
     alignment: Alignment.center,
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -230,7 +227,7 @@ class _List extends StatelessWidget {
             child: Text(lane.label, style: t(20, lane.color(p), weight: FontWeight.w700)),
           ),
           Container(
-            decoration: ShapeDecoration(color: p.card, shape: squircle(22)),
+            decoration: ShapeDecoration(color: p.card, shape: block(p)),
             child: list.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(16),

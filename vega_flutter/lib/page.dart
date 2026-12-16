@@ -169,11 +169,11 @@ class Group extends StatelessWidget {
       if (title != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-          child: Text(title!.toUpperCase(), style: t(13, titleColor ?? p.label2, weight: FontWeight.w500)),
+          child: Text(title!, style: t(13, titleColor ?? p.label2, weight: FontWeight.w600)),
         ),
       Container(
         padding: padding,
-        decoration: ShapeDecoration(color: p.card, shape: squircle(24)),
+        decoration: ShapeDecoration(color: p.card, shape: block(p)),
         child: child,
       ),
     ],

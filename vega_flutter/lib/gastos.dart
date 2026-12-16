@@ -157,7 +157,7 @@ class _NewExpenseState extends State<_NewExpense> {
     final accent = categoryColor(cat, p);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 14, 14),
-      decoration: ShapeDecoration(color: p.card, shape: squircle(26)),
+      decoration: ShapeDecoration(color: p.card, shape: block(p)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
