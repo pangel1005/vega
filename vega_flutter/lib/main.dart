@@ -187,7 +187,7 @@ class _HomePageState extends State<HomePage> {
             enabled: _covers == 0,
             child: SnapshotWidget(
               controller: _snapshot,
-              // El «Panel LED» (por defecto), el «Bento», «Ambiente» o el panel de tarjetas, según Ajustes.
+              // El «Bento» (por defecto), el «Panel LED», «Ambiente» o el panel de tarjetas, según Ajustes.
               child: link.state.o('settings')?.s('home') == 'led'
                   ? LedHome(link: link)
                   : link.state.o('settings')?.s('home') == 'bento'

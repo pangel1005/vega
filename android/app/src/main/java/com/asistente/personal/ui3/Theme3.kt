@@ -123,12 +123,12 @@ internal object Aspect {
     fun loadPanel(p: android.content.SharedPreferences) {
         panelState = p.getBoolean(PANEL_KEY, false)
         ledState = p.getBoolean(LED_KEY, true)
-        bentoState = p.getBoolean(BENTO_KEY, false)
+        bentoState = p.getBoolean(BENTO_KEY, true)
     }
 
     private const val PANEL_KEY = "inicio_panel"
 
-    /** El inicio «Panel LED» (toda la pantalla es un panel de puntos). Va por defecto; si está, manda sobre los otros dos. */
+    /** El inicio «Panel LED» (toda la pantalla es un panel de puntos). Si está, manda sobre «Ambiente» y el panel. */
     private var ledState by mutableStateOf(true)
     var led: Boolean
         get() = ledState
@@ -139,8 +139,8 @@ internal object Aspect {
 
     private const val LED_KEY = "inicio_led"
 
-    /** El inicio «Bento» (una rejilla de bloques; los avisos se ven en grande del color de su app). */
-    private var bentoState by mutableStateOf(false)
+    /** El inicio «Bento» (una rejilla de bloques; los avisos se ven en grande del color de su app). Va por defecto. */
+    private var bentoState by mutableStateOf(true)
     var bento: Boolean
         get() = bentoState
         set(v) {
