@@ -41,7 +41,8 @@ class FaceState {
         (_vel['sq'] ?? 0) +
         switch (kind) {
           'poke' => 9.0,
-          'notice' => -7.0,
+          'notice' || 'wow' => -7.0,
+          'welcome' => -5.0,
           _ => 4.0,
         };
   }
@@ -66,7 +67,9 @@ class FaceState {
     _lookTimer = 1.3;
   }
 
-  void step(double dt, double t, String mood, bool hot, bool low, bool game) {
+  /// `scene`: lo que pasa en el PC (ver `faceScene` en bento.dart): music, game, strain, offline, focus, break, nervous,
+  /// sleepy, code, typing, browse, chat, video, bored, away o vacío. Solo cambia la cara en reposo.
+  void step(double dt, double t, String mood, bool hot, bool low, bool game, {String scene = ''}) {
     var tew = 0.17, teh = 0.29, tgap = 0.23, tey = 0.27;
     var ttL = 0.0, ttR = 0.0, tehL = 1.0, tehR = 1.0;
     var tsm = 0.35, top = 0.0, tmw = 0.14, tar = 0.0, tcr = 0.0;
@@ -134,7 +137,64 @@ class FaceState {
         tvi = 1;
       }
     }
-    var tsq = 0.0, tbl = 0.0, thead = 0.0;
+    var tsq = 0.0, tbl = 0.0, thead = 0.0, sceneHead = 0.0;
+    // Lo que pasa en el PC: solo en reposo y sin una reacción en curso.
+    final calm = mood == 'IDLE' && _react.isEmpty;
+    if (calm) {
+      switch (scene) {
+        case 'music': // disfruta: ojos relajados, sonrisa y la cabeza al ritmo
+          teh *= .72;
+          tsm = .6;
+          sceneHead = 7 * math.sin(t * math.pi * 2 * 1.75);
+        case 'game': // concentrada en la partida
+          tew *= 1.05;
+          teh *= .78;
+          tsm = .15;
+        case 'strain': // el PC va a tope: cara de esfuerzo y un temblor
+          teh *= .55;
+          ttL = -9;
+          ttR = 9;
+          tsm = -.3;
+          tmw = .1;
+          sceneHead = 1.5 * math.sin(t * 45);
+        case 'offline': // sin el PC, triste
+          teh *= .7;
+          tey += .03;
+          tsm = -.4;
+          tmw = .1;
+        case 'focus' || 'code' || 'typing': // seria, trabajando
+          teh *= .85;
+          tsm = .05;
+          tmw = .1;
+        case 'break':
+          tsm = .5;
+        case 'nervous': // se acerca una entrega
+          tsm = -.12;
+          tmw = .1;
+          tsw = math.max(tsw, .7);
+        case 'sleepy':
+          teh *= .45;
+          tey += .02;
+          tsm = 0;
+        case 'browse':
+          tsm = .35;
+        case 'chat':
+          tsm = .65;
+          tmw = .17;
+        case 'video':
+          tsm = .3;
+          teh *= 1.05;
+        case 'bored':
+          teh *= .7;
+          tsm = -.1;
+          tmw = .1;
+        case 'away': // te fuiste: se va quedando dormida
+          teh = .03;
+          tsm = 0;
+          tmw = .06;
+          tsl = .7;
+      }
+    }
     if (_react.isNotEmpty) {
       _reactT += dt;
       switch (_react) {
@@ -159,6 +219,26 @@ class FaceState {
           tsm = 0;
           tmw = .06;
           top = .16;
+        case 'wow' when _reactT < 1.3: // ¡gol!
+          tew *= 1.15;
+          teh *= 1.35;
+          tsm = 0;
+          tmw = .1;
+          top = .35;
+          thead = 5 * math.sin(_reactT * 9);
+        case 'meh' when _reactT < 1.4: // otro correo…: pone los ojos en blanco
+          teh *= .5;
+          tsm = -.15;
+          tmw = .1;
+          _goalX = .35;
+          _goalY = -.9;
+          _lookTimer = .3;
+        case 'welcome' when _reactT < 1.5: // ¡volviste!
+          tar = 1;
+          tsm = .9;
+          tmw = .2;
+          tew *= 1.08;
+          thead = 6 * math.sin(_reactT * 6);
         default:
           _react = '';
       }
@@ -167,9 +247,22 @@ class FaceState {
       // al otro, o sonríe un momento.
       _idleT -= dt;
       if (_idleT <= 0 && _idle.isEmpty) {
-        _idle = const ['double', 'curious', 'look', 'smile'][_rnd.nextInt(4)];
-        _idleLeft = _idle == 'double' ? 0 : 1.6;
-        _idleT = 6 + _rnd.nextDouble() * 9;
+        // Lo que hace depende de lo que pase: con sueño o aburrida bosteza; navegando, curiosea; con la música o
+        // concentrada, casi nada (solo parpadea).
+        final pool = switch (scene) {
+          'sleepy' || 'break' || 'bored' => const ['yawn', 'look', 'double'],
+          'browse' => const ['curious', 'look', 'curious', 'double'],
+          'chat' => const ['smile', 'double', 'curious'],
+          'music' || 'video' || 'game' || 'focus' || 'code' || 'typing' || 'away' || 'strain' || 'nervous' => const ['double'],
+          _ => const ['double', 'curious', 'look', 'smile'],
+        };
+        _idle = pool[_rnd.nextInt(pool.length)];
+        _idleLeft = switch (_idle) {
+          'double' => 0,
+          'yawn' => 2.2,
+          _ => 1.6,
+        };
+        _idleT = (scene == 'bored' ? 3 : 6) + _rnd.nextDouble() * (scene == 'bored' ? 4 : 9);
         if (_idle == 'double') {
           _blinkT = 0;
           _again = true;
@@ -193,12 +286,18 @@ class FaceState {
             tsm = .8;
             teh *= .8;
             tmw = .17;
+          case 'yawn':
+            top = (.55 * math.sin(math.pi * (1 - _idleLeft / 2.2))).clamp(0, 1);
+            tmw = .12;
+            teh *= .4;
+            thead = -4;
         }
         if (_idleLeft <= 0) _idle = '';
       }
     } else {
       _idle = '';
     }
+    if (calm && _idle.isEmpty) thead += sceneHead;
     final k = math.min(1.0, dt * 9);
     double go(double cur, double tgt) => cur + (tgt - cur) * k;
     // Las medidas de los ojos y la sonrisa van con muelle: al cambiar de ánimo rebotan un poco.
@@ -233,6 +332,34 @@ class FaceState {
       final wander = mood == 'IDLE' || mood == 'HAPPY' || mood == 'TALK' || mood == 'ALERT';
       _goalX = wander && _rnd.nextDouble() < 0.7 ? _rnd.nextDouble() * 2 - 1 : 0;
       _goalY = wander && _rnd.nextDouble() < 0.5 ? _rnd.nextDouble() - 0.5 : 0;
+      // Hacia dónde mira según lo que pase en el PC.
+      if (mood == 'IDLE') {
+        switch (scene) {
+          case 'video' || 'game': // fija en la pantalla
+            _goalX = (_rnd.nextDouble() - .5) * .3;
+            _goalY = -.15;
+            _lookTimer = 2 + _rnd.nextDouble() * 2;
+          case 'focus': // al libro
+            _goalX = (_rnd.nextDouble() - .5) * .4;
+            _goalY = .45;
+          case 'typing': // al teclado, siguiendo lo que escribes
+            _goalX = (_rnd.nextDouble() - .5) * .7;
+            _goalY = .6;
+            _lookTimer = .25 + _rnd.nextDouble() * .4;
+          case 'code':
+            _goalX = (_rnd.nextDouble() - .5) * .6;
+            _goalY = .2;
+          case 'nervous': // los ojos van de un lado a otro
+            _goalX = _rnd.nextDouble() * 2 - 1;
+            _goalY = _rnd.nextDouble() - .5;
+            _lookTimer = .25 + _rnd.nextDouble() * .4;
+          case 'bored':
+            _lookTimer = 2.5 + _rnd.nextDouble() * 3;
+          case 'away' || 'sleepy' || 'offline':
+            _goalX = 0;
+            _goalY = .4;
+        }
+      }
     }
     if (mood == 'THINK') {
       _goalX = 0.7;
@@ -281,6 +408,7 @@ class Face extends StatefulWidget {
     this.glance,
     this.react,
     this.look,
+    this.scene = '',
   });
 
   final String mood;
@@ -295,6 +423,9 @@ class Face extends StatefulWidget {
 
   /// Dónde está el dedo (de -1 a 1 en cada eje) mientras arrastra sobre ella, para seguirlo con los ojos.
   final ValueListenable<Offset?>? look;
+
+  /// Lo que pasa en el PC (la escena), para cambiar la cara en reposo.
+  final String scene;
 
   @override
   State<Face> createState() => _FaceState();
@@ -317,6 +448,14 @@ class _FaceState extends State<Face> with SingleTickerProviderStateMixin {
 
   void _onReact() => st.react(widget.react!.value.$2);
 
+  @override
+  void didUpdateWidget(Face old) {
+    super.didUpdateWidget(old);
+    // Volviste al PC después de un rato: se alegra de verte.
+    const gone = {'away', 'bored'};
+    if (gone.contains(old.scene) && !gone.contains(widget.scene) && widget.scene != 'offline') st.react('welcome');
+  }
+
   void _onPulse() => st.level = math.max(st.level, widget.pulse!.value);
   void _onGlance() => st.glance(widget.glance!.value.$2, widget.glance!.value.$3);
 
@@ -327,7 +466,7 @@ class _FaceState extends State<Face> with SingleTickerProviderStateMixin {
     final t = now.inMicroseconds / 1e6;
     final finger = widget.look?.value;
     if (finger != null) st.glance(finger.dx, finger.dy);
-    st.step(dt, t, widget.mood, widget.hot, widget.low, widget.game);
+    st.step(dt, t, widget.mood, widget.hot, widget.low, widget.game, scene: widget.scene);
     _repaint.value = t;
   }
 

@@ -4,6 +4,7 @@
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import 'bento.dart' show faceScene;
 import 'face.dart';
 import 'home.dart' show moodColor;
 import 'ios.dart';
@@ -104,6 +105,7 @@ class _VegaPeekState extends State<VegaPeek> {
                                 enabled: on,
                                 child: Face(
                                   mood: mood,
+                                  scene: faceScene(s),
                                   ink: const Color(0xFFFFFFFF),
                                   night: true,
                                   hot: face.b('hot'),

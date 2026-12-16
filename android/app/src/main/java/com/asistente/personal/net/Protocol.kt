@@ -208,6 +208,10 @@ data class Telemetry(
     val vramUsed: Double? = null,
     val vramTotal: Double? = null,
     val upcoming: List<Upcoming> = emptyList(),
+    /** Qué tipo de programa tienes delante en el PC (code, browser, chat, video, work, files, locked, other), para la cara. */
+    val activity: String? = null,
+    /** Segundos sin tocar el teclado ni el ratón del PC. */
+    val idleS: Int? = null,
 )
 
 /** Notificación del PC (Discord, WhatsApp…). `at` en segundos desde 1970; icono en /app/notifications/icon/<icon>.png. */
@@ -489,6 +493,8 @@ object Protocol {
                         cpu = o.getInt("cpu"), ramUsed = o.getDouble("ram_used"), ramTotal = o.getDouble("ram_total"),
                         gpuTemp = optInt("gpu_temp"), gpuUtil = optInt("gpu_util"),
                         vramUsed = optDouble("vram_used"), vramTotal = optDouble("vram_total"),
+                        activity = o.optString("activity").ifEmpty { null }.takeIf { !o.isNull("activity") },
+                        idleS = optInt("idle_s"),
                         upcoming = List(arr?.length() ?: 0) { i ->
                             arr!!.getJSONObject(i).let { Upcoming(it.getString("kind"), it.getString("text"), it.getInt("due_in")) }
                         },

@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:vega_flutter/bento.dart' show bentoDefault, bentoLayout;
+import 'package:vega_flutter/bento.dart' show bentoDefault, bentoLayout, faceScene;
 import 'package:vega_flutter/link.dart';
 import 'package:vega_flutter/main.dart';
 import 'package:vega_flutter/pompa.dart';
@@ -72,7 +72,7 @@ Map<String, dynamic> _base() => {
     {'id': 'off', 'label': 'Apagar PC', 'icon': 'power', 'color': 'red'},
     {'id': 'mute', 'label': 'Silenciar', 'icon': 'mute', 'color': 'orange'},
   ],
-  'settings': {'home': 'bento', 'standby': true, 'tiles': <String>[], 'allTiles': <Map<String, dynamic>>[]},
+  'settings': {'home': 'bento', 'standby': true, 'dress': true, 'tiles': <String>[], 'allTiles': <Map<String, dynamic>>[]},
 };
 
 void main() {
@@ -93,7 +93,10 @@ void main() {
         if (portrait) 'safe': [0, 37, 0, 0],
       });
     await tester.pumpWidget(LiquidGlassWidgets.wrap(child: VegaApp(link: link)));
-    await tester.pump(const Duration(milliseconds: 600));
+    // Varios cuadros (no uno largo): la cara anima paso a paso, como en el teléfono.
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     return link;
   }
 
@@ -362,4 +365,72 @@ void main() {
       },
     ),
   );
+
+  testWidgets(
+    'Vega programando contigo (gafas, mira al teclado)',
+    (t) => both(t, 'escena_codigo', {
+      ..._base(),
+      'media': {'title': 'Costa Azul', 'artist': 'Luces de Neón', 'playing': false, 'pos': 97.0, 'dur': 213.0},
+      'activity': {'kind': 'code', 'idle': 1},
+    }),
+  );
+  test('qué escena ve Vega en el PC', () {
+    J st(Map<String, dynamic> extra) => J({..._base(), ...extra});
+    const quiet = {'playing': false, 'title': 'x'};
+    expect(faceScene(st({'pcLink': false})), 'offline');
+    expect(faceScene(st({})), 'music');
+    expect(
+      faceScene(
+        st({
+          'media': quiet,
+          'activity': {'kind': 'browser', 'idle': 5},
+        }),
+      ),
+      'browse',
+    );
+    expect(
+      faceScene(
+        st({
+          'media': quiet,
+          'activity': {'kind': 'code', 'idle': 1},
+        }),
+      ),
+      'typing',
+    );
+    expect(
+      faceScene(
+        st({
+          'media': quiet,
+          'activity': {'kind': 'code', 'idle': 200},
+        }),
+      ),
+      'bored',
+    );
+    expect(
+      faceScene(
+        st({
+          'activity': {'kind': 'locked', 'idle': 0},
+        }),
+      ),
+      'away',
+    );
+    expect(faceScene(st({'now': 'game'})), 'game');
+    expect(
+      faceScene(
+        st({
+          'studyNow': {'phase': 'break'},
+        }),
+      ),
+      'break',
+    );
+    expect(
+      faceScene(
+        st({
+          'pc': {'load': 97, 'temp': 60, 'ram': .5, 'calm': false},
+        }),
+      ),
+      'strain',
+    );
+    expect(faceScene(st({'media': quiet, 'clock': '03:10'})), 'sleepy');
+  });
 }

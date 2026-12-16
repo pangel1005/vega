@@ -16,6 +16,7 @@ from datetime import date, datetime
 from typing import Protocol
 
 from server.core.morning import Morning
+from server.device.activity import Activity
 from server.device.clips import ClipShelf
 from server.device.games import Game, GameWatcher
 from server.device.match import Match
@@ -105,7 +106,9 @@ class Hub:
         morning: Morning | None = None,
         briefing: Callable[[], str] | None = None,
         clips: ClipShelf | None = None,
+        activity: Callable[[], Activity | None] | None = None,
     ) -> None:
+        self._activity = activity  # qué tipo de programa tienes delante y cuánto llevas sin tocar nada
         self._clips = clips  # tus jugadas (clips de NVIDIA)
         self._clips_sent: ClipsEvent | None = None
         self._morning = morning  # los buenos días automáticos: a qué hora y qué días
@@ -268,6 +271,7 @@ class Hub:
     def telemetry(self) -> TelemetryEvent:
         """Lee el PC y los próximos avisos (bloquea un poco: llamar en un hilo)."""
         pc = self._sample()
+        act = self._activity() if self._activity is not None else None
         now = self._now()
         upcoming = [
             Upcoming(kind=r.kind, text=r.text, due_in=max(0, round((r.due_at - now).total_seconds())))
@@ -282,6 +286,8 @@ class Hub:
             vram_used=None if pc.vram_used is None else round(pc.vram_used, 1),
             vram_total=None if pc.vram_total is None else round(pc.vram_total, 1),
             upcoming=upcoming,
+            activity=None if act is None else act.kind,
+            idle_s=None if act is None else act.idle,
         )
 
     async def send_telemetry(self) -> None:

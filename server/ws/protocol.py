@@ -891,6 +891,11 @@ class TelemetryEvent(_Msg):
     vram_used: float | None = None
     vram_total: float | None = None
     upcoming: list[Upcoming] = []
+    # Qué haces en el PC, para la cara de Vega: el tipo de programa que tienes delante
+    # (code, browser, chat, video, work, files, locked, other; nunca su nombre ni el título)
+    # y los segundos sin tocar teclado ni ratón.
+    activity: str | None = None
+    idle_s: int | None = None
 
 
 ServerEvent = (

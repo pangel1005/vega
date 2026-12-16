@@ -39,6 +39,7 @@ from server.core.telegram import (
     make_status,
     windows_power,
 )
+from server.device.activity import read_activity
 from server.device.audio_capture import SpotifyTap
 from server.device.audio_meter import AudioMeter
 from server.device.camera import CameraController
@@ -298,6 +299,9 @@ def create_app(
         spectrum=SpotifyTap().poll if media is not None and settings.media.spectrum else None,
         morning=morning,
         briefing=skills.briefing_text,
+        # Qué haces en el PC (el tipo de programa y si tecleas), para la cara de Vega.
+        # En las pruebas no se mira el PC.
+        activity=read_activity if follow_gpu else None,
         # Sin «media» (pruebas) no hay nada del PC que mirar.
         clips=ClipShelf(cache=ROOT / "data" / "clips") if media and settings.games.clips else None,
     )

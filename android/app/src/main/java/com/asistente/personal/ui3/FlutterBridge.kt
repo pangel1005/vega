@@ -219,6 +219,8 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     // Sin el PC (en la calle): de cuándo es lo guardado de cada cosa y cuánto espera a mandarse.
     val pc = ui.link == LinkStatus.OPEN
     o.put("pcLink", pc)
+    // Qué haces en el PC (solo el tipo de programa y cuánto llevas sin tocar nada), para que la cara de Vega reaccione.
+    t?.activity?.let { kind -> o.put("activity", JSONObject().put("kind", kind).put("idle", t.idleS ?: 0)) }
     o.put("queued", ui.queued)
     o.put(
         "savedAgo",

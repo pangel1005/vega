@@ -127,7 +127,14 @@ class _BentoHomeState extends State<BentoHome> with SingleTickerProviderStateMix
     super.dispose();
   }
 
+  int goals = -1;
+
   void _sync() {
+    // ¡Gol! (en cualquier lado del marcador): Vega abre mucho los ojos y la boca.
+    final score = link.state.o('matchNow')?.s('score') ?? '';
+    final g = RegExp(r'\d+').allMatches(score).fold(0, (a, m) => a + int.parse(m.group(0)!));
+    if (score.isNotEmpty && goals >= 0 && g > goals) poke('wow');
+    goals = score.isEmpty ? -1 : g;
     final m = link.state.o('morning');
     if (m != null && m.i('id') != shownMorning) {
       shownMorning = m.i('id');
@@ -145,8 +152,8 @@ class _BentoHomeState extends State<BentoHome> with SingleTickerProviderStateMix
       shownNote = f.i('id');
       HapticFeedback.lightImpact();
       setState(() => flash = f);
-      // Vega se sorprende y mira hacia el bloque de los avisos.
-      poke('notice');
+      // Vega se sorprende y mira hacia el bloque de los avisos (con el correo, pone los ojos en blanco).
+      poke(RegExp('correo|gmail|outlook|mail', caseSensitive: false).hasMatch(f.s('app')) ? 'meh' : 'notice');
       look.value = portrait ? const Offset(0, 1) : const Offset(1, .6);
       lookTimer?.cancel();
       lookTimer = Timer(const Duration(milliseconds: 1400), () => look.value = null);
@@ -1172,6 +1179,49 @@ class _Enter extends StatelessWidget {
   }
 }
 
+/// Lo que pasa en el PC, para la cara de Vega en reposo (ver `FaceState.step`): sin el PC, jugando, estudiando, te fuiste,
+/// aburrida, el PC a tope, una entrega muy cerca, la música, el programa que tienes delante o de madrugada.
+String faceScene(J s) {
+  if (!s.b('pcLink')) return 'offline';
+  if (s.s('now') == 'game') return 'game';
+  final st = s.o('studyNow');
+  if (st != null) return st.s('phase') == 'break' ? 'break' : 'focus';
+  final a = s.o('activity') ?? const J({});
+  final kind = a.s('kind');
+  final idle = a.m['idle'] is num ? (a.m['idle'] as num).toInt() : 0;
+  if (kind == 'locked' || idle >= 600) return 'away';
+  if (idle >= 120) return 'bored';
+  if ((s.o('pc')?.d('load') ?? 0) >= 85) return 'strain';
+  final soon = RegExp(r'(\d+)\s*min').firstMatch(nextUp(s)?.when ?? '');
+  if (soon != null && int.parse(soon.group(1)!) <= 30) return 'nervous';
+  if ((s.o('media') ?? const J({})).b('playing')) return 'music';
+  switch (kind) {
+    case 'code' || 'work':
+      return idle < 3 ? 'typing' : 'code';
+    case 'browser':
+      return 'browse';
+    case 'chat':
+      return 'chat';
+    case 'video':
+      return 'video';
+  }
+  final h = int.tryParse(s.s('clock').split(':').first.trim()) ?? 12;
+  if (h < 6) return 'sleepy';
+  return '';
+}
+
+/// El accesorio según la escena (si en Ajustes se viste): cascos con la música, auriculares con micro jugando, gafas
+/// estudiando o programando.
+String outfitFor(String scene, J s) {
+  if (!(s.o('settings')?.b('dress') ?? true)) return 'NONE';
+  return switch (scene) {
+    'music' => 'HEADPHONES',
+    'game' => 'HEADSET',
+    'focus' || 'code' || 'typing' => 'GLASSES',
+    _ => 'NONE',
+  };
+}
+
 /// Lo que puede enseñar un bloque: su clave, su símbolo y su nombre.
 const _kinds = <(String, IconData, String)>[
   ('clock', CupertinoIcons.clock_fill, 'Hora'),
@@ -1235,6 +1285,7 @@ class _VegaTile extends StatelessWidget {
     final p = Ios.dark;
     final mood = s.s('mood');
     final face = s.o('face') ?? const J({});
+    final scene = faceScene(s);
     final glow = s.b('confirming') ? p.red : moodColor(mood, p, null);
     final reply = s.o('reply') ?? const J({});
     final caption = s.b('confirming')
@@ -1319,6 +1370,8 @@ class _VegaTile extends StatelessWidget {
                               mood: mood,
                               ink: _white,
                               night: true,
+                              scene: scene,
+                              outfit: outfitFor(scene, s),
                               hot: face.b('hot'),
                               low: face.b('low'),
                               game: face.b('game'),

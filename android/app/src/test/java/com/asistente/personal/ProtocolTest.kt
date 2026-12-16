@@ -46,9 +46,12 @@ class ProtocolTest {
     @Test fun `interpreta la telemetría del PC`() {
         val e = Protocol.parse(
             """{"type":"telemetry","cpu":21,"ram_used":23.6,"ram_total":31.9,"gpu_temp":62,"gpu_util":52,""" +
-                """"vram_used":7.0,"vram_total":8.0,"upcoming":[{"kind":"timer","text":"temporizador","due_in":299}]}""",
+                """"vram_used":7.0,"vram_total":8.0,"upcoming":[{"kind":"timer","text":"temporizador","due_in":299}],""" +
+                """"activity":"code","idle_s":4}""",
         ) as ServerEvent.Stats
         assertEquals(21, e.telemetry.cpu)
+        assertEquals("code", e.telemetry.activity)
+        assertEquals(4, e.telemetry.idleS)
         assertEquals(62, e.telemetry.gpuTemp)
         assertEquals(listOf(Upcoming("timer", "temporizador", 299)), e.telemetry.upcoming)
         // Sin gráfica NVIDIA: esos campos llegan vacíos.
@@ -57,6 +60,9 @@ class ProtocolTest {
         ) as ServerEvent.Stats
         assertNull(noGpu.telemetry.gpuTemp)
         assertNull(noGpu.telemetry.vramTotal)
+        // Un servidor viejo (o fuera de Windows) no dice qué haces en el PC.
+        assertNull(noGpu.telemetry.activity)
+        assertNull(noGpu.telemetry.idleS)
     }
 
     @Test fun `interpreta lo que suena en el PC`() {
