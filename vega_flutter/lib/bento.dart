@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 
 import 'ambiente.dart' show nextUp;
 import 'face.dart';
+import 'morph.dart';
 import 'home.dart' show Cover, fichaColor, moodColor;
 import 'ios.dart';
 import 'led.dart' show DockBar, MoreActions, burnShift;
@@ -42,12 +43,58 @@ class BentoHome extends StatefulWidget {
   State<BentoHome> createState() => _BentoHomeState();
 }
 
-class _BentoHomeState extends State<BentoHome> {
+class _BentoHomeState extends State<BentoHome> with SingleTickerProviderStateMixin {
   bool open = false;
+
+  /// Editando el inicio: los bloques tiemblan, se arrastran unos sobre otros y se tocan para cambiar lo que enseñan.
+  bool editing = false;
+  int? picking;
+  List<String>? mine;
+  late final AnimationController jiggle = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+
+  void _edit(bool on) {
+    if (on) HapticFeedback.mediumImpact();
+    setState(() {
+      editing = on;
+      open = false;
+      picking = null;
+    });
+    on ? jiggle.repeat() : jiggle.stop();
+  }
+
+  void _save(List<String> l) {
+    HapticFeedback.selectionClick();
+    setState(() => mine = l);
+    link.act('bento', l.join(','));
+  }
+
+  void _swap(List<String> cur, int a, int b) {
+    if (a == b) return;
+    final l = [...cur];
+    final t = l[a];
+    l[a] = l[b];
+    l[b] = t;
+    _save(l);
+  }
+
+  void _choose(List<String> cur, int i, String kind) {
+    final j = cur.indexOf(kind);
+    if (j >= 0) {
+      _swap(cur, i, j);
+    } else {
+      _save([...cur]..[i] = kind);
+    }
+    setState(() => picking = null);
+  }
 
   /// El aviso que acaba de llegar (su bloque lo enseña en grande).
   J? flash;
   int shownNote = -1;
+
+  /// Los buenos días que se están enseñando (y el último ya visto, para no repetirlos al volver a abrir la app).
+  String? morning;
+  int shownMorning = -1;
+  Timer? morningTimer;
   Timer? flashTimer, lookTimer;
   bool portrait = false;
 
@@ -65,6 +112,7 @@ class _BentoHomeState extends State<BentoHome> {
     link.addListener(_sync);
     final first = link.state.list('noteList');
     if (first.isNotEmpty) shownNote = first.first.i('id');
+    shownMorning = link.state.o('morning')?.i('id') ?? -1;
   }
 
   @override
@@ -72,12 +120,24 @@ class _BentoHomeState extends State<BentoHome> {
     link.removeListener(_sync);
     flashTimer?.cancel();
     lookTimer?.cancel();
+    morningTimer?.cancel();
+    jiggle.dispose();
     react.dispose();
     look.dispose();
     super.dispose();
   }
 
   void _sync() {
+    final m = link.state.o('morning');
+    if (m != null && m.i('id') != shownMorning) {
+      shownMorning = m.i('id');
+      setState(() => morning = m.s('text'));
+      poke('pet');
+      morningTimer?.cancel();
+      morningTimer = Timer(const Duration(seconds: 60), () {
+        if (mounted) setState(() => morning = null);
+      });
+    }
     final notes = link.state.list('noteList');
     if (notes.isEmpty) return;
     final f = notes.first;
@@ -117,14 +177,25 @@ class _BentoHomeState extends State<BentoHome> {
     const barH = 52.0, gap = 8.0;
     final barBottom = inset.bottom + (portrait ? 26 : 12);
 
-    // Al abrir, los bloques entran uno detrás de otro (de la hora a los avisos).
-    final clock = _Enter(
-      order: 0,
-      child: _ClockTile(s: s, big: portrait),
-    );
-    final vega = _Enter(
-      order: 1,
-      child: _VegaTile(
+    final saved = bentoLayout(s.o('settings')?.s('bento') ?? '');
+    if (mine != null && mine!.join(',') == saved.join(',')) mine = null;
+    final chosen = mine ?? saved;
+    // Según el momento: con un Pomodoro en marcha, su bloque pasa al hueco grande y Vega a donde estaba «lo próximo».
+    final studying = s.o('studyNow') != null && !editing;
+    final layout = editing ? chosen : [...chosen];
+    if (studying) {
+      final was = layout[1];
+      layout[1] = 'study';
+      if (was == 'vega') {
+        final j = [layout.indexOf('next'), layout.indexOf('f:estudio'), layout.indexOf('clock')].firstWhere((x) => x > 1, orElse: () => 0);
+        layout[j] = 'vega';
+      }
+    }
+    void edit() => _edit(true);
+
+    Widget make(String kind, int i) => switch (kind) {
+      'clock' => _ClockTile(s: s, big: portrait && i == 0, onLong: edit),
+      'vega' => _VegaTile(
         link: link,
         react: react,
         look: look,
@@ -134,27 +205,72 @@ class _BentoHomeState extends State<BentoHome> {
         },
         onPet: () => poke('pet'),
       ),
+      'next' => _NextTile(s: s, p: p, onTap: _do, onLong: edit),
+      'now' => _NowTile(link: link, p: p, onTap: _do),
+      'pc' => _PcTile(s: s, p: p, onTap: () => _do('mesa'), onLong: edit),
+      'avisos' => _AvisosTile(link: link, p: p, flash: flash, wide: portrait && i == 6, onTap: () => _do('notes'), onLong: edit),
+      'camera' => _CameraTile(s: s, p: p, onTap: _do, onLong: edit),
+      'study' => _StudyTile(s: s, p: p, big: !portrait || i == 1, onTap: () => _do('open', 'estudio')),
+      _ => _FichaTile(s: s, p: p, onTap: _do, want: kind.startsWith('f:') ? kind.substring(2) : 'gym', onLong: edit),
+    };
+
+    // Cada hueco: su bloque, que al abrir entra uno detrás de otro (de la hora a los avisos). Editando, tiembla, se arrastra
+    // sobre otro para cambiarlos de sitio, se toca para elegir qué enseña y la flechita lo pasa al hueco grande.
+    Widget slot(int i) => LayoutBuilder(
+      builder: (context, box) {
+        final kind = layout[i];
+        final tile = _Enter(order: i, child: make(kind, i));
+        final shaking = AnimatedBuilder(
+          animation: jiggle,
+          builder: (_, c) =>
+              Transform.rotate(angle: editing ? (i.isEven ? 1 : -1) * .013 * math.sin(jiggle.value * math.pi * 2) : 0, child: c),
+          child: AbsorbPointer(absorbing: editing, child: tile),
+        );
+        return DragTarget<int>(
+          onWillAcceptWithDetails: (d) => d.data != i,
+          onAcceptWithDetails: (d) => _swap(chosen, d.data, i),
+          builder: (context, over, _) => AnimatedScale(
+            scale: over.isNotEmpty ? .93 : 1,
+            duration: const Duration(milliseconds: 160),
+            child: Draggable<int>(
+              data: i,
+              maxSimultaneousDrags: editing ? 1 : 0,
+              onDragStarted: HapticFeedback.selectionClick,
+              feedback: SizedBox(
+                width: box.maxWidth,
+                height: box.maxHeight,
+                child: Transform.scale(scale: 1.05, child: AbsorbPointer(child: make(kind, i))),
+              ),
+              childWhenDragging: Opacity(opacity: .25, child: AbsorbPointer(child: make(kind, i))),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: editing && kind != 'vega' ? () => setState(() => picking = i) : null,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    shaking,
+                    if (editing && i != 1)
+                      Positioned(
+                        top: -6,
+                        left: -6,
+                        child: _PopIn(
+                          child: _RoundButton(
+                            icon: CupertinoIcons.arrow_up_left_arrow_down_right,
+                            label: 'Agrandar',
+                            onTap: () => _swap(chosen, i, 1),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
-    final next = _Enter(
-      order: 2,
-      child: _NextTile(s: s, p: p, onTap: _do),
-    );
-    final now = _Enter(
-      order: 3,
-      child: _NowTile(link: link, p: p, onTap: _do),
-    );
-    final ficha = _Enter(
-      order: 4,
-      child: _FichaTile(s: s, p: p, onTap: _do),
-    );
-    final pc = _Enter(
-      order: 5,
-      child: _PcTile(s: s, p: p, onTap: () => _do('mesa')),
-    );
-    final avisos = _Enter(
-      order: 6,
-      child: _AvisosTile(link: link, p: p, flash: flash, wide: portrait, onTap: () => _do('notes')),
-    );
+    final clock = slot(0), vega = slot(1), next = slot(2), now = slot(3), ficha = slot(4), pc = slot(5), avisos = slot(6);
 
     Widget col(List<(int, Widget)> kids) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,6 +319,8 @@ class _BentoHomeState extends State<BentoHome> {
             fit: StackFit.expand,
             children: [
               Padding(padding: EdgeInsets.fromLTRB(12, portrait ? 10 : 12, 12, barBottom + barH + 12), child: grid),
+              // De noche, todo más apagado y de tono cálido (se multiplica por un ámbar: el blanco queda crema y el azul baja).
+              Positioned.fill(child: _Warm(on: lateNight(s.s('clock')))),
               if (open)
                 Positioned.fill(
                   child: GestureDetector(
@@ -232,14 +350,58 @@ class _BentoHomeState extends State<BentoHome> {
                                 portrait: portrait,
                                 accent: _accent,
                                 onDone: () => setState(() => open = false),
+                                extra: [(CupertinoIcons.square_grid_2x2_fill, 'Editar inicio', () => _edit(true))],
                               ),
                             )
                           : const SizedBox(),
                     ),
-                    DockBar(link: link, open: open, accent: p.red, onPlus: () => setState(() => open = !open)),
+                    // Editando, en vez de la barra, «Listo».
+                    if (editing)
+                      _PopIn(
+                        child: Semantics(
+                          button: true,
+                          label: 'Listo',
+                          excludeSemantics: true,
+                          child: Press(
+                            onTap: () => _edit(false),
+                            child: Container(
+                              height: barH,
+                              padding: const EdgeInsets.symmetric(horizontal: 40),
+                              decoration: const ShapeDecoration(color: _white, shape: StadiumBorder()),
+                              child: Center(
+                                widthFactor: 1,
+                                child: Text('Listo', style: t(17, const Color(0xFF000000), weight: FontWeight.w700)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      DockBar(link: link, open: open, accent: p.red, onPlus: () => setState(() => open = !open)),
                   ],
                 ),
               ),
+              // Los buenos días: una tarjeta con el resumen de la mañana, hasta que se toca (o pasa un minuto).
+              if (morning != null)
+                Positioned.fill(
+                  child: _Morning(
+                    text: morning!,
+                    onClose: () {
+                      morningTimer?.cancel();
+                      setState(() => morning = null);
+                    },
+                  ),
+                ),
+              // Encima de todo (también de la barra): elegir qué enseña un bloque.
+              if (picking != null)
+                Positioned.fill(
+                  child: _Picker(
+                    current: chosen[picking!],
+                    shown: chosen,
+                    onPick: (k) => _choose(chosen, picking!, k),
+                    onClose: () => setState(() => picking = null),
+                  ),
+                ),
             ],
           ),
         ),
@@ -265,7 +427,13 @@ class _Tile extends StatelessWidget {
     label: label,
     excludeSemantics: true,
     child: Press(
-      onTap: onTap,
+      // Apunta de dónde sale la pantalla que se abra (para que crezca desde este bloque).
+      onTap: onTap == null
+          ? null
+          : () {
+              Morph.from(context, _tile);
+              onTap!();
+            },
       onLong: onLong,
       scale: .96,
       child: AnimatedContainer(
@@ -352,6 +520,435 @@ class _Roll extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// Un botón redondo pequeño (la flechita de «agrandar» al editar).
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: Press(
+      onTap: onTap,
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: const BoxDecoration(
+          color: Color(0xFF3A3A3C),
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: Color(0x99000000), blurRadius: 6)],
+        ),
+        child: Icon(icon, size: 14, color: _white),
+      ),
+    ),
+  );
+}
+
+/// Elegir qué enseña un bloque: todo lo que puede ir en él; si ya está en otro, se cambian de sitio.
+class _Picker extends StatelessWidget {
+  const _Picker({required this.current, required this.shown, required this.onPick, required this.onClose});
+  final String current;
+  final List<String> shown;
+  final void Function(String) onPick;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onClose,
+    child: ColoredBox(
+      color: const Color(0xC0000000),
+      child: Center(
+        child: _PopIn(
+          child: GestureDetector(
+            onTap: () {},
+            child: Container(
+              width: 430,
+              margin: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+              decoration: ShapeDecoration(
+                color: const Color(0xFF1C1C1E),
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(26),
+                  side: const BorderSide(color: _edge),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('¿Qué enseña este bloque?', style: t(17, _white, weight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text('Si ya está en otro, se cambian de sitio.', style: t(13, _dim)),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (key, icon, name) in _kinds)
+                        Semantics(
+                          button: true,
+                          selected: key == current,
+                          label: name,
+                          excludeSemantics: true,
+                          child: Press(
+                            onTap: key == current ? onClose : () => onPick(key),
+                            child: Container(
+                              height: 38,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: ShapeDecoration(
+                                color: key == current ? _accent : const Color(0xFF2C2C2E),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(icon, size: 15, color: _white),
+                                  const SizedBox(width: 6),
+                                  Text(name, style: t(14, _white, weight: FontWeight.w600)),
+                                  if (shown.contains(key) && key != current) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(CupertinoIcons.arrow_2_squarepath, size: 12, color: _dim),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// De las 22 a las 7 (sea cual sea el tema): el inicio se pone cálido.
+bool lateNight(String clock) {
+  final h = int.tryParse(clock.split(':').first.trim());
+  return h != null && (h >= 22 || h < 7);
+}
+
+/// De noche: una capa que multiplica todo por un ámbar suave (sin capas extra: se mezcla al pintar). Entra despacio.
+class _Warm extends StatelessWidget {
+  const _Warm({required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: on ? const Color(0xFFD8B08A) : _white),
+      duration: const Duration(seconds: 2),
+      builder: (_, c, _) => c == _white ? const SizedBox.expand() : CustomPaint(painter: _Multiply(c!), size: Size.infinite),
+    ),
+  );
+}
+
+class _Multiply extends CustomPainter {
+  _Multiply(this.c);
+  final Color c;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    Offset.zero & size,
+    Paint()
+      ..color = c
+      ..blendMode = BlendMode.multiply,
+  );
+
+  @override
+  bool shouldRepaint(_Multiply old) => old.c != c;
+}
+
+/// Un Pomodoro en marcha: concentración o descanso, la materia y lo que queda, con un anillo que se va vaciando.
+/// Cuenta él solo cada segundo desde lo que mandó el PC.
+class _StudyTile extends StatelessWidget {
+  const _StudyTile({required this.s, required this.p, required this.big, required this.onTap});
+  final J s;
+  final Ios p;
+  final bool big;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = s.o('studyNow') ?? const J({});
+    final rest = st.s('phase') == 'break';
+    final c = rest ? p.green : p.orange;
+    final left = st.i('left'), length = math.max(1, st.i('length'));
+    String mmss(int v) => '${v ~/ 60}:${(v % 60).toString().padLeft(2, '0')}';
+    return _Tile(
+      label: '${rest ? 'Descanso' : 'Concentración'}: ${mmss(left)}',
+      onTap: onTap,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color.lerp(c, _tile, .72)!, _tile],
+        stops: const [0, .8],
+      ),
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey(left),
+        tween: Tween(begin: left.toDouble(), end: 0),
+        duration: Duration(seconds: left),
+        builder: (context, v, _) {
+          final secs = v.ceil();
+          return LayoutBuilder(
+            builder: (context, box) {
+              final d = math.min(box.maxHeight - 50, box.maxWidth * .62).clamp(40.0, 220.0);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _lab(rest ? CupertinoIcons.leaf_arrow_circlepath : CupertinoIcons.timer, rest ? 'Descanso' : 'Concentración', c),
+                  if (st.s('course').isNotEmpty)
+                    Text(
+                      st.s('course'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t(12, _dim, weight: FontWeight.w600),
+                    ),
+                  Expanded(
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: d,
+                        child: CustomPaint(
+                          painter: _GaugePainter((secs / length).clamp(0.0, 1.0), c),
+                          child: Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(d * .16),
+                              child: FittedBox(
+                                child: _Roll(mmss(secs), style: t(big ? 44 : 30, _white, weight: FontWeight.w700)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// La partida en juego en el bloque del juego: el marcador grande con los colores de cada lado, qué partida es y su reloj.
+class _MatchTile extends StatelessWidget {
+  const _MatchTile({required this.match, required this.name, required this.accent, required this.onTap});
+  final J match;
+  final String name;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = match.s('score').split(' – ');
+    final colors = match.strings('colors');
+    Color col(int i) {
+      final v = i < colors.length ? int.tryParse(colors[i].replaceFirst('#', ''), radix: 16) : null;
+      return v == null ? _white : Color(0xFF000000 | v);
+    }
+
+    return _Tile(
+      label: '$name: ${match.s('score')}',
+      onTap: onTap,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color.lerp(accent, _tile, .6)!, _tile],
+        stops: const [0, .75],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _lab(CupertinoIcons.game_controller_solid, name, lighter(accent, .35))),
+              if (match.s('clock').isNotEmpty) Text(match.s('clock'), style: t(12, _dim, weight: FontWeight.w600)),
+            ],
+          ),
+          const Spacer(),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.bottomLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < parts.length; i++) ...[
+                  if (i > 0) Text(' – ', style: t(30, _dim, weight: FontWeight.w700)),
+                  _PopIn(
+                    key: ValueKey('$i${parts[i]}'),
+                    child: _Roll(parts[i], style: t(34, col(i), weight: FontWeight.w700, height: 38)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (match.s('title').isNotEmpty)
+            Text(match.s('title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, const Color(0xFFAAAAAA))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Los buenos días: el resumen de la mañana frase a frase, cada una con su símbolo, entrando una detrás de otra.
+class _Morning extends StatelessWidget {
+  const _Morning({required this.text, required this.onClose});
+  final String text;
+  final VoidCallback onClose;
+
+  static (IconData, Color) _look(String line, Ios p) {
+    final l = line.toLowerCase();
+    if (l.startsWith('hoy es')) return (CupertinoIcons.calendar, p.red);
+    if (l.contains('entrega')) return (CupertinoIcons.book_fill, p.indigo);
+    if (l.contains('racha') || l.contains('gimnasio')) return (CupertinoIcons.flame_fill, p.orange);
+    if (l.contains('°') || l.contains('grados') || l.contains('llov') || l.contains('sol') || l.contains('nubl')) {
+      return (CupertinoIcons.sun_max_fill, p.yellow);
+    }
+    if (l.contains('nota')) return (CupertinoIcons.doc_text_fill, p.teal);
+    if (l.contains('aviso')) return (CupertinoIcons.bell_fill, p.red);
+    if (l.contains('recordatorio') || l.contains('tienes')) return (CupertinoIcons.checkmark_circle_fill, p.green);
+    return (CupertinoIcons.sparkles, p.blue);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const p = Ios.dark;
+    final lines = text.split(RegExp(r'(?<=[.!?])\s+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    if (lines.isNotEmpty && lines.first.toLowerCase().startsWith('buenos d')) lines.removeAt(0);
+    return GestureDetector(
+      onTap: onClose,
+      child: ColoredBox(
+        color: const Color(0xC8000000),
+        child: Center(
+          child: _PopIn(
+            child: Semantics(
+              label: 'Buenos días',
+              child: Container(
+                width: 520,
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                decoration: ShapeDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF3A2A12), Color(0xFF151517)],
+                    stops: [0, .7],
+                  ),
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(28),
+                    side: const BorderSide(color: _edge),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const _Flicker(child: Icon(CupertinoIcons.sun_max_fill, size: 22, color: Color(0xFFFFD60A))),
+                        const SizedBox(width: 8),
+                        Text('Buenos días', style: t(22, _white, weight: FontWeight.w700)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final (i, line) in lines.indexed)
+                              _Enter(
+                                order: i + 2,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: ShapeDecoration(color: _look(line, p).$2.withValues(alpha: .18), shape: squircle(8)),
+                                        child: Icon(_look(line, p).$1, size: 15, color: _look(line, p).$2),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: Text(line, style: t(15, const Color(0xFFE5E5EA), weight: FontWeight.w500, height: 20)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Text('Toca para cerrar', style: t(12, _dim)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// La cámara del teléfono: encenderla con un toque.
+class _CameraTile extends StatelessWidget {
+  const _CameraTile({required this.s, required this.p, required this.onTap, this.onLong});
+  final J s;
+  final Ios p;
+  final void Function(String, [Object?]) onTap;
+  final VoidCallback? onLong;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = (s.o('camera') ?? const J({})).b('on');
+    return _Tile(
+      label: on ? 'Cámara encendida' : 'Cámara',
+      onTap: () => onTap('camera'),
+      onLong: onLong,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _lab(CupertinoIcons.videocam_fill, 'Cámara', p.green),
+          const Spacer(),
+          Row(
+            children: [
+              _Pulse(
+                on: on,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(color: on ? p.red : const Color(0xFF3A3A3C), shape: BoxShape.circle),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(on ? 'Encendida' : 'Toca para verla', maxLines: 1, style: t(15, on ? _white : _dim, weight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Algo que aparece con un saltito (un icono nuevo, la burbuja que cambia de número).
@@ -614,16 +1211,44 @@ class _Enter extends StatelessWidget {
   }
 }
 
+/// Lo que puede enseñar un bloque: su clave, su símbolo y su nombre.
+const _kinds = <(String, IconData, String)>[
+  ('clock', CupertinoIcons.clock_fill, 'Hora'),
+  ('vega', CupertinoIcons.smiley_fill, 'Vega'),
+  ('next', CupertinoIcons.calendar, 'Lo próximo'),
+  ('now', CupertinoIcons.music_note, 'Música'),
+  ('pc', CupertinoIcons.desktopcomputer, 'El PC'),
+  ('avisos', CupertinoIcons.bell_fill, 'Avisos'),
+  ('f:gym', CupertinoIcons.flame_fill, 'Gimnasio'),
+  ('f:gastos', CupertinoIcons.money_dollar_circle_fill, 'Gastos'),
+  ('f:moodle', CupertinoIcons.book_fill, 'Moodle'),
+  ('f:estudio', CupertinoIcons.timer, 'Estudio'),
+  ('camera', CupertinoIcons.videocam_fill, 'Cámara'),
+];
+
+/// Los bloques de siempre, hueco por hueco: la hora, Vega (el grande), lo próximo, la música, la racha, el PC y los avisos.
+const bentoDefault = ['clock', 'vega', 'next', 'now', 'f:gym', 'pc', 'avisos'];
+
+/// Lo guardado en el teléfono («clock,vega,…»), si vale: 7 bloques conocidos, sin repetir y con Vega.
+List<String> bentoLayout(String saved) {
+  final l = saved.split(',').map((e) => e.trim()).toList();
+  final known = {for (final k in _kinds) k.$1};
+  final ok = l.length == 7 && l.every(known.contains) && l.toSet().length == 7 && l.contains('vega');
+  return ok ? l : bentoDefault;
+}
+
 // ───────────────────────── los bloques ─────────────────────────
 
 class _ClockTile extends StatelessWidget {
-  const _ClockTile({required this.s, required this.big});
+  const _ClockTile({required this.s, required this.big, this.onLong});
   final J s;
   final bool big;
+  final VoidCallback? onLong;
 
   @override
   Widget build(BuildContext context) => _Tile(
     label: '${s.s('date')}, ${s.s('clock')}',
+    onLong: onLong,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -770,7 +1395,8 @@ class _VegaTile extends StatelessWidget {
 
 /// Lo próximo: la entrega de Moodle o el recordatorio más cercano.
 class _NextTile extends StatelessWidget {
-  const _NextTile({required this.s, required this.p, required this.onTap});
+  const _NextTile({required this.s, required this.p, required this.onTap, this.onLong});
+  final VoidCallback? onLong;
   final J s;
   final Ios p;
   final void Function(String, [Object?]) onTap;
@@ -790,6 +1416,7 @@ class _NextTile extends StatelessWidget {
         ? 'Entregas'
         : 'Recordatorio';
     return _Tile(
+      onLong: onLong,
       label: n == null ? 'Nada pendiente' : '${course.isEmpty ? '' : '$course: '}${n.what}, ${n.when}',
       onTap: () => n != null && n.moodle ? onTap('open', 'moodle') : onTap('notes'),
       gradient: const LinearGradient(
@@ -900,6 +1527,10 @@ class _NowTile extends StatelessWidget {
       );
     }
     final c = lighter(accent, .35);
+    final match = game ? s.o('matchNow') : null;
+    if (match != null && match.s('score').isNotEmpty) {
+      return _MatchTile(match: match, name: title, accent: accent, onTap: () => onTap('game'));
+    }
     return _Tile(
       label: '$title, $sub',
       onTap: () => onTap(game ? 'game' : 'music'),
@@ -1028,29 +1659,41 @@ class _EqState extends State<_Eq> with SingleTickerProviderStateMixin {
 
 /// Una de las fichas elegidas (la del gimnasio si está): su nombre, su valor grande y lo de debajo.
 class _FichaTile extends StatelessWidget {
-  const _FichaTile({required this.s, required this.p, required this.onTap});
+  const _FichaTile({required this.s, required this.p, required this.onTap, this.want = 'gym', this.onLong});
   final J s;
   final Ios p;
   final void Function(String, [Object?]) onTap;
 
+  /// Qué ficha enseña (gym, gastos, moodle, estudio…).
+  final String want;
+  final VoidCallback? onLong;
+
   @override
   Widget build(BuildContext context) {
-    final all = s.list('fichas');
-    final f = all.where((e) => e.s('key') == 'gym').firstOrNull ?? all.firstOrNull;
-    final key = f?.s('key') ?? 'gym';
+    // Todas las fichas (aunque no estén elegidas en Ajustes); si no llegan, las elegidas.
+    final all = [...s.list('fichasAll'), ...s.list('fichas')];
+    final f = all.where((e) => e.s('key') == want).firstOrNull ?? (want == 'gym' ? s.list('fichas').firstOrNull : null);
+    final key = f?.s('key') ?? want;
     final c = f != null && f.b('alert') ? p.red : fichaColor(key, p);
     final page = switch (key) {
       'gym' => 'gimnasio',
       'pc' => 'mesa',
       _ => key,
     };
+    final name = _kinds.where((k) => k.$1 == 'f:$want').firstOrNull?.$3 ?? 'Gimnasio';
     return _Tile(
-      label: f == null ? 'Gimnasio' : '${f.s('name')}: ${f.s('value')}',
+      onLong: onLong,
+      label: f == null ? name : '${f.s('name')}: ${f.s('value')}',
       onTap: () => page == 'mesa' ? onTap('mesa') : onTap('open', page),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _lab(symbol(f?.s('icon') ?? 'flame'), f?.s('name') ?? 'Gimnasio', c, live: (f?.s('icon') ?? 'flame') == 'flame'),
+          _lab(
+            f == null ? _kinds.firstWhere((k) => k.$1 == 'f:$want', orElse: () => _kinds[6]).$2 : symbol(f.s('icon')),
+            f?.s('name') ?? name,
+            c,
+            live: (f?.s('icon') ?? '') == 'flame' || (f == null && want == 'gym'),
+          ),
           const Spacer(),
           _big(f?.s('value') ?? '—', 26),
           if ((f?.s('sub') ?? '').isNotEmpty) Text(f!.s('sub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, _dim)),
@@ -1062,7 +1705,8 @@ class _FichaTile extends StatelessWidget {
 
 /// El PC: si va bien y tres barras (procesador, temperatura de la gráfica y memoria).
 class _PcTile extends StatelessWidget {
-  const _PcTile({required this.s, required this.p, required this.onTap});
+  const _PcTile({required this.s, required this.p, required this.onTap, this.onLong});
+  final VoidCallback? onLong;
   final J s;
   final Ios p;
   final VoidCallback onTap;
@@ -1090,6 +1734,7 @@ class _PcTile extends StatelessWidget {
       (ram / 100, '${ram.round()}%', 'RAM', p.purple),
     ];
     return _Tile(
+      onLong: onLong,
       label: on ? 'El PC: $state. Procesador ${load.round()} %, gráfica ${temp.round()} grados, memoria ${ram.round()} %' : 'El PC: $state',
       onTap: onTap,
       child: Column(
@@ -1216,12 +1861,13 @@ class _GaugePainter extends CustomPainter {
 /// Los avisos: cuántos hay y de qué apps. Cuando llega uno, el bloque se pone del color de la app y lo enseña en grande
 /// (la app, quién y qué dice) hasta que vuelve solo; una rayita abajo se va acortando.
 class _AvisosTile extends StatelessWidget {
-  const _AvisosTile({required this.link, required this.p, required this.flash, required this.wide, required this.onTap});
+  const _AvisosTile({required this.link, required this.p, required this.flash, required this.wide, required this.onTap, this.onLong});
   final Link link;
   final Ios p;
   final J? flash;
   final bool wide;
   final VoidCallback onTap;
+  final VoidCallback? onLong;
 
   @override
   Widget build(BuildContext context) {
@@ -1378,6 +2024,7 @@ class _AvisosTile extends StatelessWidget {
             );
     }
     return _Tile(
+      onLong: onLong,
       label: label,
       onTap: onTap,
       gradient: gradient,

@@ -124,6 +124,7 @@ internal object Aspect {
         panelState = p.getBoolean(PANEL_KEY, false)
         ledState = p.getBoolean(LED_KEY, true)
         bentoState = p.getBoolean(BENTO_KEY, true)
+        bentoLayoutState = p.getString(BENTO_LAYOUT_KEY, "") ?: ""
     }
 
     private const val PANEL_KEY = "inicio_panel"
@@ -149,6 +150,17 @@ internal object Aspect {
         }
 
     private const val BENTO_KEY = "inicio_bento"
+
+    /** Qué enseña cada bloque del Bento («clock,vega,next,…», como lo escribe Flutter); vacío, los de siempre. */
+    private var bentoLayoutState by mutableStateOf("")
+    var bentoLayout: String
+        get() = bentoLayoutState
+        set(v) {
+            bentoLayoutState = v
+            prefs?.edit()?.putString(BENTO_LAYOUT_KEY, v)?.apply()
+        }
+
+    private const val BENTO_LAYOUT_KEY = "bento_bloques"
 
     /** Qué inicio se ve: «led», «bento», «ambiente» o «panel». */
     var home: String

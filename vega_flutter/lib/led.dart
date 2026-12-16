@@ -1006,8 +1006,18 @@ class DockBar extends StatelessWidget {
 
 /// El panel del «+»: lo de Vega (dormir, cámara, micro), las pantallas y los botones del PC.
 class MoreActions extends StatelessWidget {
-  const MoreActions({super.key, required this.link, required this.portrait, required this.onDone, this.accent = _red});
+  const MoreActions({
+    super.key,
+    required this.link,
+    required this.portrait,
+    required this.onDone,
+    this.accent = _red,
+    this.extra = const [],
+  });
   final Link link;
+
+  /// Botones de más que hacen algo aquí mismo (como «Editar inicio» del Bento).
+  final List<(IconData, String, VoidCallback)> extra;
   final bool portrait;
   final VoidCallback onDone;
   final Color accent;
@@ -1029,6 +1039,7 @@ class MoreActions extends StatelessWidget {
       if (s.s('now') == 'game') (CupertinoIcons.game_controller_solid, 'Juego', false, 'game', null, true),
       (CupertinoIcons.gear_solid, 'Ajustes', false, 'more', true, true),
       for (final a in s.list('quick')) (symbol(a.s('icon')), a.s('label'), pending == a.s('id'), 'press', a.s('id'), false),
+      for (final (i, e) in extra.indexed) (e.$1, e.$2, false, '', i, true),
     ];
     final cols = portrait ? 4 : math.min(items.length, 8);
     return Container(
@@ -1053,7 +1064,11 @@ class MoreActions extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  link.act(act, arg);
+                  if (act.isEmpty) {
+                    extra[arg! as int].$3();
+                  } else {
+                    link.act(act, arg);
+                  }
                   if (closes) onDone();
                 },
                 child: SizedBox(

@@ -189,6 +189,21 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     o.put("secondsLeft", x.secondsLeft)
     o.put("canAct", x.canAct)
     o.put("timer", timerLeft(m)?.let { countdownText(it) } ?: "")
+    // Lo que cambia el inicio «Bento» según el momento: un Pomodoro en marcha (su bloque grande) y la partida en juego.
+    ui.study?.takeIf { it.phase == "focus" || it.phase == "break" }?.let { st ->
+        o.put(
+            "studyNow",
+            JSONObject().put("phase", st.phase).put("course", st.course).put("length", st.lengthS)
+                .put("left", com.asistente.personal.ui2.studyLeft(st, ui.studyAt, m.clockMs())),
+        )
+    }
+    ui.game?.match?.let { match ->
+        o.put(
+            "matchNow",
+            JSONObject().put("title", match.title).put("score", match.score).put("colors", JSONArray(match.colors))
+                .put("clock", com.asistente.personal.ui.matchSeconds(match, ui.gameAt, m.clockMs())?.let { com.asistente.personal.ui.sessionClock(it) } ?: ""),
+        )
+    }
     o.put(
         "link",
         if (m.brainOnPhone) "" else when (ui.link) {
@@ -220,6 +235,10 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
     putTasks(o, ui.tasks, m.wallMs / 1000)
     ui.camera.let { c ->
         o.put("camera", JSONObject().put("available", c.available).put("on", c.on).put("busy", c.busy).put("facing", c.facing).put("torch", c.torch).put("zoom", c.zoom.toDouble()))
+    }
+    // Los últimos buenos días (el resumen de la mañana): el Bento los enseña en una tarjeta cuando llegan.
+    ui.messages.lastOrNull { it.role == com.asistente.personal.state.Role.NOTE && it.text.startsWith("Buenos días") }?.let {
+        o.put("morning", JSONObject().put("id", it.id).put("text", it.text))
     }
     val (who, line, bad) = replyOf(m)
     o.put("reply", JSONObject().put("who", who).put("line", line).put("bad", bad))
@@ -298,6 +317,16 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
         fichas.put(JSONObject().put("key", f.key).put("name", l.name).put("icon", l.icon).put("value", l.value).put("sub", l.sub).put("alert", l.alert))
     }
     o.put("fichas", fichas)
+    // Todas, para los bloques del Bento (que pueden enseñar cualquiera aunque no esté elegida).
+    o.put(
+        "fichasAll",
+        JSONArray(
+            Ficha.entries.map { f ->
+                val l = lookOf(f, x, pal)
+                JSONObject().put("key", f.key).put("name", l.name).put("icon", l.icon).put("value", l.value).put("sub", l.sub).put("alert", l.alert)
+            },
+        ),
+    )
 
     fun action(a: com.asistente.personal.net.DeckAction, short: Boolean) = JSONObject()
         .put("id", a.id).put("label", if (short) deckLabel(a.label) else keyState(a, ui.media).label)
@@ -314,6 +343,7 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
             .put("brainStatus", m.brainLabel.removePrefix("IA: ").takeIf { it != "PC" && it != "teléfono" } ?: "")
             .put("voice", ui.voices.firstOrNull { it.id == ui.voice }?.label ?: "")
             .put("touch", m.touchFeel.label).put("dress", VegaDress.on).put("theme", ThemeMode.mode).put("standby", !Aspect.panel).put("home", Aspect.home)
+            .put("bento", Aspect.bentoLayout)
             .put("tiles", JSONArray(HomeTiles.list.map { it.key }))
             .put("allTiles", JSONArray(Ficha.entries.map { JSONObject().put("key", it.key).put("label", it.label) })),
     )
@@ -540,6 +570,7 @@ private fun actionsFor(x: LayoutArgs, nav: CristalNav): Map<String, (Any?) -> Un
         "aspect" to { v -> Aspect.cristal = v == true },
         "standby" to { v -> Aspect.panel = v != true },
         "home" to { v -> (v as? String)?.let { Aspect.home = it } },
+        "bento" to { v -> (v as? String)?.let { Aspect.bentoLayout = it } },
         // Abrir cualquier pantalla (el «+» del Panel LED), esté o no entre las fichas elegidas.
         "open" to { v ->
             when (v) {

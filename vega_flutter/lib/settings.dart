@@ -113,7 +113,11 @@ Widget _section(Ios p, String? title, List<Widget> children, {String? footer}) =
   header: title == null ? null : Text(title, style: t(13, p.label2, weight: FontWeight.w600)),
   footer: footer == null ? null : Text(footer, style: t(12, p.label2, height: 16)),
   backgroundColor: p.grouped,
-  decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: p.edge)),
+  decoration: BoxDecoration(
+    color: p.card,
+    borderRadius: BorderRadius.circular(22),
+    border: Border.all(color: p.edge),
+  ),
   separatorColor: p.separator,
   margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
   children: children,

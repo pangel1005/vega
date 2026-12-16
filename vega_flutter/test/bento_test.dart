@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:vega_flutter/bento.dart' show bentoDefault, bentoLayout;
 import 'package:vega_flutter/link.dart';
 import 'package:vega_flutter/main.dart';
 import 'package:vega_flutter/pompa.dart';
@@ -217,4 +218,145 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(calls, isEmpty);
   });
+
+  testWidgets('el bloque se abre hasta ser su pantalla, con Vega arriba', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('vega/ui'), (call) async => null);
+    for (final portrait in [false, true]) {
+      final link = await show(tester, _base(), portrait: portrait);
+      final v = portrait ? 'V' : 'F';
+      await tester.tap(find.bySemanticsLabel(RegExp('^El PC')));
+      // Lo que haría Kotlin al recibir «mesa».
+      link.set({...link.state.m, 'page': 'mesa'});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 180));
+      await expectLater(find.byType(VegaApp), matchesGoldenFile('capturas/${v}_bento_abre.png'));
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(find.bySemanticsLabel(RegExp('^Vega: ')), findsOneWidget);
+      await expectLater(find.byType(VegaApp), matchesGoldenFile('capturas/${v}_bento_abierta.png'));
+      // Kotlin la cierra (el «atrás» de Android): vuelve a encogerse hasta el bloque.
+      link.set({...link.state.m, 'page': ''});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Mesa'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 6));
+    }
+  });
+
+  testWidgets(
+    'editar el inicio',
+    (t) => both(
+      t,
+      'editar',
+      _base(),
+      then: (link) async {
+        await t.longPress(find.bySemanticsLabel(RegExp('^Jueves')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 700));
+      },
+    ),
+  );
+  testWidgets(
+    'elegir qué enseña un bloque',
+    (t) => both(
+      t,
+      'elegir',
+      _base(),
+      then: (link) async {
+        await t.longPress(find.bySemanticsLabel(RegExp('^Jueves')));
+        await t.pump(const Duration(milliseconds: 400));
+        await t.tap(find.bySemanticsLabel(RegExp('^El PC')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 700));
+      },
+    ),
+  );
+  testWidgets('editando: cambiar, agrandar y arrastrar se guarda en Kotlin', (tester) async {
+    final saved = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('vega/ui'), (call) async {
+      final a = call.arguments;
+      if (call.method == 'act' && a is Map && a['name'] == 'bento') saved.add(a['arg'] as String);
+      return null;
+    });
+    await show(tester, _base());
+    await tester.longPress(find.bySemanticsLabel(RegExp('^Jueves')));
+    await tester.pump(const Duration(milliseconds: 400));
+    // El PC pasa a ser Gastos.
+    await tester.tap(find.bySemanticsLabel(RegExp('^El PC')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.bySemanticsLabel('Gastos'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(saved.last, 'clock,vega,next,now,f:gym,f:gastos,avisos');
+    // Elegir Vega para la hora: se cambian de sitio.
+    await tester.tap(find.bySemanticsLabel(RegExp('^Jueves')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.bySemanticsLabel('Vega'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(saved.last, 'vega,clock,next,now,f:gym,f:gastos,avisos');
+    // Arrastrar la música sobre los avisos.
+    final from = tester.getCenter(find.bySemanticsLabel(RegExp('^Costa Azul')));
+    final to = tester.getCenter(find.bySemanticsLabel('3 avisos'));
+    final g = await tester.startGesture(from);
+    await tester.pump(const Duration(milliseconds: 50));
+    await g.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await g.moveTo(to);
+    await tester.pump();
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(saved.last, 'vega,clock,next,avisos,f:gym,f:gastos,now');
+    await tester.tap(find.bySemanticsLabel('Listo'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.bySemanticsLabel('Listo'), findsNothing);
+    expect(bentoLayout('basura'), bentoDefault);
+  });
+
+  testWidgets(
+    'estudiando: el Pomodoro pasa al bloque grande',
+    (t) => both(t, 'estudio', {
+      ..._base(),
+      'studyNow': {'phase': 'focus', 'course': 'Estructuras de datos', 'left': 1103, 'length': 1500},
+    }),
+  );
+  testWidgets(
+    'jugando: el marcador de la partida',
+    (t) => both(t, 'partida', {
+      ..._base(),
+      'now': 'game',
+      'game': {'name': 'Rocket League', 'session': '0:42:10'},
+      'matchNow': {
+        'title': 'Clasificatoria 3 contra 3',
+        'score': '3 – 2',
+        'colors': ['#2E86FF', '#FF8A00'],
+        'clock': '3:12',
+      },
+    }),
+  );
+  testWidgets(
+    'de noche, más apagado y cálido',
+    (t) => both(t, 'noche', {..._base(), 'clock': '23:40'}, then: (_) => t.pump(const Duration(seconds: 3))),
+  );
+
+  testWidgets(
+    'los buenos días',
+    (t) => both(
+      t,
+      'buenosdias',
+      _base(),
+      then: (link) async {
+        link.set({
+          ...link.state.m,
+          'morning': {
+            'id': 7,
+            'text':
+                'Buenos días. Hoy es jueves 22 de octubre. Hoy tienes: llamar al dentista a las 10:00. '
+                'Entregas próximas: «Práctica 3: árboles binarios», hoy a las 23:59. Llevas 4 días de racha en el gimnasio: hoy toca pierna. '
+                'Hoy 29 grados y sol, sin lluvia. Y 3 avisos sin leer en el PC.',
+          },
+        });
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 900));
+      },
+    ),
+  );
 }

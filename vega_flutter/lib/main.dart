@@ -11,7 +11,9 @@ import 'ios.dart';
 import 'led.dart';
 import 'link.dart';
 import 'moodle.dart';
+import 'morph.dart';
 import 'paginas.dart';
+import 'peek.dart';
 import 'settings.dart';
 
 Future<void> main() async {
@@ -54,6 +56,8 @@ class VegaApp extends StatelessWidget {
               children: [
                 child!,
                 PompaStage(link: link),
+                // Con el «Bento», la carita de Vega arriba en las pantallas que se abren.
+                VegaPeek(link: link),
               ],
             ),
           ),
@@ -144,7 +148,12 @@ class _HomePageState extends State<HomePage> {
     };
     if (page == null) return;
     _cover();
-    nav.push(CupertinoPageRoute<void>(builder: (_) => page)).then((_) {
+    // Con el «Bento», la pantalla crece desde el bloque que se tocó; si no, llega desde la derecha como en iOS.
+    final from = link.state.o('settings')?.s('home') == 'bento' ? Morph.take() : null;
+    final PageRoute<void> route = from == null
+        ? CupertinoPageRoute<void>(builder: (_) => page)
+        : MorphRoute<void>(builder: (_) => page, from: from.$1, color: from.$2);
+    nav.push(route).then((_) {
       _uncover();
       if (_page == want) {
         _page = '';
