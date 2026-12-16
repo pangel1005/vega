@@ -131,8 +131,8 @@ class _BentoHomeState extends State<BentoHome> {
               const SizedBox(height: gap),
               Expanded(
                 child: col([
-                  (14, vega),
-                  (10, row([(1, next), (1, now)])),
+                  (13, vega),
+                  (11, row([(1, next), (1, now)])),
                   (10, row([(1, ficha), (1, pc)])),
                   (8, avisos),
                 ]),
@@ -383,8 +383,18 @@ class _NextTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = nextUp(s);
     const c = Color(0xFFFF6961);
+    final course = n == null ? '' : courseOf(s, n.what);
+    final school = n != null && (n.moodle || course.isNotEmpty);
+    // Arriba, la materia (si es una entrega) o qué es; en medio, el título entero; abajo, cuándo.
+    final head = course.isNotEmpty
+        ? course
+        : school
+        ? 'Entrega'
+        : n == null
+        ? 'Entregas'
+        : 'Recordatorio';
     return _Tile(
-      label: n == null ? 'Nada pendiente' : '${n.what}, ${n.when}',
+      label: n == null ? 'Nada pendiente' : '${course.isEmpty ? '' : '$course: '}${n.what}, ${n.when}',
       onTap: () => n != null && n.moodle ? onTap('open', 'moodle') : onTap('notes'),
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
@@ -395,19 +405,66 @@ class _NextTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _lab(n?.moodle ?? true ? CupertinoIcons.book_fill : CupertinoIcons.bell_fill, n?.moodle ?? true ? 'Entrega' : 'Próximo', c),
-          const Spacer(),
-          if (n == null)
-            Text('Todo al día', style: t(18, _white, weight: FontWeight.w600))
-          else ...[
-            _big(n.when, 28),
-            const SizedBox(height: 2),
-            Text(n.what, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, const Color(0xFFDDDDDD))),
+          // La materia entera (en dos líneas si hace falta).
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(school || n == null ? CupertinoIcons.book_fill : CupertinoIcons.bell_fill, size: 14, color: c),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  head,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: t(13, c, weight: FontWeight.w600, height: 16),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Expanded(
+            child: n == null
+                ? Align(
+                    alignment: Alignment.bottomLeft,
+                    child: Text('Todo al día', style: t(18, _white, weight: FontWeight.w600)),
+                  )
+                : LayoutBuilder(
+                    // Tantas líneas del título como quepan (así no se corta en una sola ni deja hueco).
+                    builder: (context, box) => Text(
+                      n.what,
+                      maxLines: math.max(1, (box.maxHeight / 18).floor()),
+                      overflow: TextOverflow.ellipsis,
+                      style: t(15, _white, weight: FontWeight.w600, height: 18),
+                    ),
+                  ),
+          ),
+          if (n != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(CupertinoIcons.clock_fill, size: 14, color: c),
+                const SizedBox(width: 5),
+                Flexible(child: _big(n.when, 20)),
+              ],
+            ),
           ],
         ],
       ),
     );
   }
+}
+
+/// La materia de una entrega: la de la tarea de Moodle con ese título (los recordatorios solo traen el título).
+String courseOf(J s, String what) {
+  final w = what.toLowerCase();
+  for (final task in s.list('tasks')) {
+    final title = task.s('title').toLowerCase();
+    if (title.isNotEmpty && (title == w || w.contains(title) || title.contains(w))) return task.s('course');
+  }
+  return '';
 }
 
 /// Lo que pasa en el PC ahora: la canción o el juego.

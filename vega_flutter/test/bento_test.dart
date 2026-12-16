@@ -53,6 +53,16 @@ Map<String, dynamic> _base() => {
   'upcoming': [
     {'kind': 'reminder', 'text': 'tu entrega «Práctica 3: árboles binarios» vence pronto', 'left': '0:40:00', 'leftS': 2400},
   ],
+  'tasks': [
+    {
+      'uid': 't1',
+      'title': 'Práctica 3: árboles binarios',
+      'course': 'Estructuras de datos',
+      'lane': 'today',
+      'left': 'hoy 22:59',
+      'big': '',
+    },
+  ],
   'fichas': [
     {'key': 'gym', 'name': 'Racha', 'icon': 'flame', 'value': '4 días', 'sub': 'Hoy toca pierna', 'alert': false},
   ],
