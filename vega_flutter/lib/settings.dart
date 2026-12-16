@@ -283,13 +283,13 @@ class _List extends StatelessWidget {
             title: 'Inicio',
             child: _segmented(
               p,
-              ['LED', 'Ambiente', 'Panel'],
-              st.s('home') == 'led'
-                  ? 0
-                  : st.b('standby')
-                  ? 1
-                  : 2,
-              (i) => link.act('home', const ['led', 'ambiente', 'panel'][i]),
+              ['LED', 'Bento', 'Ambiente', 'Panel'],
+              switch (st.s('home')) {
+                'led' => 0,
+                'bento' => 1,
+                _ => st.b('standby') ? 2 : 3,
+              },
+              (i) => link.act('home', const ['led', 'bento', 'ambiente', 'panel'][i]),
             ),
           ),
           _Block(p: p, title: 'Tema', child: _segmented(p, ['Auto', 'Día', 'Noche'], st.i('theme'), (i) => link.act('theme', i))),

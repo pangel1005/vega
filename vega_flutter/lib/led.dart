@@ -889,13 +889,13 @@ class _LedHomeState extends State<LedHome> with SingleTickerProviderStateMixin {
                       child: open
                           ? Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: _Actions(link: link, portrait: portrait, onDone: () => setState(() => open = false)),
+                              child: MoreActions(link: link, portrait: portrait, onDone: () => setState(() => open = false)),
                             )
                           : const SizedBox(),
                     ),
                     Transform.translate(
                       offset: burnShift(s),
-                      child: _Bar(link: link, open: open, onPlus: () => setState(() => open = !open)),
+                      child: DockBar(link: link, open: open, onPlus: () => setState(() => open = !open)),
                     ),
                   ],
                 ),
@@ -909,11 +909,13 @@ class _LedHomeState extends State<LedHome> with SingleTickerProviderStateMixin {
 
 // ───────────────────────── la barra y el «+» ─────────────────────────
 
-class _Bar extends StatelessWidget {
-  const _Bar({required this.link, required this.open, required this.onPlus});
+/// La barra de abajo (conversación, música, avisos, mesa) y el «+». También la usa el inicio «Bento».
+class DockBar extends StatelessWidget {
+  const DockBar({super.key, required this.link, required this.open, required this.onPlus, this.accent = _red});
   final Link link;
   final bool open;
   final VoidCallback onPlus;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -943,7 +945,7 @@ class _Bar extends StatelessWidget {
                   child: Container(
                     width: 7,
                     height: 7,
-                    decoration: const BoxDecoration(color: _red, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
                   ),
                 ),
             ],
@@ -1003,11 +1005,12 @@ class _Bar extends StatelessWidget {
 }
 
 /// El panel del «+»: lo de Vega (dormir, cámara, micro), las pantallas y los botones del PC.
-class _Actions extends StatelessWidget {
-  const _Actions({required this.link, required this.portrait, required this.onDone});
+class MoreActions extends StatelessWidget {
+  const MoreActions({super.key, required this.link, required this.portrait, required this.onDone, this.accent = _red});
   final Link link;
   final bool portrait;
   final VoidCallback onDone;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -1060,7 +1063,7 @@ class _Actions extends StatelessWidget {
                       Container(
                         width: 46,
                         height: 46,
-                        decoration: ShapeDecoration(color: on ? _red : const Color(0xFF1C1C1E), shape: squircle(14)),
+                        decoration: ShapeDecoration(color: on ? accent : const Color(0xFF1C1C1E), shape: squircle(14)),
                         child: Icon(icon, size: 20, color: const Color(0xFFFFFFFF)),
                       ),
                       const SizedBox(height: 5),

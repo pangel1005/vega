@@ -87,6 +87,8 @@ A second look, iOS-style, drawn with Flutter (`vega_flutter/`) and chosen in Set
 - **«Panel LED» home (default):** the whole screen is a dot-matrix sign. Vega's face made of LEDs, a big clock and
   a ticker with the next deadline, the song, notifications and the PC; what Vega says and new notifications scroll
   through it (notifications in red). At the bottom, a bar and a «+» with everything else.
+- **«Bento» home:** a grid of blocks (clock, Vega as a glowing orb, what's next, what's playing, a tile, the PC and
+  notifications). When a notification arrives, its block turns the app's colour and shows it big for 5 seconds.
 - **«Ambiente» home:** Vega is the light of the room. A 3D soap bubble with her face inside, a big clock and a
   stack of cards (what's playing, the timer, the PC, notifications). Opening a screen sends the bubble flying to an
   «island» at the top, like the Dynamic Island.

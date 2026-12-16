@@ -84,6 +84,8 @@ Un segundo aspecto, al estilo de iOS, dibujado con Flutter (`vega_flutter/`) y e
 - **Inicio «Panel LED» (por defecto):** toda la pantalla es un letrero de puntos. La cara de Vega hecha de LEDs, la
   hora grande y una cinta que pasa con la próxima entrega, la canción, los avisos y el PC; lo que dice Vega y los
   avisos que llegan pasan por esa cinta (en rojo, los avisos). Abajo, una barra y un «+» con todo lo demás.
+- **Inicio «Bento»:** una rejilla de bloques (la hora, Vega como una esfera de luz, lo próximo, lo que suena, una ficha,
+  el PC y los avisos). Cuando llega un aviso, su bloque se pone del color de la app y lo enseña en grande 5 segundos.
 - **Inicio «Ambiente»:** Vega es la luz de la habitación. Una pompa de jabón en 3D con la cara dentro, la hora
   grande y una pila de tarjetas (lo que suena, el temporizador, el PC, los avisos). Al abrir una pantalla, la pompa
   vuela a una «isla» arriba, como la Dynamic Island.

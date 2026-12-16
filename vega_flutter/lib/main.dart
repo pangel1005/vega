@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'ambiente.dart';
+import 'bento.dart';
 import 'gastos.dart';
 import 'home.dart';
 import 'ios.dart';
@@ -186,9 +187,11 @@ class _HomePageState extends State<HomePage> {
             enabled: _covers == 0,
             child: SnapshotWidget(
               controller: _snapshot,
-              // El «Panel LED» (por defecto), «Ambiente» o el panel de tarjetas, según Ajustes.
+              // El «Panel LED» (por defecto), el «Bento», «Ambiente» o el panel de tarjetas, según Ajustes.
               child: link.state.o('settings')?.s('home') == 'led'
                   ? LedHome(link: link)
+                  : link.state.o('settings')?.s('home') == 'bento'
+                  ? BentoHome(link: link)
                   : link.state.o('settings')?.b('standby') ?? true
                   ? Ambiente(link: link)
                   : Home(link: link, p: p),
