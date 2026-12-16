@@ -172,7 +172,7 @@ void main() {
     });
     await show(tester, _base());
     await tester.tap(find.bySemanticsLabel('Hablar con Vega'));
-    await tester.tap(find.bySemanticsLabel('El PC: Va bien'));
+    await tester.tap(find.bySemanticsLabel(RegExp('^El PC: Va bien')));
     await tester.tap(find.bySemanticsLabel('Racha: 4 días'));
     await tester.tap(find.bySemanticsLabel('3 avisos'));
     await tester.tap(find.bySemanticsLabel('Más acciones'));

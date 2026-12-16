@@ -82,7 +82,6 @@ class _BentoHomeState extends State<BentoHome> {
   }
 
   void _do(String act, [Object? arg]) {
-    HapticFeedback.selectionClick();
     if (act == 'notes') {
       flashTimer?.cancel();
       setState(() => flash = null);
@@ -102,13 +101,35 @@ class _BentoHomeState extends State<BentoHome> {
     const barH = 52.0, gap = 8.0;
     final barBottom = inset.bottom + (portrait ? 26 : 12);
 
-    final clock = _ClockTile(s: s, big: portrait);
-    final vega = _VegaTile(link: link, onTap: () => _do('face'));
-    final next = _NextTile(s: s, p: p, onTap: _do);
-    final now = _NowTile(link: link, p: p, onTap: _do);
-    final ficha = _FichaTile(s: s, p: p, onTap: _do);
-    final pc = _PcTile(s: s, p: p, onTap: () => _do('mesa'));
-    final avisos = _AvisosTile(link: link, p: p, flash: flash, wide: portrait, onTap: () => _do('notes'));
+    // Al abrir, los bloques entran uno detrás de otro (de la hora a los avisos).
+    final clock = _Enter(
+      order: 0,
+      child: _ClockTile(s: s, big: portrait),
+    );
+    final vega = _Enter(
+      order: 1,
+      child: _VegaTile(link: link, onTap: () => _do('face')),
+    );
+    final next = _Enter(
+      order: 2,
+      child: _NextTile(s: s, p: p, onTap: _do),
+    );
+    final now = _Enter(
+      order: 3,
+      child: _NowTile(link: link, p: p, onTap: _do),
+    );
+    final ficha = _Enter(
+      order: 4,
+      child: _FichaTile(s: s, p: p, onTap: _do),
+    );
+    final pc = _Enter(
+      order: 5,
+      child: _PcTile(s: s, p: p, onTap: () => _do('mesa')),
+    );
+    final avisos = _Enter(
+      order: 6,
+      child: _AvisosTile(link: link, p: p, flash: flash, wide: portrait, onTap: () => _do('notes')),
+    );
 
     Widget col(List<(int, Widget)> kids) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,9 +239,9 @@ class _Tile extends StatelessWidget {
     button: onTap != null,
     label: label,
     excludeSemantics: true,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: Press(
       onTap: onTap,
+      scale: .96,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 450),
         curve: Curves.easeOut,
@@ -260,12 +281,68 @@ Widget _lab(IconData icon, String text, Color c) => Row(
 Widget _big(String text, double size, {Color color = _white}) => FittedBox(
   fit: BoxFit.scaleDown,
   alignment: Alignment.bottomLeft,
-  child: Text(
+  child: _Roll(
     text,
-    maxLines: 1,
     style: t(size, color, weight: FontWeight.w700, height: size * 1.05),
   ),
 );
+
+/// Un texto cuyas letras ruedan al cambiar: la que cambia sale hacia arriba y la nueva sube desde abajo (como un
+/// marcador). Las que no cambian se quedan quietas.
+class _Roll extends StatelessWidget {
+  const _Roll(this.text, {required this.style});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (i, ch) in text.split('').indexed)
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 420),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, a) {
+            final incoming = child.key == ValueKey('$i$ch');
+            return ClipRect(
+              child: SlideTransition(
+                position: Tween(begin: Offset(0, incoming ? .7 : -.7), end: Offset.zero).animate(a),
+                child: FadeTransition(opacity: a, child: child),
+              ),
+            );
+          },
+          layoutBuilder: (cur, prev) => Stack(alignment: Alignment.center, children: [...prev, ?cur]),
+          child: Text(ch, key: ValueKey('$i$ch'), style: style),
+        ),
+    ],
+  );
+}
+
+/// La entrada de un bloque al abrir el inicio: sube un poco y aparece, cada uno un poco después del anterior.
+class _Enter extends StatelessWidget {
+  const _Enter({required this.order, required this.child});
+  final int order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = order * .07;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 520),
+      curve: Interval(start, math.min(1, start + .58), curve: Curves.easeOutCubic),
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(
+          offset: Offset(0, (1 - v) * 16),
+          child: Transform.scale(scale: .96 + .04 * v, child: child),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
 
 // ───────────────────────── los bloques ─────────────────────────
 
@@ -325,29 +402,39 @@ class _VegaTile extends StatelessWidget {
               builder: (context, box) {
                 final d = math.min(box.maxWidth * .72, box.maxHeight * .92);
                 return Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 500),
-                    width: d,
-                    height: d,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        center: const Alignment(-.3, -.35),
-                        colors: [lighter(glow, .45), glow, Color.lerp(glow, const Color(0xFF000000), .55)!],
-                        stops: const [0, .45, 1],
+                  child: AnimatedScale(
+                    scale: switch (mood) {
+                      'LISTEN' => 1.08,
+                      'TALK' || 'HAPPY' => 1.04,
+                      'THINK' => .96,
+                      _ => 1,
+                    },
+                    duration: const Duration(milliseconds: 600),
+                    curve: Curves.easeOutBack,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 500),
+                      width: d,
+                      height: d,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          center: const Alignment(-.3, -.35),
+                          colors: [lighter(glow, .45), glow, Color.lerp(glow, const Color(0xFF000000), .55)!],
+                          stops: const [0, .45, 1],
+                        ),
+                        boxShadow: [BoxShadow(color: glow.withValues(alpha: .45), blurRadius: d * .35)],
                       ),
-                      boxShadow: [BoxShadow(color: glow.withValues(alpha: .45), blurRadius: d * .35)],
-                    ),
-                    padding: EdgeInsets.all(d * .2),
-                    child: Face(
-                      mood: mood,
-                      ink: _white,
-                      night: true,
-                      hot: face.b('hot'),
-                      low: face.b('low'),
-                      game: face.b('game'),
-                      pulse: link.pulse,
-                      glance: link.glance,
+                      padding: EdgeInsets.all(d * .2),
+                      child: Face(
+                        mood: mood,
+                        ink: _white,
+                        night: true,
+                        hot: face.b('hot'),
+                        low: face.b('low'),
+                        game: face.b('game'),
+                        pulse: link.pulse,
+                        glance: link.glance,
+                      ),
                     ),
                   ),
                 );
@@ -565,24 +652,42 @@ class _NowTile extends StatelessWidget {
 }
 
 /// Tres barritas de ecualizador (está sonando).
-class _Eq extends StatelessWidget {
+class _Eq extends StatefulWidget {
   const _Eq({required this.color});
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      for (final h in const [7.0, 12.0, 9.0]) ...[
-        Container(
-          width: 3,
-          height: h,
-          margin: const EdgeInsets.only(left: 2),
-          decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
-        ),
-      ],
-    ],
+  State<_Eq> createState() => _EqState();
+}
+
+class _EqState extends State<_Eq> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: c,
+      builder: (_, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final (i, f) in const [(0, 1.0), (1, 1.7), (2, 1.3)])
+            Container(
+              width: 3,
+              // Cada barrita sube y baja a su ritmo.
+              height: 4 + 9 * (.5 + .5 * math.sin(c.value * math.pi * 2 * f + i * 1.9)).abs(),
+              margin: const EdgeInsets.only(left: 2),
+              decoration: ShapeDecoration(color: widget.color, shape: const StadiumBorder()),
+            ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -631,46 +736,143 @@ class _PcTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final pc = s.o('pc');
     final on = s.b('pcLink') && pc != null;
-    final load = (pc?.d('load') ?? 0) / 100, temp = (pc?.d('temp') ?? 0) / 100, ram = pc?.d('ram') ?? 0;
-    final state = !on
-        ? 'Sin conexión'
-        : pc.b('calm')
-        ? 'Va bien'
-        : 'Va cargado';
-    final bars = [(load, p.blue, 'procesador'), (temp, p.orange, 'gráfica'), (ram, p.purple, 'memoria')];
+    final load = pc?.d('load') ?? 0, temp = pc?.d('temp') ?? 0, ram = (pc?.d('ram') ?? 0) * 100;
+    final calm = on && pc.b('calm');
+    final (state, dot) = !on
+        ? ('Sin conexión', p.gray)
+        : calm
+        ? ('Va bien', p.green)
+        : ('Va cargado', p.orange);
+    // La gráfica cambia de color con el calor.
+    final hot = temp >= 80
+        ? p.red
+        : temp >= 68
+        ? p.orange
+        : p.green;
+    final rings = [
+      (load / 100, '${load.round()}%', 'CPU', p.blue),
+      (temp / 100, '${temp.round()}°', 'GPU', hot),
+      (ram / 100, '${ram.round()}%', 'RAM', p.purple),
+    ];
     return _Tile(
-      label: 'El PC: $state',
+      label: on ? 'El PC: $state. Procesador ${load.round()} %, gráfica ${temp.round()} grados, memoria ${ram.round()} %' : 'El PC: $state',
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _lab(CupertinoIcons.desktopcomputer, 'El PC', p.teal),
-          const SizedBox(height: 2),
-          Text(state, style: t(13, on ? _white : _dim, weight: FontWeight.w600)),
-          const Spacer(),
-          SizedBox(
-            height: 40,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final (i, (v, c, _)) in bars.indexed) ...[
-                  if (i > 0) const SizedBox(width: 5),
-                  Expanded(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 600),
-                      curve: Curves.easeOut,
-                      height: on ? 6 + 34 * v.clamp(0.0, 1.0) : 6,
-                      decoration: ShapeDecoration(color: on ? c : const Color(0xFF2C2C2E), shape: squircle(4)),
-                    ),
-                  ),
-                ],
-              ],
+          Row(
+            children: [
+              Expanded(child: _lab(CupertinoIcons.desktopcomputer, 'El PC', p.teal)),
+              // Cómo va, con un punto de color (verde, naranja si va cargado, gris sin conexión).
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 400),
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: dot,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: dot.withValues(alpha: .6), blurRadius: 6)],
+                ),
+              ),
+              const SizedBox(width: 5),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: Text(
+                  state,
+                  key: ValueKey(state),
+                  style: t(12, on ? const Color(0xFFC7C7CC) : _dim, weight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final d = [54.0, (box.maxWidth - 12) / 3, box.maxHeight - 22].reduce(math.min);
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final (v, text, name, c) in rings)
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _Gauge(
+                            value: on ? v.clamp(0.0, 1.0) : 0,
+                            color: on ? c : const Color(0xFF3A3A3C),
+                            size: d,
+                            text: on ? text : '—',
+                          ),
+                          const SizedBox(height: 4),
+                          Text(name, style: t(10, _dim, weight: FontWeight.w600)),
+                        ],
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Un anillo que se llena (despacio, al cambiar) con el valor dentro.
+class _Gauge extends StatelessWidget {
+  const _Gauge({required this.value, required this.color, required this.size, required this.text});
+  final double value, size;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: value),
+    duration: const Duration(milliseconds: 900),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, _) => SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _GaugePainter(v, color),
+        child: Center(
+          child: Text(text, style: t(size * .26, _white, weight: FontWeight.w700)),
+        ),
+      ),
+    ),
+  );
+}
+
+class _GaugePainter extends CustomPainter {
+  _GaugePainter(this.v, this.color);
+  final double v;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width * .11;
+    final r = Rect.fromLTWH(w / 2, w / 2, size.width - w, size.height - w);
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..color = color.withValues(alpha: .18);
+    canvas.drawArc(r, 0, math.pi * 2, false, track);
+    if (v <= 0) return;
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..shader = SweepGradient(
+        startAngle: 0,
+        endAngle: math.pi * 2,
+        colors: [color.withValues(alpha: .55), color],
+        stops: [0, v.clamp(.01, 1)],
+        transform: const GradientRotation(-math.pi / 2),
+      ).createShader(r);
+    canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v, false, arc);
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter old) => old.v != v || old.color != color;
 }
 
 /// Los avisos: cuántos hay y de qué apps. Cuando llega uno, el bloque se pone del color de la app y lo enseña en grande
