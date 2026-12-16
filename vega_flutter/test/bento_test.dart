@@ -238,6 +238,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Mesa'), findsNothing);
+      // Y la píldora de Vega se va con ella.
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester
+            .widget<AnimatedOpacity>(find.ancestor(of: find.bySemanticsLabel(RegExp('^Vega: ')), matching: find.byType(AnimatedOpacity)))
+            .opacity,
+        0,
+      );
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 6));
     }

@@ -22,6 +22,7 @@ class FaceState {
 
   double _nextBlink = 2, _blinkT = -1, _goalX = 0, _goalY = 0, _lookTimer = 1;
   bool _again = false;
+  int _heartN = 0; // cada corazón sale en otro sitio (sin azar: así se ve igual en las pruebas)
   final _rnd = math.Random();
   final _vel = <String, double>{};
 
@@ -149,7 +150,7 @@ class FaceState {
           tbl = 1;
           thead = 7 * math.sin(_reactT * 4);
           if (_reactT < 1.6 && _reactT >= _nextHeart) {
-            hearts.add((t, .2 + _rnd.nextDouble() * .6));
+            hearts.add((t, .2 + (_heartN++ * .37) % 1 * .6));
             _nextHeart += .3;
           }
         case 'notice' when _reactT < 1.1:

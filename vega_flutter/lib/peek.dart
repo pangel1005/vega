@@ -53,10 +53,9 @@ class _VegaPeekState extends State<VegaPeek> {
         top: inset.top + (portrait ? 12 : 14),
         child: Align(
           alignment: Alignment.topCenter,
-          // Fuera de las pantallas se esconde hacia arriba y se para (la cara no gasta).
-          child: TickerMode(
-            enabled: on,
-            child: IgnorePointer(
+          // Fuera de las pantallas se esconde hacia arriba.
+          child: Builder(
+            builder: (context) => IgnorePointer(
               ignoring: !on,
               child: AnimatedSlide(
                 offset: on ? Offset.zero : const Offset(0, -1.8),
@@ -100,16 +99,20 @@ class _VegaPeekState extends State<VegaPeek> {
                                   stops: const [0, .45, 1],
                                 ),
                               ),
-                              child: Face(
-                                mood: mood,
-                                ink: const Color(0xFFFFFFFF),
-                                night: true,
-                                hot: face.b('hot'),
-                                low: face.b('low'),
-                                game: face.b('game'),
-                                pulse: link.pulse,
-                                glance: link.glance,
-                                react: react,
+                              // Escondida, la cara se para (pero la píldora sí puede animarse al irse).
+                              child: TickerMode(
+                                enabled: on,
+                                child: Face(
+                                  mood: mood,
+                                  ink: const Color(0xFFFFFFFF),
+                                  night: true,
+                                  hot: face.b('hot'),
+                                  low: face.b('low'),
+                                  game: face.b('game'),
+                                  pulse: link.pulse,
+                                  glance: link.glance,
+                                  react: react,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 9),
