@@ -341,11 +341,6 @@ void main() {
     }),
   );
   testWidgets(
-    'de noche, más apagado y cálido',
-    (t) => both(t, 'noche', {..._base(), 'clock': '23:40'}, then: (_) => t.pump(const Duration(seconds: 3))),
-  );
-
-  testWidgets(
     'los buenos días',
     (t) => both(
       t,

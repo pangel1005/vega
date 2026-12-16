@@ -319,8 +319,6 @@ class _BentoHomeState extends State<BentoHome> with SingleTickerProviderStateMix
             fit: StackFit.expand,
             children: [
               Padding(padding: EdgeInsets.fromLTRB(12, portrait ? 10 : 12, 12, barBottom + barH + 12), child: grid),
-              // De noche, todo más apagado y de tono cálido (se multiplica por un ámbar: el blanco queda crema y el azul baja).
-              Positioned.fill(child: _Warm(on: lateNight(s.s('clock')))),
               if (open)
                 Positioned.fill(
                   child: GestureDetector(
@@ -630,43 +628,6 @@ class _Picker extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// De las 22 a las 7 (sea cual sea el tema): el inicio se pone cálido.
-bool lateNight(String clock) {
-  final h = int.tryParse(clock.split(':').first.trim());
-  return h != null && (h >= 22 || h < 7);
-}
-
-/// De noche: una capa que multiplica todo por un ámbar suave (sin capas extra: se mezcla al pintar). Entra despacio.
-class _Warm extends StatelessWidget {
-  const _Warm({required this.on});
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: on ? const Color(0xFFD8B08A) : _white),
-      duration: const Duration(seconds: 2),
-      builder: (_, c, _) => c == _white ? const SizedBox.expand() : CustomPaint(painter: _Multiply(c!), size: Size.infinite),
-    ),
-  );
-}
-
-class _Multiply extends CustomPainter {
-  _Multiply(this.c);
-  final Color c;
-
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawRect(
-    Offset.zero & size,
-    Paint()
-      ..color = c
-      ..blendMode = BlendMode.multiply,
-  );
-
-  @override
-  bool shouldRepaint(_Multiply old) => old.c != c;
 }
 
 /// Un Pomodoro en marcha: concentración o descanso, la materia y lo que queda, con un anillo que se va vaciando.
