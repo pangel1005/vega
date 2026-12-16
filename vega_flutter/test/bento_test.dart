@@ -143,6 +143,18 @@ void main() {
     ),
   );
   testWidgets(
+    'acariciar a Vega',
+    (t) => both(
+      t,
+      'carino',
+      _base(),
+      then: (link) async {
+        await t.longPress(find.bySemanticsLabel('Hablar con Vega'));
+        await t.pump(const Duration(milliseconds: 700));
+      },
+    ),
+  );
+  testWidgets(
     'dormida',
     (t) => both(t, 'dormida', {
       ..._base(),
@@ -181,5 +193,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(calls.map((c) => c.$1), containsAllInOrder(['face', 'mesa', 'open', 'notes', 'open']));
     expect(calls.where((c) => c.$1 == 'open').map((c) => c.$2), ['gimnasio', 'gastos']);
+  });
+
+  testWidgets('la música: deslizar cambia de canción y dejar el dedo pausa', (tester) async {
+    final calls = <(String, Object?)>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('vega/ui'), (call) async {
+      final a = call.arguments;
+      if (call.method == 'act' && a is Map) calls.add((a['name'] as String, a['arg']));
+      return null;
+    });
+    await show(tester, _base());
+    final title = find.text('Costa Azul');
+    await tester.drag(title, const Offset(-90, 0));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.drag(title, const Offset(90, 0));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.longPress(title);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(calls.where((c) => c.$1 == 'media').map((c) => c.$2), ['next', 'previous', 'play_pause']);
+    // Ni tocar ni acariciar a Vega con el dedo encima la manda a hablar.
+    calls.clear();
+    await tester.longPress(find.bySemanticsLabel('Hablar con Vega'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(calls, isEmpty);
   });
 }

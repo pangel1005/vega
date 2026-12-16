@@ -8,14 +8,56 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 class FaceState {
-  double ew = 0.17, eh = 0.29, gap = 0.23, ey = 0.27;
+  // Los ojos empiezan cerrados: al aparecer se abren con un rebote.
+  double ew = 0.17, eh = 0.02, gap = 0.23, ey = 0.27;
   double tiltL = 0, tiltR = 0, ehL = 1, ehR = 1;
   double smile = 0.35, open = 0, mw = 0.14, arch = 0, cross = 0;
   double listen = 0, think = 0, sleep = 0, visor = 0, sweat = 0;
   double lookX = 0, lookY = 0, blink = 0, level = 0;
 
+  /// Lo nuevo: aplastarse al tocarla (con rebote), los ojos «> <», el rubor, la cabeza ladeada (en grados) y los
+  /// corazones que suben al acariciarla (cuándo nació cada uno y en qué x).
+  double squash = 0, squint = 0, blush = 0, head = 0;
+  final hearts = <(double, double)>[];
+
   double _nextBlink = 2, _blinkT = -1, _goalX = 0, _goalY = 0, _lookTimer = 1;
+  bool _again = false;
   final _rnd = math.Random();
+  final _vel = <String, double>{};
+
+  // Una reacción en curso (poke, pet, notice) y los gestos sueltos de cuando está tranquila.
+  String _react = '', _idle = '';
+  double _reactT = 0, _nextHeart = 0, _idleT = 8, _idleLeft = 0;
+
+  /// Algo le pasa a Vega: «poke» (un toque: se aplasta y cierra los ojos «> <»), «pet» (se la acaricia: ojos felices,
+  /// rubor y corazones) o «notice» (llega un aviso: abre mucho los ojos).
+  void react(String kind) {
+    _react = kind;
+    _reactT = 0;
+    _nextHeart = 0;
+    _idle = '';
+    _vel['sq'] =
+        (_vel['sq'] ?? 0) +
+        switch (kind) {
+          'poke' => 9.0,
+          'notice' => -7.0,
+          _ => 4.0,
+        };
+  }
+
+  /// Un muelle: va hacia la meta pasándose un poco y volviendo (más vivo que acercarse sin más).
+  double _spring(String key, double cur, double goal, double dt, {double stiff = 240, double damp = 15}) {
+    var v = _vel[key] ?? 0;
+    final n = (dt / (1 / 120)).ceil().clamp(1, 12);
+    final h = dt / n;
+    for (var i = 0; i < n; i++) {
+      v += (goal - cur) * stiff * h;
+      v *= math.exp(-damp * h);
+      cur += v * h;
+    }
+    _vel[key] = v;
+    return cur;
+  }
 
   void glance(double x, double y) {
     _goalX = x.clamp(-1, 1);
@@ -91,17 +133,88 @@ class FaceState {
         tvi = 1;
       }
     }
+    var tsq = 0.0, tbl = 0.0, thead = 0.0;
+    if (_react.isNotEmpty) {
+      _reactT += dt;
+      switch (_react) {
+        case 'poke' when _reactT < .65:
+          tsq = 1;
+          tsm = .6;
+          tmw = .12;
+          top = 0;
+        case 'pet' when _reactT < 2.3:
+          tar = 1;
+          tsm = .9;
+          tmw = .2;
+          tbl = 1;
+          thead = 7 * math.sin(_reactT * 4);
+          if (_reactT < 1.6 && _reactT >= _nextHeart) {
+            hearts.add((t, .2 + _rnd.nextDouble() * .6));
+            _nextHeart += .3;
+          }
+        case 'notice' when _reactT < 1.1:
+          tew *= 1.12;
+          teh *= 1.3;
+          tsm = 0;
+          tmw = .06;
+          top = .16;
+        default:
+          _react = '';
+      }
+    } else if (mood == 'IDLE' && !game && !low && !hot) {
+      // De vez en cuando hace algo por su cuenta: parpadea dos veces, ladea la cabeza con curiosidad, mira a un lado y
+      // al otro, o sonríe un momento.
+      _idleT -= dt;
+      if (_idleT <= 0 && _idle.isEmpty) {
+        _idle = const ['double', 'curious', 'look', 'smile'][_rnd.nextInt(4)];
+        _idleLeft = _idle == 'double' ? 0 : 1.6;
+        _idleT = 6 + _rnd.nextDouble() * 9;
+        if (_idle == 'double') {
+          _blinkT = 0;
+          _again = true;
+        }
+      }
+      if (_idle.isNotEmpty) {
+        _idleLeft -= dt;
+        switch (_idle) {
+          case 'curious':
+            thead = 10;
+            tehR = 1.18;
+            tehL = .86;
+            _goalX = .5;
+            _goalY = -.25;
+            _lookTimer = .4;
+          case 'look':
+            _goalX = _idleLeft > .8 ? -.95 : .95;
+            _goalY = .1;
+            _lookTimer = .4;
+          case 'smile':
+            tsm = .8;
+            teh *= .8;
+            tmw = .17;
+        }
+        if (_idleLeft <= 0) _idle = '';
+      }
+    } else {
+      _idle = '';
+    }
     final k = math.min(1.0, dt * 9);
     double go(double cur, double tgt) => cur + (tgt - cur) * k;
-    ew = go(ew, tew);
-    eh = go(eh, teh);
+    // Las medidas de los ojos y la sonrisa van con muelle: al cambiar de ánimo rebotan un poco.
+    ew = _spring('ew', ew, tew, dt);
+    eh = _spring('eh', eh, teh, dt, stiff: 300, damp: 16);
     gap = go(gap, tgap);
-    ey = go(ey, tey);
+    ey = _spring('ey', ey, tey, dt);
+    squash = _spring('sq', squash, 0, dt, stiff: 320, damp: 11).clamp(-.6, .6);
+    squint = go(squint, tsq);
+    blush = go(blush, tbl);
+    head = _spring('head', head, thead, dt, stiff: 120, damp: 10);
+    hearts.removeWhere((h) => t - h.$1 > 1.5);
     tiltL = go(tiltL, ttL);
     tiltR = go(tiltR, ttR);
     ehL = go(ehL, tehL);
     ehR = go(ehR, tehR);
-    smile = go(smile, tsm);
+    smile = _spring('smile', smile, tsm, dt, stiff: 200, damp: 14);
     open = go(open, top);
     mw = go(mw, tmw);
     arch = go(arch, tar);
@@ -129,7 +242,7 @@ class FaceState {
 
     // Parpadeo.
     _nextBlink -= dt;
-    if (_nextBlink <= 0 && mood != 'SLEEP' && mood != 'OFFLINE' && mood != 'ERROR') {
+    if (_nextBlink <= 0 && _blinkT < 0 && mood != 'SLEEP' && mood != 'OFFLINE' && mood != 'ERROR') {
       _nextBlink = 2.2 + _rnd.nextDouble() * 3.4;
       _blinkT = 0;
     }
@@ -138,6 +251,10 @@ class FaceState {
       if (_blinkT > 0.17) {
         _blinkT = -1;
         blink = 0;
+        if (_again) {
+          _again = false;
+          _nextBlink = .12;
+        }
       } else {
         blink = math.sin(math.pi * _blinkT / 0.17);
       }
@@ -161,6 +278,8 @@ class Face extends StatefulWidget {
     this.bob = false,
     this.pulse,
     this.glance,
+    this.react,
+    this.look,
   });
 
   final String mood;
@@ -169,6 +288,12 @@ class Face extends StatefulWidget {
   final String outfit;
   final ValueListenable<double>? pulse;
   final ValueListenable<(int, double, double)>? glance;
+
+  /// Reacciones (un número que cambia cada vez y su tipo: poke, pet, notice).
+  final ValueListenable<(int, String)>? react;
+
+  /// Dónde está el dedo (de -1 a 1 en cada eje) mientras arrastra sobre ella, para seguirlo con los ojos.
+  final ValueListenable<Offset?>? look;
 
   @override
   State<Face> createState() => _FaceState();
@@ -186,7 +311,10 @@ class _FaceState extends State<Face> with SingleTickerProviderStateMixin {
     _ticker = createTicker(_tick)..start();
     widget.pulse?.addListener(_onPulse);
     widget.glance?.addListener(_onGlance);
+    widget.react?.addListener(_onReact);
   }
+
+  void _onReact() => st.react(widget.react!.value.$2);
 
   void _onPulse() => st.level = math.max(st.level, widget.pulse!.value);
   void _onGlance() => st.glance(widget.glance!.value.$2, widget.glance!.value.$3);
@@ -196,6 +324,8 @@ class _FaceState extends State<Face> with SingleTickerProviderStateMixin {
     _last = now;
     st.level *= math.exp(-dt * 5);
     final t = now.inMicroseconds / 1e6;
+    final finger = widget.look?.value;
+    if (finger != null) st.glance(finger.dx, finger.dy);
     st.step(dt, t, widget.mood, widget.hot, widget.low, widget.game);
     _repaint.value = t;
   }
@@ -204,6 +334,7 @@ class _FaceState extends State<Face> with SingleTickerProviderStateMixin {
   void dispose() {
     widget.pulse?.removeListener(_onPulse);
     widget.glance?.removeListener(_onGlance);
+    widget.react?.removeListener(_onReact);
     _ticker.dispose();
     super.dispose();
   }
@@ -255,6 +386,14 @@ class _FacePainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
     Color a(double alpha) => ink.withValues(alpha: (ink.a * alpha).clamp(0, 1));
     const sweatBlue = Color(0xFF6CC2FF);
+    // Respira: los ojos crecen y bajan un poquito, más despacio y hondo si duerme.
+    final breath = st.sleep > .5 ? math.sin(t * .9) : math.sin(t * 1.7);
+    // La cabeza se ladea (y se mueve un poco al hablar, con la voz).
+    final tilt = st.head + st.level * math.sin(t * 9) * 3;
+    canvas.save();
+    canvas.translate(px(0.5), py(0.32));
+    canvas.rotate(tilt * math.pi / 180);
+    canvas.translate(-px(0.5), -py(0.32) - breath * 0.004 * s);
 
     // Al escuchar, unos aros se abren desde la cara.
     if (st.listen > 0.02) {
@@ -282,9 +421,10 @@ class _FacePainter extends CustomPainter {
       final tilt = sg < 0 ? st.tiltL : st.tiltR;
       final cx = 0.5 + sg * st.gap / 2 + st.lookX * 0.028;
       final cy = st.ey + st.lookY * 0.02;
-      final w = st.ew;
-      final h = st.eh * hMul * (1 - st.blink * 0.93);
-      final f = (1 - st.arch) * (1 - st.cross);
+      // Al parpadear y al aplastarse los ojos se ensanchan lo que pierden de alto.
+      final w = st.ew * (1 + st.squash * .25 + st.blink * .12);
+      final h = math.max(0.01, st.eh * hMul * (1 - st.blink * 0.93) * (1 - st.squash * .3) * (1 + breath * .025));
+      final f = (1 - st.arch) * (1 - st.cross) * (1 - st.squint);
       if (f > 0.02) {
         canvas.save();
         canvas.translate(px(cx), py(cy));
@@ -328,11 +468,20 @@ class _FacePainter extends CustomPainter {
         canvas.drawLine(Offset(px(cx - l / 2), py(cy - l / 2)), Offset(px(cx + l / 2), py(cy + l / 2)), p);
         canvas.drawLine(Offset(px(cx + l / 2), py(cy - l / 2)), Offset(px(cx - l / 2), py(cy + l / 2)), p);
       }
-      if (st.arch > 0.3) {
-        canvas.drawCircle(
-          Offset(px(0.5 + sg * 0.31), py(0.42)),
-          0.045 * s,
-          fill(const Color(0xFFFF6B8A).withValues(alpha: 0.32 * st.arch)),
+      // Ojos apretados «> <» al tocarla.
+      if (st.squint > 0.02) {
+        final d = -sg.toDouble(), l = st.ew * .42;
+        final path = Path()
+          ..moveTo(px(cx - d * l * .8), py(cy - l))
+          ..lineTo(px(cx + d * l * .8), py(cy))
+          ..lineTo(px(cx - d * l * .8), py(cy + l));
+        canvas.drawPath(path, stroke(a(st.squint), st.ew * s * .3));
+      }
+      final blushA = math.max(st.arch > 0.3 ? 0.32 * st.arch : 0.0, .45 * st.blush);
+      if (blushA > 0.01) {
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(px(0.5 + sg * 0.31), py(0.42)), width: .11 * s, height: .07 * s),
+          fill(const Color(0xFFFF6B8A).withValues(alpha: blushA)),
         );
       }
     }
@@ -355,6 +504,20 @@ class _FacePainter extends CustomPainter {
         ..moveTo(px(mx - st.mw / 2), py(my))
         ..quadraticBezierTo(px(mx), py(my + st.smile * 0.16), px(mx + st.mw / 2), py(my));
       canvas.drawPath(path, stroke(a(1 - openA), 0.026 * s));
+    }
+
+    canvas.restore();
+
+    // Corazones que suben y se desvanecen cuando se la acaricia.
+    for (final (born, hx) in st.hearts) {
+      final ph = ((t - born) / 1.5).clamp(0.0, 1.0);
+      final x = px(hx + math.sin(ph * 7 + hx * 9) * .03), y = py(0.12 - ph * 0.42), z = (0.13 + ph * .05) * s;
+      final heart = Path()
+        ..moveTo(x, y + z * .35)
+        ..cubicTo(x - z * .6, y - z * .05, x - z * .35, y - z * .55, x, y - z * .22)
+        ..cubicTo(x + z * .35, y - z * .55, x + z * .6, y - z * .05, x, y + z * .35)
+        ..close();
+      canvas.drawPath(heart, fill(const Color(0xFFFF6B8A).withValues(alpha: (1 - ph) * (ph < .1 ? ph * 10 : 1))));
     }
 
     // Pensando: tres puntos que rebotan.

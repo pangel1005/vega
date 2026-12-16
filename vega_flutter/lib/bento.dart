@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 
 import 'ambiente.dart' show nextUp;
@@ -47,7 +48,14 @@ class _BentoHomeState extends State<BentoHome> {
   /// El aviso que acaba de llegar (su bloque lo enseña en grande).
   J? flash;
   int shownNote = -1;
-  Timer? flashTimer;
+  Timer? flashTimer, lookTimer;
+  bool portrait = false;
+
+  /// Lo que le pasa a la cara (toque, caricia, aviso) y dónde mira cuando se la arrastra o llega algo.
+  final react = ValueNotifier<(int, String)>((0, ''));
+  final look = ValueNotifier<Offset?>(null);
+
+  void poke(String kind) => react.value = (react.value.$1 + 1, kind);
 
   Link get link => widget.link;
 
@@ -63,6 +71,9 @@ class _BentoHomeState extends State<BentoHome> {
   void dispose() {
     link.removeListener(_sync);
     flashTimer?.cancel();
+    lookTimer?.cancel();
+    react.dispose();
+    look.dispose();
     super.dispose();
   }
 
@@ -74,6 +85,11 @@ class _BentoHomeState extends State<BentoHome> {
       shownNote = f.i('id');
       HapticFeedback.lightImpact();
       setState(() => flash = f);
+      // Vega se sorprende y mira hacia el bloque de los avisos.
+      poke('notice');
+      look.value = portrait ? const Offset(0, 1) : const Offset(1, .6);
+      lookTimer?.cancel();
+      lookTimer = Timer(const Duration(milliseconds: 1400), () => look.value = null);
       flashTimer?.cancel();
       flashTimer = Timer(flashTime, () {
         if (mounted) setState(() => flash = null);
@@ -96,7 +112,7 @@ class _BentoHomeState extends State<BentoHome> {
     final inset = s.safe(context);
     final rail = s.d('railInset');
     final size = MediaQuery.sizeOf(context);
-    final portrait = size.height > size.width;
+    final portrait = this.portrait = size.height > size.width;
     if (s.s('mood') == 'SLEEP') return _Asleep(link: link, inset: inset);
     const barH = 52.0, gap = 8.0;
     final barBottom = inset.bottom + (portrait ? 26 : 12);
@@ -108,7 +124,16 @@ class _BentoHomeState extends State<BentoHome> {
     );
     final vega = _Enter(
       order: 1,
-      child: _VegaTile(link: link, onTap: () => _do('face')),
+      child: _VegaTile(
+        link: link,
+        react: react,
+        look: look,
+        onTap: () {
+          poke('poke');
+          _do('face');
+        },
+        onPet: () => poke('pet'),
+      ),
     );
     final next = _Enter(
       order: 2,
@@ -227,10 +252,10 @@ class _BentoHomeState extends State<BentoHome> {
 
 /// Un bloque: esquinas continuas, un borde fino y lo que lleva dentro. Se toca entero.
 class _Tile extends StatelessWidget {
-  const _Tile({required this.label, required this.child, this.onTap, this.gradient, this.padding});
+  const _Tile({required this.label, required this.child, this.onTap, this.onLong, this.gradient, this.padding});
   final String label;
   final Widget child;
-  final VoidCallback? onTap;
+  final VoidCallback? onTap, onLong;
   final Gradient? gradient;
   final EdgeInsets? padding;
 
@@ -241,6 +266,7 @@ class _Tile extends StatelessWidget {
     excludeSemantics: true,
     child: Press(
       onTap: onTap,
+      onLong: onLong,
       scale: .96,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 450),
@@ -262,9 +288,9 @@ class _Tile extends StatelessWidget {
 }
 
 /// La etiqueta de arriba de un bloque: un símbolo y una palabra en su color.
-Widget _lab(IconData icon, String text, Color c) => Row(
+Widget _lab(IconData icon, String text, Color c, {bool live = false}) => Row(
   children: [
-    Icon(icon, size: 14, color: c),
+    if (live) _Flicker(child: Icon(icon, size: 14, color: c)) else Icon(icon, size: 14, color: c),
     const SizedBox(width: 5),
     Flexible(
       child: Text(
@@ -278,11 +304,12 @@ Widget _lab(IconData icon, String text, Color c) => Row(
 );
 
 /// Un número grande que se encoge si no cabe.
-Widget _big(String text, double size, {Color color = _white}) => FittedBox(
+Widget _big(String text, double size, {Color color = _white, bool colon = false}) => FittedBox(
   fit: BoxFit.scaleDown,
   alignment: Alignment.bottomLeft,
   child: _Roll(
     text,
+    colon: colon,
     style: t(size, color, weight: FontWeight.w700, height: size * 1.05),
   ),
 );
@@ -290,9 +317,12 @@ Widget _big(String text, double size, {Color color = _white}) => FittedBox(
 /// Un texto cuyas letras ruedan al cambiar: la que cambia sale hacia arriba y la nueva sube desde abajo (como un
 /// marcador). Las que no cambian se quedan quietas.
 class _Roll extends StatelessWidget {
-  const _Roll(this.text, {required this.style});
+  const _Roll(this.text, {required this.style, this.colon = false});
   final String text;
   final TextStyle style;
+
+  /// Los dos puntos laten despacio, como un reloj que corre.
+  final bool colon;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -313,10 +343,250 @@ class _Roll extends StatelessWidget {
             );
           },
           layoutBuilder: (cur, prev) => Stack(alignment: Alignment.center, children: [...prev, ?cur]),
-          child: Text(ch, key: ValueKey('$i$ch'), style: style),
+          child: colon && ch == ':'
+              ? _Beat(
+                  key: ValueKey('$i$ch'),
+                  child: Text(ch, style: style),
+                )
+              : Text(ch, key: ValueKey('$i$ch'), style: style),
         ),
     ],
   );
+}
+
+/// Algo que aparece con un saltito (un icono nuevo, la burbuja que cambia de número).
+class _PopIn extends StatelessWidget {
+  const _PopIn({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 550),
+    curve: Curves.elasticOut,
+    builder: (_, v, child) => Transform.scale(scale: .4 + .6 * v, child: child),
+    child: child,
+  );
+}
+
+/// Al cambiar `id`, lo viejo sale hacia arriba y lo nuevo entra desde abajo.
+class _Swap extends StatelessWidget {
+  const _Swap({required this.id, required this.child});
+  final Object id;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 420),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (cur, prev) => Stack(alignment: Alignment.bottomLeft, children: [...prev, ?cur]),
+    transitionBuilder: (child, a) {
+      final incoming = child.key == ValueKey(id);
+      return FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(begin: Offset(0, incoming ? .5 : -.5), end: Offset.zero).animate(a),
+          child: child,
+        ),
+      );
+    },
+    child: KeyedSubtree(key: ValueKey(id), child: child),
+  );
+}
+
+/// Un latido que se repite: crece un poco y vuelve (el reloj de algo que corre prisa, el punto del PC cargado).
+class _Pulse extends StatefulWidget {
+  const _Pulse({required this.child, this.on = true});
+  final Widget child;
+  final bool on;
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.on) c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_Pulse old) {
+    super.didUpdateWidget(old);
+    if (widget.on && !c.isAnimating) c.repeat();
+    if (!widget.on && c.isAnimating) c.animateTo(0, duration: const Duration(milliseconds: 200));
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: c,
+    // Dos golpes y una pausa, como un corazón.
+    builder: (_, child) {
+      final v = c.value;
+      final k = v < .15 ? math.sin(v / .15 * math.pi) : (v > .22 && v < .37 ? .6 * math.sin((v - .22) / .15 * math.pi) : 0.0);
+      return Transform.scale(scale: 1 + .22 * k, child: child);
+    },
+    child: widget.child,
+  );
+}
+
+/// Los dos puntos de la hora: se apagan y encienden despacio cada segundo.
+class _Beat extends StatefulWidget {
+  const _Beat({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_Beat> createState() => _BeatState();
+}
+
+class _BeatState extends State<_Beat> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: c.drive(
+      TweenSequence([
+        TweenSequenceItem(tween: ConstantTween(1.0), weight: 45),
+        TweenSequenceItem(tween: Tween(begin: 1.0, end: .3).chain(CurveTween(curve: Curves.easeInOut)), weight: 10),
+        TweenSequenceItem(tween: ConstantTween(.3), weight: 35),
+        TweenSequenceItem(tween: Tween(begin: .3, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 10),
+      ]),
+    ),
+    child: widget.child,
+  );
+}
+
+/// Una llama que tiembla: se estira y se ladea un poco, sin parar.
+class _Flicker extends StatefulWidget {
+  const _Flicker({required this.child});
+  final Widget child;
+
+  @override
+  State<_Flicker> createState() => _FlickerState();
+}
+
+class _FlickerState extends State<_Flicker> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: c,
+    builder: (_, child) {
+      final a = c.value * math.pi * 2;
+      return Transform(
+        alignment: Alignment.bottomCenter,
+        transform: Matrix4.identity()
+          ..rotateZ(.08 * math.sin(a * 3) + .04 * math.sin(a * 7))
+          ..scaleByDouble(1 - .05 * math.sin(a * 5), 1 + .1 * math.sin(a * 4 + 1), 1, 1),
+        child: child,
+      );
+    },
+    child: widget.child,
+  );
+}
+
+/// La esfera de Vega, que tiembla como gelatina cuando le pasa algo (un toque, una caricia, un aviso).
+class _Jelly extends StatefulWidget {
+  const _Jelly({required this.react, required this.child});
+  final ValueListenable<(int, String)> react;
+  final Widget child;
+
+  @override
+  State<_Jelly> createState() => _JellyState();
+}
+
+class _JellyState extends State<_Jelly> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 800), value: 1);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.react.addListener(_go);
+  }
+
+  void _go() => c.forward(from: 0);
+
+  @override
+  void dispose() {
+    widget.react.removeListener(_go);
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: c,
+    builder: (_, child) {
+      final v = c.value;
+      final w = math.sin(v * math.pi * 3.5) * (1 - v) * .09;
+      return Transform(alignment: Alignment.bottomCenter, transform: Matrix4.diagonal3Values(1 + w, 1 - w, 1), child: child);
+    },
+    child: widget.child,
+  );
+}
+
+/// Deslizar el dedo a un lado sobre la música: el contenido le sigue un poco y, si se pasa de la raya, salta a la
+/// siguiente (a la izquierda) o a la anterior (a la derecha).
+class _Swipe extends StatefulWidget {
+  const _Swipe({required this.child, required this.onNext, required this.onBack, this.enabled = true});
+  final Widget child;
+  final VoidCallback onNext, onBack;
+  final bool enabled;
+
+  @override
+  State<_Swipe> createState() => _SwipeState();
+}
+
+class _SwipeState extends State<_Swipe> {
+  double dx = 0;
+  bool held = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return GestureDetector(
+      onHorizontalDragStart: (_) => setState(() => held = true),
+      onHorizontalDragUpdate: (e) => setState(() => dx = (dx + e.delta.dx).clamp(-60.0, 60.0)),
+      onHorizontalDragEnd: (_) {
+        if (dx.abs() > 36) {
+          HapticFeedback.selectionClick();
+          dx < 0 ? widget.onNext() : widget.onBack();
+        }
+        setState(() {
+          dx = 0;
+          held = false;
+        });
+      },
+      child: AnimatedContainer(
+        duration: Duration(milliseconds: held ? 0 : 380),
+        curve: Curves.easeOutBack,
+        transform: Matrix4.translationValues(dx * .6, 0, 0),
+        child: Opacity(opacity: 1 - (dx.abs() / 60) * .5, child: widget.child),
+      ),
+    );
+  }
 }
 
 /// La entrada de un bloque al abrir el inicio: sube un poco y aparece, cada uno un poco después del anterior.
@@ -359,7 +629,7 @@ class _ClockTile extends StatelessWidget {
       children: [
         Text(s.s('date'), maxLines: 1, style: t(13, _dim, weight: FontWeight.w500)),
         const Spacer(),
-        _big(s.s('clock'), big ? 60 : 50),
+        _big(s.s('clock'), big ? 60 : 50, colon: true),
       ],
     ),
   );
@@ -367,9 +637,11 @@ class _ClockTile extends StatelessWidget {
 
 /// Vega: una esfera de luz del color de su estado, con su cara, y debajo lo que dice o hace.
 class _VegaTile extends StatelessWidget {
-  const _VegaTile({required this.link, required this.onTap});
+  const _VegaTile({required this.link, required this.react, required this.look, required this.onTap, required this.onPet});
   final Link link;
-  final VoidCallback onTap;
+  final ValueNotifier<(int, String)> react;
+  final ValueNotifier<Offset?> look;
+  final VoidCallback onTap, onPet;
 
   @override
   Widget build(BuildContext context) {
@@ -388,6 +660,8 @@ class _VegaTile extends StatelessWidget {
     return _Tile(
       label: 'Hablar con Vega',
       onTap: onTap,
+      // Dejar el dedo encima es acariciarla.
+      onLong: onPet,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
       gradient: const RadialGradient(
         center: Alignment(0, -.1),
@@ -401,39 +675,74 @@ class _VegaTile extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, box) {
                 final d = math.min(box.maxWidth * .72, box.maxHeight * .92);
-                return Center(
-                  child: AnimatedScale(
-                    scale: switch (mood) {
-                      'LISTEN' => 1.08,
-                      'TALK' || 'HAPPY' => 1.04,
-                      'THINK' => .96,
-                      _ => 1,
-                    },
-                    duration: const Duration(milliseconds: 600),
-                    curve: Curves.easeOutBack,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 500),
-                      width: d,
-                      height: d,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          center: const Alignment(-.3, -.35),
-                          colors: [lighter(glow, .45), glow, Color.lerp(glow, const Color(0xFF000000), .55)!],
-                          stops: const [0, .45, 1],
-                        ),
-                        boxShadow: [BoxShadow(color: glow.withValues(alpha: .45), blurRadius: d * .35)],
+                // Arrastrar el dedo por encima: los ojos lo siguen y la esfera se inclina un poco hacia él.
+                void follow(Offset at) {
+                  final c = Offset(box.maxWidth / 2, box.maxHeight / 2);
+                  look.value = Offset(((at.dx - c.dx) / (d / 2)).clamp(-1.0, 1.0), ((at.dy - c.dy) / (d / 2)).clamp(-1.0, 1.0));
+                }
+
+                return GestureDetector(
+                  onPanStart: (e) => follow(e.localPosition),
+                  onPanUpdate: (e) => follow(e.localPosition),
+                  onPanEnd: (_) => look.value = null,
+                  onPanCancel: () => look.value = null,
+                  child: ValueListenableBuilder<Offset?>(
+                    valueListenable: look,
+                    builder: (context, at, child) => TweenAnimationBuilder<Offset>(
+                      tween: Tween(end: at ?? Offset.zero),
+                      duration: const Duration(milliseconds: 350),
+                      curve: Curves.easeOutBack,
+                      builder: (_, o, child) => Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, .0015)
+                          ..translateByDouble(o.dx * d * .05, o.dy * d * .05, 0, 1)
+                          ..rotateY(o.dx * .25)
+                          ..rotateX(-o.dy * .25),
+                        child: child,
                       ),
-                      padding: EdgeInsets.all(d * .2),
-                      child: Face(
-                        mood: mood,
-                        ink: _white,
-                        night: true,
-                        hot: face.b('hot'),
-                        low: face.b('low'),
-                        game: face.b('game'),
-                        pulse: link.pulse,
-                        glance: link.glance,
+                      child: child,
+                    ),
+                    child: Center(
+                      child: _Jelly(
+                        react: react,
+                        child: AnimatedScale(
+                          scale: switch (mood) {
+                            'LISTEN' => 1.08,
+                            'TALK' || 'HAPPY' => 1.04,
+                            'THINK' => .96,
+                            _ => 1,
+                          },
+                          duration: const Duration(milliseconds: 600),
+                          curve: Curves.easeOutBack,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 500),
+                            width: d,
+                            height: d,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                center: const Alignment(-.3, -.35),
+                                colors: [lighter(glow, .45), glow, Color.lerp(glow, const Color(0xFF000000), .55)!],
+                                stops: const [0, .45, 1],
+                              ),
+                              boxShadow: [BoxShadow(color: glow.withValues(alpha: .45), blurRadius: d * .35)],
+                            ),
+                            padding: EdgeInsets.all(d * .2),
+                            child: Face(
+                              mood: mood,
+                              ink: _white,
+                              night: true,
+                              hot: face.b('hot'),
+                              low: face.b('low'),
+                              game: face.b('game'),
+                              pulse: link.pulse,
+                              glance: link.glance,
+                              react: react,
+                              look: look,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -532,7 +841,10 @@ class _NextTile extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                const Icon(CupertinoIcons.clock_fill, size: 14, color: c),
+                if (n.when.contains('min'))
+                  const _Pulse(child: Icon(CupertinoIcons.clock_fill, size: 14, color: c))
+                else
+                  const Icon(CupertinoIcons.clock_fill, size: 14, color: c),
                 const SizedBox(width: 5),
                 Flexible(child: _big(n.when, 20)),
               ],
@@ -591,6 +903,8 @@ class _NowTile extends StatelessWidget {
     return _Tile(
       label: '$title, $sub',
       onTap: () => onTap(game ? 'game' : 'music'),
+      // Dejar el dedo: pausa o sigue.
+      onLong: game ? null : () => link.act('media', 'play_pause'),
       // Un poco del color de la portada arriba, como las demás tarjetas de color.
       gradient: LinearGradient(
         begin: Alignment.topLeft,
@@ -610,26 +924,41 @@ class _NowTile extends StatelessWidget {
             ],
           ),
           const Spacer(),
-          Row(
-            children: [
-              Cover(image: art, accent: accent, icon: game ? 'gamepad' : 'note', size: 44),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: t(14, _white, weight: FontWeight.w700, height: 17),
+          // Deslizar a un lado: la canción siguiente o la anterior. Al cambiar, la nueva entra desde abajo.
+          _Swipe(
+            enabled: !game,
+            onNext: () => link.act('media', 'next'),
+            onBack: () => link.act('media', 'previous'),
+            child: _Swap(
+              id: title,
+              child: Row(
+                children: [
+                  // En pausa, la portada se encoge un poco.
+                  AnimatedScale(
+                    scale: game || playing ? 1 : .88,
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.easeOutBack,
+                    child: Cover(image: art, accent: accent, icon: game ? 'gamepad' : 'note', size: 44),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: t(14, _white, weight: FontWeight.w700, height: 17),
+                        ),
+                        if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, soft)),
+                      ],
                     ),
-                    if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, soft)),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
           if (!game && dur > 0) ...[
             const SizedBox(height: 8),
@@ -637,10 +966,16 @@ class _NowTile extends StatelessWidget {
               height: 3,
               decoration: const ShapeDecoration(color: Color(0x33FFFFFF), shape: StadiumBorder()),
               alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: (pos / dur).clamp(0.0, 1.0),
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(color: c, shape: const StadiumBorder()),
+              // Mientras suena, la barra avanza sola entre una noticia del PC y la siguiente.
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey((pos, playing)),
+                tween: Tween(begin: (pos / dur).clamp(0.0, 1.0), end: playing ? 1 : (pos / dur).clamp(0.0, 1.0)),
+                duration: Duration(milliseconds: playing ? ((dur - pos).clamp(0, 3600) * 1000).round() : 0),
+                builder: (_, v, _) => FractionallySizedBox(
+                  widthFactor: v,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(color: c, shape: const StadiumBorder()),
+                  ),
                 ),
               ),
             ),
@@ -715,7 +1050,7 @@ class _FichaTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _lab(symbol(f?.s('icon') ?? 'flame'), f?.s('name') ?? 'Gimnasio', c),
+          _lab(symbol(f?.s('icon') ?? 'flame'), f?.s('name') ?? 'Gimnasio', c, live: (f?.s('icon') ?? 'flame') == 'flame'),
           const Spacer(),
           _big(f?.s('value') ?? '—', 26),
           if ((f?.s('sub') ?? '').isNotEmpty) Text(f!.s('sub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, _dim)),
@@ -763,15 +1098,18 @@ class _PcTile extends StatelessWidget {
           Row(
             children: [
               Expanded(child: _lab(CupertinoIcons.desktopcomputer, 'El PC', p.teal)),
-              // Cómo va, con un punto de color (verde, naranja si va cargado, gris sin conexión).
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 400),
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: dot,
-                  shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: dot.withValues(alpha: .6), blurRadius: 6)],
+              // Cómo va, con un punto de color (verde, naranja si va cargado, gris sin conexión); si va cargado, late.
+              _Pulse(
+                on: on && !calm,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 400),
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: dot,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: dot.withValues(alpha: .6), blurRadius: 6)],
+                  ),
                 ),
               ),
               const SizedBox(width: 5),
@@ -835,7 +1173,7 @@ class _Gauge extends StatelessWidget {
       child: CustomPaint(
         painter: _GaugePainter(v, color),
         child: Center(
-          child: Text(text, style: t(size * .26, _white, weight: FontWeight.w700)),
+          child: _Roll(text, style: t(size * .26, _white, weight: FontWeight.w700)),
         ),
       ),
     ),
@@ -984,33 +1322,39 @@ class _AvisosTile extends StatelessWidget {
         children: [
           for (final (i, a) in apps.indexed) ...[
             if (i > 0) SizedBox(width: wide ? 8 : 6),
-            _AppIcon(link: link, p: p, note: a, size: wide ? 26 : 28, count: count[a.s('app')] ?? 0),
+            _PopIn(
+              key: ValueKey(a.s('app')),
+              child: _AppIcon(link: link, p: p, note: a, size: wide ? 26 : 28, count: count[a.s('app')] ?? 0),
+            ),
           ],
         ],
       );
       Widget preview(double big) => latest == null
           ? Text('Todo al día', style: t(15, _dim, weight: FontWeight.w600))
-          : Row(
-              children: [
-                _AppIcon(link: link, p: p, note: latest, size: big, count: 0),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        latest.s('title').isEmpty ? latest.s('app') : latest.s('title'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t(13, _white, weight: FontWeight.w600),
-                      ),
-                      if (latest.s('body').isNotEmpty)
-                        Text(latest.s('body'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, _dim)),
-                    ],
+          : _Swap(
+              id: latest.i('id'),
+              child: Row(
+                children: [
+                  _AppIcon(link: link, p: p, note: latest, size: big, count: 0),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          latest.s('title').isEmpty ? latest.s('app') : latest.s('title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t(13, _white, weight: FontWeight.w600),
+                        ),
+                        if (latest.s('body').isNotEmpty)
+                          Text(latest.s('body'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(12, _dim)),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
       child = wide
           ? Column(
@@ -1086,16 +1430,20 @@ class _AppIcon extends StatelessWidget {
           Positioned(
             right: -5,
             top: -5,
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 16),
-              height: 16,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: ShapeDecoration(
-                color: p.red,
-                shape: const StadiumBorder(side: BorderSide(color: _tile, width: 1.5)),
+            // La burbuja salta cuando cambia el número.
+            child: _PopIn(
+              key: ValueKey(count),
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 16),
+                height: 16,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: ShapeDecoration(
+                  color: p.red,
+                  shape: const StadiumBorder(side: BorderSide(color: _tile, width: 1.5)),
+                ),
+                alignment: Alignment.center,
+                child: Text('$count', style: t(10, _white, weight: FontWeight.w700, height: 12)),
               ),
-              alignment: Alignment.center,
-              child: Text('$count', style: t(10, _white, weight: FontWeight.w700, height: 12)),
             ),
           ),
       ],
