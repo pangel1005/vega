@@ -14,6 +14,8 @@ from __future__ import annotations
 import ctypes
 import logging
 import sys
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import psutil
@@ -109,3 +111,61 @@ def read_activity() -> Activity | None:
     except Exception as exc:  # nunca debe tumbar la telemetría
         log.debug("No pude leer la actividad: %s", type(exc).__name__)
         return None
+
+
+def _fullscreen_pid() -> tuple[int, str] | None:
+    """(pid, ejecutable) del programa a pantalla completa que tienes delante, o None."""
+    if sys.platform != "win32":
+        return None
+    state = ctypes.c_int()
+    ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
+    if state.value not in (2, 3):  # ocupado (pantalla completa sin bordes) o Direct3D en exclusiva
+        return None
+    user32 = ctypes.windll.user32
+    pid = ctypes.c_ulong()
+    user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
+    if not pid.value:
+        return None
+    try:
+        return int(pid.value), psutil.Process(int(pid.value)).name()
+    except (psutil.Error, OSError):
+        return None
+
+
+class FullscreenWatch:
+    """Reconoce un juego que no viene de Steam, Epic ni otra tienda conocida, para dejarle la gráfica.
+
+    Cuenta como juego un programa sin categoría (ni navegador, ni vídeo, ni chat…) que lleve unos segundos a
+    pantalla completa. Desde ahí cuenta hasta que se cierra, aunque cambies de ventana un momento."""
+
+    def __init__(
+        self,
+        probe: Callable[[], tuple[int, str] | None] = _fullscreen_pid,
+        alive: Callable[[int], bool] = psutil.pid_exists,
+        clock: Callable[[], float] = time.monotonic,
+        after: float = 8.0,
+    ) -> None:
+        self._probe = probe
+        self._alive = alive
+        self._clock = clock
+        self._after = after
+        self._candidate: tuple[int, float] | None = None
+        self._game: int | None = None
+
+    def active(self) -> bool:
+        if self._game is not None:
+            if self._alive(self._game):
+                return True
+            self._game = None
+        found = self._probe()
+        if found is None or kind_of(found[1]) != "other":
+            self._candidate = None
+            return False
+        now = self._clock()
+        if self._candidate is None or self._candidate[0] != found[0]:
+            self._candidate = (found[0], now)
+        if now - self._candidate[1] < self._after:
+            return False
+        self._game = found[0]
+        log.info("Pantalla completa: %s cuenta como juego", found[1])
+        return True

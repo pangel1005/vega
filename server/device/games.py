@@ -47,6 +47,7 @@ KNOWN_GAMES = {
     "valorant-win64-shipping.exe": ("riot:valorant", "VALORANT", "Riot"),
     "rainbowsix.exe": ("ubi:r6", "Rainbow Six Siege", "Ubisoft"),
     "rainbowsix_vulkan.exe": ("ubi:r6", "Rainbow Six Siege", "Ubisoft"),
+    "vodka.exe": ("pc:vodka", "VODKA", "PC"),
 }
 STORE_KEYS = (
     "short_description",

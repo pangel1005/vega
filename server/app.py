@@ -39,7 +39,7 @@ from server.core.telegram import (
     make_status,
     windows_power,
 )
-from server.device.activity import read_activity
+from server.device.activity import FullscreenWatch, read_activity
 from server.device.audio_capture import SpotifyTap
 from server.device.audio_meter import AudioMeter
 from server.device.camera import CameraController
@@ -376,10 +376,11 @@ def create_app(
         follower_task = None
         if follow_gpu and settings.llm.follow_game and isinstance(model, OllamaChat):
             s, sp = settings.llm, settings.speech
+            fullscreen = FullscreenWatch()  # juegos que no vienen de una tienda conocida
             follower = GpuFollower(
                 chat=model,
                 stt=stt if isinstance(stt, WhisperSTT) else None,
-                gaming=lambda: games is not None and games.current() is not None,
+                gaming=lambda: (games is not None and games.current() is not None) or fullscreen.active(),
                 free_mib=nvidia_free_mib,
                 light_layers=s.gpu_layers,
                 free_layers=s.gpu_layers_free,
