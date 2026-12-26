@@ -51,6 +51,7 @@ class WhisperSTT:
         # Whisper tiende a OMITIRLO al principio de la frase («Vega, ¿…?» → «¿…?»), así que
         # no se usa para el nombre; la tolerancia está en listener.sounds_like_name.
         self._hotwords = hotwords
+        self._prompt: str | None = None
         self._model_name = model
         self._device = device
         self._compute_type = compute_type
@@ -113,6 +114,19 @@ class WhisperSTT:
         gc.collect()  # que el modelo anterior suelte ya el vídeo
         log.info("Voz a texto pasa a %s", self.name)
 
+    def set_vocabulary(self, words: list[str]) -> None:
+        """Palabras que suelen salir en las órdenes (las apps y botones del panel): se le dan a Whisper
+        como una frase de ejemplo para que las escriba bien («Discord», no «disco»). El nombre del asistente
+        no va: con él como pista, Whisper se lo come al principio de la frase."""
+        seen: list[str] = []
+        for w in words:
+            w = w.strip()
+            if w and w.lower() not in {x.lower() for x in seen}:
+                seen.append(w)
+        # Corta: una pista larga hace a Whisper más lento y a veces la repite.
+        example = "Abre " + ", ".join(seen[:30]) + ". Pon un temporizador. Recuérdame."
+        self._prompt = example if seen else None
+
     def warmup(self) -> None:
         with self._lock:
             self._load()
@@ -130,6 +144,7 @@ class WhisperSTT:
                 vad_filter=True,  # Silero VAD: quita los silencios y evita «inventar» texto en ellos
                 condition_on_previous_text=False,
                 hotwords=self._hotwords,
+                initial_prompt=self._prompt,
                 # Un solo intento: con audio ruidoso, Whisper reintentaba hasta 6 veces con más
                 # «temperatura» y una frase de 4 s tardaba 7 s. Mejor rápido que perfecto.
                 temperature=0.0,
@@ -138,7 +153,22 @@ class WhisperSTT:
                 # repeticiones sin fin que Whisper a veces genera con ruido.
                 max_new_tokens=int(seconds * 10) + 20,
             )
-            text = " ".join(s.text.strip() for s in segments).strip()
+            parts = list(segments)
+            text = " ".join(s.text.strip() for s in parts).strip()
             elapsed = time.perf_counter() - start
-        log.info("Transcripción: %.1f s de audio en %.2f s", seconds, elapsed)
-        return Transcript(text=text, audio_seconds=seconds, elapsed_seconds=elapsed)
+        confidence = confidence_of(parts)
+        log.info("Transcripción: %.1f s de audio en %.2f s (seguridad %.2f)", seconds, elapsed, confidence)
+        return Transcript(text=text, audio_seconds=seconds, elapsed_seconds=elapsed, confidence=confidence)
+
+
+def confidence_of(segments: list) -> float:
+    """La seguridad de una transcripción: la probabilidad media por palabra (de `avg_logprob`, pesada por lo
+    que dura cada trozo), y casi nada si Whisper cree que ahí no había voz."""
+    if not segments:
+        return 0.0
+    total = sum(max(s.end - s.start, 0.1) for s in segments)
+    logp = sum(s.avg_logprob * max(s.end - s.start, 0.1) for s in segments) / total
+    sure = float(np.exp(logp))
+    if max(s.no_speech_prob for s in segments) > 0.6:
+        sure *= 0.3
+    return round(min(1.0, sure), 3)

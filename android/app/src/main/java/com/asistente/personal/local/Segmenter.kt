@@ -9,10 +9,13 @@ private const val FRAME_BYTES = FRAME_SAMPLES * 2
 
 data class SegmenterConfig(
     val startFrames: Int = 3, // 60 ms seguidos de voz para empezar
-    val endSilenceFrames: Int = 25, // 0,5 s de silencio para dar la frase por terminada
+    val endSilenceFrames: Int = 40, // 0,8 s de silencio para dar la frase por terminada
+    val earlySilenceFrames: Int = 50, // 1 s si la frase lleva menos de earlyFrames (la pausa tras «Vega…»)
+    val earlyFrames: Int = 80, // 1,6 s
+    val keepRatio: Float = 0.6f, // dentro de la frase, basta este tanto del umbral para seguir contando como voz
     val prerollFrames: Int = 15, // 300 ms de audio previo (para no cortar la primera sílaba)
     val minSpeechFrames: Int = 15, // frases de menos de 0,3 s se descartan (golpes, clics)
-    val maxFrames: Int = 600, // 12 s como máximo por frase
+    val maxFrames: Int = 1000, // 20 s como máximo por frase
     val warmupFrames: Int = 25, // 0,5 s al empezar solo para aprender el ruido de fondo
     val minThreshold: Float = 0.012f, // volumen mínimo (RMS 0–1) para considerar voz
     val noiseRatio: Float = 3.0f, // la voz debe superar el ruido de fondo en este factor
@@ -31,6 +34,7 @@ class Segmenter(private val cfg: SegmenterConfig = SegmenterConfig()) {
     private var loudRun = 0
     private var silenceRun = 0
     private var noise = 0.004f
+    private var rmsSum = 0f
     private var warmup = cfg.warmupFrames
     var inSpeech = false
         private set
@@ -44,6 +48,7 @@ class Segmenter(private val cfg: SegmenterConfig = SegmenterConfig()) {
         voiced = 0
         loudRun = 0
         silenceRun = 0
+        rmsSum = 0f
         inSpeech = false
     }
 
@@ -81,7 +86,9 @@ class Segmenter(private val cfg: SegmenterConfig = SegmenterConfig()) {
 
         if (!inSpeech) {
             // El ruido de fondo se aprende solo fuera de las frases (sube despacio, baja rápido).
-            val rate = if (rms > noise) 0.05f else 0.2f
+            // De lo que ya suena a voz se aprende muy despacio: si no, el arranque de cada frase subía el umbral y
+            // las palabras flojas del final contaban como silencio (pero un ruido nuevo que dura, sí se aprende).
+            val rate = if (loud) 0.003f else if (rms > noise) 0.05f else 0.2f
             noise += (rms - noise) * rate
             remember(frame)
             loudRun = if (loud) loudRun + 1 else 0
@@ -96,13 +103,20 @@ class Segmenter(private val cfg: SegmenterConfig = SegmenterConfig()) {
         }
 
         frames += frame
-        if (loud) {
+        rmsSum += rms
+        if (rms > threshold * cfg.keepRatio) {
             voiced++
             silenceRun = 0
         } else {
             silenceRun++
         }
-        if (silenceRun >= cfg.endSilenceFrames || frames.size >= cfg.maxFrames) {
+        // La pausa que se espera depende de cuánto duraba la frase antes de este silencio.
+        val need = if (frames.size - silenceRun < cfg.earlyFrames) cfg.earlySilenceFrames else cfg.endSilenceFrames
+        if (silenceRun >= need || frames.size >= cfg.maxFrames) {
+            if (frames.size >= cfg.maxFrames && silenceRun == 0) {
+                // 20 s sin una sola pausa no es una persona: es un ruido nuevo (ventilador, tele). Se aprende ya.
+                noise = maxOf(noise, rmsSum / frames.size * 0.8f)
+            }
             val out = ByteArrayOutputStream(frames.size * FRAME_BYTES)
             frames.forEach(out::write)
             val heard = voiced

@@ -274,14 +274,18 @@ class ActionRunner:
 
     def match(self, text: str) -> ActionDef | None:
         """Busca un botón cuya frase aparezca en lo dicho («apaga el pc por favor» → apagar).
-        Si varias encajan, gana la frase más larga (la más específica)."""
+        Si varias encajan, gana la frase más larga (la más específica). Con un «no» justo delante, no vale."""
         said = f" {normalize(text)} "
         best: tuple[int, ActionDef] | None = None
         for action in self._order:
             for phrase in action.say:
                 p = normalize(phrase)
-                if p and f" {p} " in said and (best is None or len(p) > best[0]):
-                    best = (len(p), action)
+                if not p or f" {p} " not in said or (best is not None and len(p) <= best[0]):
+                    continue
+                before = said[: said.index(f" {p} ")].split()[-2:]
+                if "no" in before or "nunca" in before:
+                    continue  # «no apagues el pc», «no, sube el volumen no»: no es una orden
+                best = (len(p), action)
         return best[1] if best else None
 
     def request(self, action_id: str, client: str = "") -> Outcome:

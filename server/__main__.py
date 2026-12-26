@@ -122,6 +122,9 @@ def main() -> int:
             loaded = []
     actions = ActionRunner(only_installed(loaded), WindowsExecutor(maintenance))
     log.info("Panel con %d botones", len(actions.actions))
+    stt = build_stt(settings)
+    # Que Whisper escriba bien los nombres de las apps y botones del panel.
+    stt.set_vocabulary([a.label for a in actions.actions])
     token = load_or_create_token()
     usb = build_usb_watcher(settings, token)
     cam = settings.camera
@@ -141,7 +144,7 @@ def main() -> int:
         create_app(
             settings,
             token=token,
-            stt=build_stt(settings),
+            stt=stt,
             actions=actions,
             tts=build_tts(settings),
             phone=usb.status if usb else None,

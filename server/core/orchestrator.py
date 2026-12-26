@@ -28,7 +28,7 @@ from server.memory.personal import PersonalMemory, Reminder, naive_local
 from server.memory.store import ConversationStore
 from server.skills.router import SkillReply, SkillRouter
 from server.skills.semantic import Match, SemanticIntents
-from server.speech.base import BYTES_PER_SAMPLE, SAMPLE_RATE, SpeechToText, SttUnavailable
+from server.speech.base import BYTES_PER_SAMPLE, SAMPLE_RATE, UNSURE, SpeechToText, SttUnavailable
 from server.speech.listener import SpeechSegmenter, parse_wake, yes_or_no
 from server.speech.sentences import SentenceSplitter, clean_for_speech
 from server.speech.speaker import EmitAudio, Speaker
@@ -61,6 +61,8 @@ from server.ws.protocol import (
 
 log = logging.getLogger(__name__)
 
+REPEAT = "Perdona, no te he entendido bien. ¿Me lo repites?"
+
 Emit = Callable[[ServerEvent], Awaitable[None]]
 
 # Mensajes (usuario + asistente) que se envían al modelo como contexto.
@@ -68,7 +70,9 @@ Emit = Callable[[ServerEvent], Awaitable[None]]
 # mensaje de más es tiempo de lectura antes de la primera palabra.
 MAX_HISTORY = 4  # las dos últimas preguntas y respuestas
 # Tras decir solo «Vega» (o tocar el rostro), tiempo para decir la orden sin repetir el nombre.
-FOLLOWUP_SECONDS = 8.0
+FOLLOWUP_SECONDS = 10.0
+# Una frase dicha mientras Vega pensaba se atiende después si no ha pasado más que esto.
+QUEUED_SECONDS = 8.0
 # Cuánto espera Vega el «sí» o el «no» tras preguntar «¿quieres…?» (cuando duda de lo que pediste).
 ASK_SECONDS = 12.0
 # Al detectar voz se precarga el modelo de lenguaje, como mucho una vez por este intervalo.
@@ -114,6 +118,8 @@ class Orchestrator:
             False  # ¿la última orden fue por voz? (tras oírse la respuesta, sigue escuchando)
         )
         self._voice_task: asyncio.Task[None] | None = None
+        # La frase que se dijo mientras Vega aún pensaba en la anterior (y cuándo): se atiende al terminar.
+        self._queued_phrase: tuple[bytes, float] | None = None
         self._voice_confirm: tuple[str, float] | None = None  # (código, caduca)
         self._voice_ask: tuple[str, float] | None = None  # (id del botón sugerido, caduca): «¿quieres…?»
         self._ask_sleep = False  # tras un «no» a la pregunta, el teléfono se duerme («buenas noches»)
@@ -427,8 +433,8 @@ class Orchestrator:
         )
 
     def _feed_wake(self, chunk: bytes) -> None:
-        if self._voice_busy:
-            # Mientras responde o actúa no se escucha (evita oírse a sí mismo y frases a medias).
+        if self._state in (State.SPEAKING, State.ACTING):
+            # Mientras habla o actúa no se escucha (evita oírse a sí mismo y frases a medias).
             self._segmenter.reset()
             return
         was_speaking = self._segmenter.in_speech
@@ -436,8 +442,21 @@ class Orchestrator:
         if self._segmenter.in_speech and not was_speaking:
             self._preload_soon()
         for phrase in phrases:
-            self._voice_task = self._spawn(self._process_phrase(phrase))
-            break  # una frase cada vez; lo que venga detrás se descarta mientras se procesa
+            if self._voice_busy:
+                # Aún piensa en la anterior: esta no se pierde, se atiende en cuanto acabe (solo la última).
+                self._queued_phrase = (phrase, time.monotonic())
+            else:
+                self._voice_task = self._spawn(self._run_phrases(phrase))
+            break
+
+    async def _run_phrases(self, phrase: bytes) -> None:
+        """Atiende una frase y, después, la que se dijo mientras tanto (si es reciente)."""
+        while True:
+            await self._process_phrase(phrase)
+            queued, self._queued_phrase = self._queued_phrase, None
+            if queued is None or time.monotonic() - queued[1] > QUEUED_SECONDS:
+                return
+            phrase = queued[0]
 
     def _preload_soon(self) -> None:
         """Alguien empezó a hablar: si el modelo de lenguaje estaba fuera de la GPU, se va
@@ -483,6 +502,10 @@ class Orchestrator:
 
         if now < self._followup_until:
             wake = parse_wake(text, self._name)
+            if not wake.woke and result.confidence < UNSURE:
+                # Sin su nombre y mal oído: casi siempre es la tele o su propio eco. Se sigue escuchando.
+                log.debug("Frase dudosa sin nombre en el seguimiento (%.2f): descartada", result.confidence)
+                return
             command = wake.command if wake.woke else text
         else:
             wake = parse_wake(text, self._name)
@@ -504,9 +527,9 @@ class Orchestrator:
                 elapsed_ms=round(result.elapsed_seconds * 1000),
             )
         )
-        await self.handle_command(command, spoken=True)
+        await self.handle_command(command, spoken=True, confidence=result.confidence)
 
-    async def handle_command(self, command: str, spoken: bool = False) -> None:
+    async def handle_command(self, command: str, spoken: bool = False, confidence: float = 1.0) -> None:
         """Una orden (dicha o escrita): primero las habilidades (memoria, recordatorios,
         notas, estado), luego los botones (solo por voz), luego lo que se parece por significado
         y, si nada encaja, el modelo."""
@@ -536,6 +559,10 @@ class Orchestrator:
             return
         match = await self._semantic_match(command) if spoken else None
         if match is not None and await self._apply_semantic(match, command):
+            return
+        if spoken and confidence < UNSURE:
+            # Nada lo reconoce y Whisper duda de lo que oyó: mejor preguntar que contestar otra cosa.
+            await self._skill_reply(command, REPEAT, persist=False)
             return
         await self.handle_text(command)
 

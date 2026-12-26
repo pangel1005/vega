@@ -14,6 +14,12 @@ class Transcript:
     text: str
     audio_seconds: float
     elapsed_seconds: float
+    # Lo seguro que está Whisper de lo que oyó (0–1; la probabilidad media de cada palabra). Por debajo de
+    # `UNSURE`, mejor preguntar «¿me lo repites?» que contestar a algo mal oído.
+    confidence: float = 1.0
+
+
+UNSURE = 0.45
 
 
 class SttUnavailable(Exception):

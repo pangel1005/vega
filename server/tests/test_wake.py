@@ -24,11 +24,13 @@ ACTIONS = [
 
 
 def phrase() -> bytes:
-    """0,6 s de calma + 1 s de «voz» (un tono) + 1 s de silencio: el detector corta una frase."""
+    """0,6 s de calma + 1 s de «voz» (un tono) + 1,8 s de silencio: el detector corta una frase (tras 1 s de
+    silencio) y aún llega audio después (si la frase se cerraba justo con el último trozo, la prueba del
+    escritorio se quedaba esperando)."""
     t = np.arange(RATE) / RATE
     voice = (np.sin(2 * np.pi * 220 * t) * 0.2 * 32767).astype(np.int16).tobytes()
     quiet = np.zeros(int(RATE * 0.6), dtype=np.int16).tobytes()
-    return quiet + voice + quiet + quiet
+    return quiet + voice + quiet + quiet + quiet
 
 
 def session(texts: list[str], model: FakeChat, ex: FakeExecutor) -> Any:
@@ -380,3 +382,10 @@ def test_reloading_actions_hands_out_the_new_buttons(tmp_path: Any, monkeypatch:
         desk.send_json({"type": "reload_actions"})
         items = until(desk, "actions")[-1]["items"]
     assert [i["id"] for i in items] == ["nueva"]
+
+
+def test_buttons_ignore_a_no_in_front() -> None:
+    runner = ActionRunner(ACTIONS, FakeExecutor())
+    assert runner.match("sube el volumen por favor").id == "volumen-mas"
+    assert runner.match("no sube el volumen") is None
+    assert runner.match("oye no, apaga el pc no") is None

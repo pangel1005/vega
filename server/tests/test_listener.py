@@ -32,12 +32,12 @@ def feed_in_chunks(seg: SpeechSegmenter, audio: bytes, chunk: int = 3200) -> lis
 
 def test_detects_one_phrase_with_preroll() -> None:
     seg = SpeechSegmenter()
-    audio = silence(1.0) + tone(1.0, 0.2) + silence(1.0)
+    audio = silence(1.0) + tone(1.0, 0.2) + silence(1.5)
     phrases = feed_in_chunks(seg, audio)
     assert len(phrases) == 1
     seconds = len(phrases[0]) / 2 / RATE
-    # 1 s de voz + 0,3 s previos + 0,5 s de silencio final (± un poco por los 60 ms de arranque)
-    assert 1.6 <= seconds <= 1.9
+    # 1 s de voz + 0,3 s previos + 1 s de silencio final (la frase es corta: espera más) ± el arranque
+    assert 2.1 <= seconds <= 2.4
 
 
 def test_silence_and_short_clicks_are_ignored() -> None:
@@ -48,15 +48,32 @@ def test_silence_and_short_clicks_are_ignored() -> None:
 
 def test_two_phrases_are_separated() -> None:
     seg = SpeechSegmenter()
-    audio = silence(0.5) + tone(0.8, 0.2) + silence(1.0) + tone(0.8, 0.2) + silence(1.0)
+    audio = silence(0.5) + tone(0.8, 0.2) + silence(1.5) + tone(0.8, 0.2) + silence(1.5)
     assert len(feed_in_chunks(seg, audio)) == 2
 
 
 def test_long_phrase_is_cut_at_max() -> None:
     seg = SpeechSegmenter()
-    phrases = feed_in_chunks(seg, silence(0.5) + tone(15.0, 0.2))
+    phrases = feed_in_chunks(seg, silence(0.5) + tone(25.0, 0.2))
     assert len(phrases) == 1
-    assert len(phrases[0]) / 2 / RATE == pytest.approx(600 * FRAME_SAMPLES / RATE)
+    assert len(phrases[0]) / 2 / RATE == pytest.approx(1000 * FRAME_SAMPLES / RATE)
+
+
+def test_short_pause_inside_a_phrase_does_not_cut_it() -> None:
+    # «Vega… (pausa) pon música»: una pausa de 0,7 s no parte la frase en dos.
+    seg = SpeechSegmenter()
+    audio = silence(0.5) + tone(0.5, 0.2) + silence(0.7) + tone(1.5, 0.2)
+    audio += silence(0.6) + tone(0.8, 0.2) + silence(1.5)
+    assert len(feed_in_chunks(seg, audio)) == 1
+
+
+def test_soft_ending_still_counts_as_speech() -> None:
+    # Las últimas palabras dichas flojito (por debajo del umbral de arranque) no cierran la frase.
+    seg = SpeechSegmenter()
+    audio = silence(1.5) + tone(1.0, 0.2) + tone(0.9, 0.03) + silence(1.5)
+    phrases = feed_in_chunks(seg, audio)
+    assert len(phrases) == 1
+    assert len(phrases[0]) / 2 / RATE >= 2.9
 
 
 def test_adapts_to_background_noise() -> None:
@@ -134,7 +151,22 @@ def test_wake_uses_configured_name() -> None:
         ("cancela", False),
         ("¿Qué tiempo hace hoy en Madrid?", None),
         ("", None),
+        ("Eh, sí.", True),
+        ("Sí, hazlo, por favor.", True),
+        ("Venga.", True),
+        ("Mejor no.", False),
+        ("Pues no, déjalo.", False),
+        ("No sé.", None),
+        ("Pon música.", None),
     ],
 )
 def test_yes_or_no(text: str, answer: bool | None) -> None:
     assert yes_or_no(text) is answer
+
+
+def test_a_new_lasting_noise_is_learned() -> None:
+    # Se enciende un ventilador fuerte a mitad: al principio parece voz, pero al rato deja de contar como tal.
+    seg = SpeechSegmenter()
+    feed_in_chunks(seg, silence(1.0))
+    feed_in_chunks(seg, silence(90.0, amplitude=0.03))
+    assert seg.threshold > 0.03

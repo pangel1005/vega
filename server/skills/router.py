@@ -111,6 +111,7 @@ def _remaining(seconds: int) -> str:
 
 _REMEMBER = re.compile(r"^\s*(?:recuerda|acu[ée]rdate(?:\s+de)?|guarda|memoriza)\s+que\s+(?P<fact>.+)$", re.I)
 _FORGET = re.compile(r"^\s*olvida\s+(?:que|lo\s+de|lo\s+que\s+te\s+dije\s+de)\s+(?P<about>.+)$", re.I)
+WAIT_SECONDS = 40  # cuánto vale una pregunta como «¿De cuánto tiempo?» antes de olvidarla
 _REMIND = re.compile(r"^\s*(?:recu[ée]rdame|av[íi]same|recordarme)\b[\s,:]*(?P<rest>.*)$", re.I)
 _NOTE = re.compile(r"^\s*(?:apunta|anota|toma\s+nota(?:\s+de)?|nota)\b[\s:,]*(?:que\s+)?(?P<text>.+)$", re.I)
 _STOPWORDS = {
@@ -189,6 +190,9 @@ class SkillRouter:
         self._weather_ready = weather_ready  # ¿está activado y con ciudad? (si no, se explica cómo)
         self._mem = memory
         self._now = now
+        # Una pregunta que espera respuesta («¿De cuánto tiempo?»): qué orden era, lo que ya se sabía y hasta
+        # cuándo vale. Así «cinco minutos», dicho después, completa la orden en vez de quedarse sin entender.
+        self._waiting: tuple[str, str, datetime] | None = None
         self._battery = phone_battery
         self._notifications = notifications
         self._desk: Desk | None = None
@@ -225,6 +229,9 @@ class SkillRouter:
 
     def handle(self, text: str) -> SkillReply | None:
         said = normalize(text)
+        answer = self._answer_waiting(text)
+        if answer is not None:
+            return answer
         for skill in (self._morning_skill, self._forget, self._what_you_know, self._remember, self._timer,
                       self._reminders, self._notes, self._desk_skill, self._gym_skill, self._study_skill,
                       self._tasks,
@@ -235,6 +242,30 @@ class SkillRouter:
             reply = skill(text, said)
             if reply is not None:
                 return reply
+        return None
+
+    # --- Preguntas que esperan respuesta ---
+
+    def _wait(self, kind: str, known: str = "") -> None:
+        self._waiting = (kind, known, self._now() + timedelta(seconds=WAIT_SECONDS))
+
+    def _answer_waiting(self, text: str) -> SkillReply | None:
+        """Si se acaba de preguntar algo (cuánto tiempo, a qué hora, cuándo), une la respuesta a la orden.
+        Si lo dicho no responde a la pregunta, la pregunta se olvida y la frase sigue su camino normal."""
+        waiting, self._waiting = self._waiting, None
+        if waiting is None or self._now() > waiting[2]:
+            return None
+        kind, known, _ = waiting
+        now = self._now()
+        if kind == "timer" and parse_duration(text) is not None:
+            full = f"pon un temporizador de {text}"
+            return self._timer(full, normalize(full))
+        if kind == "alarm" and parse_when(text, now) is not None:
+            full = f"pon una alarma {text}"
+            return self._timer(full, normalize(full))
+        if kind == "remind" and parse_when(text, now) is not None:
+            full = f"recuérdame {known} {text}".replace("  ", " ")
+            return self._reminders(full, normalize(full))
         return None
 
     # --- El escritorio: fondos, volumen por programa, juegos ---
@@ -340,10 +371,12 @@ class SkillRouter:
             now = self._now()
             when = parse_when(text, now)
             if when is None:
+                self._wait("alarm")
                 return SkillReply("¿A qué hora? Dime, por ejemplo, «pon una alarma a las 7».")
             self._mem.add_reminder("reminder", "es la hora de la alarma", when.at)
             return SkillReply(f"Hecho, {spoken_time(when.at, now)} suena la alarma.")
         if found is None:
+            self._wait("timer")
             return SkillReply("¿De cuánto tiempo? Dime, por ejemplo, «temporizador de 5 minutos».")
         seconds, span = found
         label = text[span[0] : span[1]].strip()
@@ -372,6 +405,7 @@ class SkillRouter:
         now = self._now()
         when = parse_when(rest, now)
         if when is None:
+            self._wait("remind", rest)
             return SkillReply("¿Cuándo te lo recuerdo? Dime, por ejemplo, «en 20 minutos» o «a las 6».")
         what = _cut(rest, when.span) or "lo que me pediste"
         self._mem.add_reminder("reminder", what, when.at)

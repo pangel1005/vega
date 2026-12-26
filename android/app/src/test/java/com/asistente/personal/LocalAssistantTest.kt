@@ -86,14 +86,14 @@ class LocalAssistantTest {
         fun longPhrase() {
             vega.hear(pcm(500, false))
             vega.hear(pcm(5000, true))
-            vega.hear(pcm(700, false))
+            vega.hear(pcm(1200, false))
         }
 
         /** Medio segundo de calma, una frase de 1 s y silencio para cerrarla. */
         fun phrase() {
             vega.hear(pcm(500, false))
             vega.hear(pcm(1000, true))
-            vega.hear(pcm(700, false))
+            vega.hear(pcm(1200, false))
         }
     }
 
@@ -101,9 +101,9 @@ class LocalAssistantTest {
         val s = Segmenter()
         assertTrue(s.feed(pcm(500, false)).isEmpty())
         assertTrue(s.feed(pcm(1000, true)).isEmpty())
-        val done = s.feed(pcm(700, false))
+        val done = s.feed(pcm(1200, false))
         assertEquals(1, done.size)
-        assertTrue(done[0].size / 32 in 1000..1800) // ~1 s de voz + margen y silencio final, en ms
+        assertTrue(done[0].size / 32 in 1000..2400) // ~1 s de voz + margen y 1 s de silencio final (frase corta), en ms
     }
 
     @Test fun contestaCuandoLaLlaman() {

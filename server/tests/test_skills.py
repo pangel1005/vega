@@ -175,3 +175,19 @@ def test_sleep_commands(router: SkillRouter) -> None:
         reply = router.handle(phrase)
         assert reply is not None and reply.sleep, phrase
     assert router.handle("¿qué hora es?") is None or not router.handle("¿qué hora es?").sleep  # type: ignore[union-attr]
+
+
+def test_a_question_remembers_the_order(router: SkillRouter) -> None:
+    # «¿De cuánto tiempo?» → «cinco minutos» completa la orden, sin repetir «temporizador».
+    assert "¿De cuánto" in say(router, "pon un temporizador")
+    assert say(router, "cinco minutos") == "Temporizador de cinco minutos en marcha."
+    assert "¿Cuándo te lo recuerdo?" in say(router, "recuérdame sacar la basura")
+    assert say(router, "en 20 minutos") == "Vale, en 20 minutos te recuerdo: sacar la basura."
+    assert "¿A qué hora?" in say(router, "pon una alarma")
+    assert "suena la alarma" in say(router, "a las 7")
+
+
+def test_an_unrelated_answer_forgets_the_question(router: SkillRouter) -> None:
+    assert "¿De cuánto" in say(router, "pon un temporizador")
+    assert router.handle("me gusta el fútbol") is None  # no responde: sigue su camino (el modelo)
+    assert router.handle("cinco minutos") is None  # la pregunta ya se olvidó
