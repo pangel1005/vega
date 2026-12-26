@@ -24,7 +24,7 @@ import 'home.dart' show Cover, fichaColor, moodColor;
 import 'ios.dart';
 import 'led.dart' show DockBar, MoreActions, burnShift;
 import 'link.dart';
-import 'paginas.dart' show AppBadge, appColor;
+import 'paginas.dart' show AppBadge, PersonAvatar, appColor, fromPerson, onlyEmoji;
 
 const _tile = Color(0xFF151517);
 const _edge = Color(0xFF232326);
@@ -1898,6 +1898,8 @@ class _AvisosTile extends StatelessWidget {
         colors: [col, Color.lerp(col, const Color(0xFF000000), .38)!],
       );
       final who = f.s('title'), what = f.s('body');
+      final person = fromPerson(f, f.s('app'));
+      final emoji = onlyEmoji(what);
       label = 'Aviso de ${f.s('app')}: $who. $what';
       child = Stack(
         key: ValueKey('flash${f.i('id')}'),
@@ -1918,6 +1920,7 @@ class _AvisosTile extends StatelessWidget {
                       style: t(13, _white, weight: FontWeight.w600),
                     ),
                   ),
+                  if (person) SizedBox(width: wide ? 44 : 50),
                 ],
               ),
               const Spacer(),
@@ -1928,14 +1931,30 @@ class _AvisosTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: t(15, _white, weight: FontWeight.w700),
                 ),
-              Text(
-                what.isEmpty ? who : what,
-                maxLines: wide ? 1 : 2,
-                overflow: TextOverflow.ellipsis,
-                style: t(wide ? 20 : 19, _white, weight: FontWeight.w600, height: wide ? 24 : 22),
-              ),
+              if (emoji)
+                Text(what, maxLines: 1, style: TextStyle(fontSize: wide ? 34 : 38, height: 1.15))
+              else
+                Text(
+                  what.isEmpty ? who : what,
+                  maxLines: wide ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: t(wide ? 20 : 19, _white, weight: FontWeight.w600, height: wide ? 24 : 22),
+                ),
             ],
           ),
+          // La cara de quien te escribe, arriba a la derecha.
+          if (person)
+            Positioned(
+              right: -4,
+              top: -4,
+              child: _PopIn(
+                child: Container(
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: const BoxDecoration(color: Color(0x40FFFFFF), shape: BoxShape.circle),
+                  child: PersonAvatar(name: who, photo: link.image(f.m['photo'] as String?), size: wide ? 40 : 46),
+                ),
+              ),
+            ),
           // Lo que le queda en grande.
           Positioned(
             left: -13,
@@ -1995,7 +2014,18 @@ class _AvisosTile extends StatelessWidget {
               id: latest.i('id'),
               child: Row(
                 children: [
-                  _AppIcon(link: link, p: p, note: latest, size: big, count: 0),
+                  if (fromPerson(latest, latest.s('app')))
+                    PersonAvatar(
+                      name: latest.s('title'),
+                      photo: link.image(latest.m['photo'] as String?),
+                      app: latest.s('app'),
+                      appIcon: link.image(latest.m['icon'] as String?),
+                      appTint: appColor(latest.s('app'), p),
+                      ring: _tile,
+                      size: big + 4,
+                    )
+                  else
+                    _AppIcon(link: link, p: p, note: latest, size: big, count: 0),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

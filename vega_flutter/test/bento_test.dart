@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:vega_flutter/paginas.dart' show fromPerson, initials, onlyEmoji, personColor;
 import 'package:vega_flutter/bento.dart' show bentoDefault, bentoLayout, faceScene;
 import 'package:vega_flutter/link.dart';
 import 'package:vega_flutter/main.dart';
@@ -432,5 +433,20 @@ void main() {
       'strain',
     );
     expect(faceScene(st({'media': quiet, 'clock': '03:10'})), 'sleepy');
+  });
+  test('la cara de quien escribe y los emojis', () {
+    expect(onlyEmoji('😂'), isTrue);
+    expect(onlyEmoji('❤️❤️ 👍🏽'), isTrue);
+    expect(onlyEmoji('👨‍👩‍👧'), isTrue);
+    expect(onlyEmoji('jaja 😂'), isFalse);
+    expect(onlyEmoji('123'), isFalse);
+    expect(onlyEmoji(''), isFalse);
+    expect(initials('Ana López'), 'AL');
+    expect(initials('marta'), 'M');
+    expect(personColor('Ana'), personColor('ana'));
+    expect(fromPerson(J({'title': 'Marta'}), 'WhatsApp'), isTrue);
+    expect(fromPerson(J({'title': 'WhatsApp'}), 'WhatsApp'), isFalse);
+    expect(fromPerson(J({'title': 'Nuevo vídeo'}), 'YouTube'), isFalse);
+    expect(fromPerson(J({'title': 'Luis', 'photo': 'note:x'}), 'Correo'), isTrue);
   });
 }

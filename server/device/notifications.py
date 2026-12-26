@@ -11,16 +11,21 @@ en los registros.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+from server.device.toast_extra import ToastExtras
 
 log = logging.getLogger(__name__)
 
 MAX_ITEMS = 15
 ICON_SIZE = 96
+PHOTO_SIZE = 160
 TITLE_MAX = 120
 BODY_MAX = 400
 
@@ -33,6 +38,7 @@ class PcNotification:
     body: str
     at: float  # segundos desde 1970 (UTC)
     icon: str  # id del icono de la app en /app/notifications/icon/<id>.png ("" si no hay)
+    photo: str = ""  # id de la foto de quien escribe (misma ruta que los iconos), si el aviso la trae
 
 
 def _cut(text: str, limit: int) -> str:
@@ -55,6 +61,19 @@ def newest(items: list[PcNotification], limit: int = MAX_ITEMS) -> list[PcNotifi
     return sorted(items, key=lambda n: (n.at, n.id), reverse=True)[:limit]
 
 
+def without_twins(items: list[PcNotification]) -> list[PcNotification]:
+    """El mismo mensaje puede llegar dos veces (WhatsApp para escritorio y Vincular móvil).
+
+    Se deja uno: el que trae la foto de la persona."""
+    best: dict[tuple[str, str, str], PcNotification] = {}
+    for n in items:
+        key = (n.app.casefold(), n.title, n.body)
+        old = best.get(key)
+        if old is None or (n.photo and not old.photo):
+            best[key] = n
+    return [n for n in items if best.get((n.app.casefold(), n.title, n.body)) is n]
+
+
 class NotificationReader:
     """Lee el centro de notificaciones de Windows. Nunca lanza: si no se puede, devuelve None."""
 
@@ -63,6 +82,8 @@ class NotificationReader:
         self._denied = False
         self._icons: dict[str, bytes] = {}  # id → PNG
         self._icon_of_app: dict[str, str] = {}  # app de Windows → id del icono
+        self._image_of_path: dict[tuple[Path, float, int], str] = {}  # (archivo, cambio, tamaño) → id
+        self._extras = ToastExtras()
 
     async def _get(self) -> Any:
         if self._listener is None:
@@ -92,12 +113,27 @@ class NotificationReader:
             from winrt.windows.ui.notifications import KnownNotificationBindings, NotificationKinds
 
             found: list[PcNotification] = []
-            for n in await listener.get_notifications_async(NotificationKinds.TOAST):
+            listed = list(await listener.get_notifications_async(NotificationKinds.TOAST))
+            # Lo que WinRT no da: la foto de quien escribe y la app del móvil en Vincular móvil.
+            extras = await asyncio.to_thread(self._extras.get, [int(n.id) for n in listed])
+            for n in listed:
                 try:
                     info = n.app_info
                     app = info.display_info.display_name or "PC"
                     binding = n.notification.visual.get_binding(KnownNotificationBindings.toast_generic)
                     texts = [t.text for t in binding.get_text_elements()] if binding else []
+                    icon = await self._icon_for(info)
+                    photo = ""
+                    extra = extras.get(int(n.id))
+                    if extra is not None and extra.phone_app:
+                        # Vincular móvil: la primera línea es la app del móvil; su icono va en la imagen.
+                        app = extra.phone_app
+                        if texts and texts[0].strip() == app:
+                            texts = texts[1:]
+                        if extra.image is not None:
+                            icon = await asyncio.to_thread(self._image_id, extra.image, ICON_SIZE) or icon
+                    elif extra is not None and extra.is_photo and extra.image is not None:
+                        photo = await asyncio.to_thread(self._image_id, extra.image, PHOTO_SIZE)
                     title, body = title_and_body(texts, app)
                     found.append(
                         PcNotification(
@@ -106,12 +142,13 @@ class NotificationReader:
                             title=title,
                             body=body,
                             at=n.creation_time.timestamp(),
-                            icon=await self._icon_for(info),
+                            icon=icon,
+                            photo=photo,
                         )
                     )
                 except Exception as exc:  # una notificación rara no debe tapar las demás
                     log.debug("Notificación ilegible: %s", exc)
-            return newest(found)
+            return newest(without_twins(found))
         except Exception as exc:
             log.debug("No pude leer las notificaciones: %s", exc)
             return None
@@ -142,6 +179,33 @@ class NotificationReader:
             log.debug("Sin icono para una app de notificaciones: %s", exc)
         self._icon_of_app[key] = icon_id
         return icon_id
+
+    def _image_id(self, path: Path, size: int) -> str:
+        """Guarda en pequeño una imagen del disco (foto o icono) y devuelve su id ("" si no se puede)."""
+        try:
+            stat = path.stat()
+            key = (path, stat.st_mtime, size)
+            if key in self._image_of_path:
+                return self._image_of_path[key]
+            from PIL import Image
+
+            with Image.open(path) as original:
+                img = original.convert("RGBA")
+            img.thumbnail((size, size))
+            out = io.BytesIO()
+            img.save(out, "PNG")
+            image_id = hashlib.sha1(f"{path}|{stat.st_mtime}|{size}".encode()).hexdigest()[:12]
+            self._icons[image_id] = out.getvalue()
+            self._image_of_path[key] = image_id
+            if len(self._icons) > 300:  # fotos viejas: se olvidan las primeras
+                for old in list(self._icons)[:100]:
+                    del self._icons[old]
+                self._image_of_path = {k: v for k, v in self._image_of_path.items() if v in self._icons}
+                self._icon_of_app = {k: v for k, v in self._icon_of_app.items() if v in self._icons}
+            return image_id
+        except (OSError, ValueError) as exc:
+            log.debug("Sin imagen para un aviso: %s", type(exc).__name__)
+            return ""
 
     def icon(self, icon_id: str) -> bytes | None:
         return self._icons.get(icon_id)

@@ -272,6 +272,7 @@ private fun snapshot(x: LayoutArgs, nav: CristalNav, images: MutableMap<String, 
             ui.pcNotes.sortedByDescending { it.at }.take(4).map {
                 JSONObject().put("id", it.id).put("app", it.app).put("title", it.title).put("body", it.body).put("fresh", it.id in ui.freshNotes)
                     .put("icon", key("note:${it.icon}", m.noteIcons[it.icon], images) ?: JSONObject.NULL)
+                    .put("photo", key("note:${it.photo}", m.noteIcons[it.photo], images) ?: JSONObject.NULL)
             },
         ),
     )
@@ -371,6 +372,7 @@ private fun putPage(o: JSONObject, x: LayoutArgs, page: String?, images: Mutable
                             JSONArray(
                                 g.notes.map {
                                     JSONObject().put("id", it.id).put("title", it.title).put("body", it.body.replace('\n', ' '))
+                                        .put("photo", key("note:${it.photo}", m.noteIcons[it.photo], images) ?: JSONObject.NULL)
                                         .put("ago", com.asistente.personal.ui.timeAgo(it.at, m.wallMs)).put("fresh", it.id in ui.freshNotes)
                                 },
                             ),

@@ -909,7 +909,7 @@ class AssistantController(context: Context) {
     private val noteIconsAsked = mutableSetOf<String>()
 
     private fun loadNoteIcons(items: List<com.asistente.personal.net.PcNote>) {
-        val missing = items.map { it.icon }.filter { it.isNotEmpty() && noteIconsAsked.add(it) }.distinct()
+        val missing = items.flatMap { listOf(it.icon, it.photo) }.filter { it.isNotEmpty() && noteIconsAsked.add(it) }.distinct()
         if (missing.isEmpty()) return
         scope.launch {
             for (id in missing) updater.noteIcon(id)?.let { noteIcons[id] = it } ?: noteIconsAsked.remove(id)

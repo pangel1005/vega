@@ -215,7 +215,16 @@ data class Telemetry(
 )
 
 /** Notificación del PC (Discord, WhatsApp…). `at` en segundos desde 1970; icono en /app/notifications/icon/<icon>.png. */
-data class PcNote(val id: Long, val app: String, val title: String, val body: String, val at: Double, val icon: String)
+data class PcNote(
+    val id: Long,
+    val app: String,
+    val title: String,
+    val body: String,
+    val at: Double,
+    val icon: String,
+    /** La foto de quien escribe (misma ruta que los iconos), si el aviso la trae; "" si no. */
+    val photo: String = "",
+)
 
 sealed interface ServerEvent {
     data class Ready(val assistant: String, val model: String) : ServerEvent
@@ -391,7 +400,7 @@ object Protocol {
                 val arr = o.getJSONArray("items")
                 ServerEvent.Notifications(List(arr.length()) { i ->
                     val n = arr.getJSONObject(i)
-                    PcNote(n.getLong("id"), n.getString("app"), n.getString("title"), n.optString("body"), n.getDouble("at"), n.optString("icon"))
+                    PcNote(n.getLong("id"), n.getString("app"), n.getString("title"), n.optString("body"), n.getDouble("at"), n.optString("icon"), n.optString("photo"))
                 })
             }
             "car_layout" -> {

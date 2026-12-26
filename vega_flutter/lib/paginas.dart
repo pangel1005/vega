@@ -203,6 +203,129 @@ class AppBadge extends StatelessWidget {
   );
 }
 
+/// Apps de mensajes: sus avisos son de una persona (el título es quien escribe).
+const _chatApps = {
+  'whatsapp',
+  'whatsapp business',
+  'telegram',
+  'signal',
+  'messenger',
+  'instagram',
+  'discord',
+  'mensajes',
+  'messages',
+  'imessage',
+  'teams',
+  'microsoft teams',
+  'slack',
+  'snapchat',
+};
+
+/// El aviso es de una persona: trae su foto o viene de una app de mensajes con un nombre como título.
+/// Los de un canal o un grupo de servidor («#general», «Servidor del grupo») no son de una persona.
+bool fromPerson(J n, String app) {
+  if (n.m['photo'] != null) return true;
+  final title = n.s('title');
+  if (!_chatApps.contains(app.toLowerCase()) || title.isEmpty || title == app) return false;
+  return !'$title ${n.s('body')}'.contains('#') && !RegExp(r'\b(servidor|server|canal|channel)\b', caseSensitive: false).hasMatch(title);
+}
+
+/// El texto es solo emojis (y como mucho 8): se enseña en grande, como en las apps de mensajes.
+bool onlyEmoji(String s) {
+  final x = s.trim();
+  if (x.isEmpty || x.runes.length > 16 || RegExp(r'[0-9A-Za-z#*]').hasMatch(x)) return false;
+  return RegExp(r'^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\s)+$', unicode: true).hasMatch(x) &&
+      RegExp(r'\p{Extended_Pictographic}', unicode: true).allMatches(x).length <= 8;
+}
+
+/// Un color propio para cada persona (sale de su nombre, siempre el mismo).
+Color personColor(String name) {
+  const colors = [
+    Color(0xFFFF6B6B),
+    Color(0xFFFF9F43),
+    Color(0xFFF7B731),
+    Color(0xFF2ED573),
+    Color(0xFF1ABC9C),
+    Color(0xFF45AAF2),
+    Color(0xFF5F7CFF),
+    Color(0xFFA55EEA),
+    Color(0xFFFF6FB5),
+  ];
+  var h = 0;
+  for (final r in name.toLowerCase().runes) {
+    h = (h * 31 + r) & 0x7fffffff;
+  }
+  return colors[h % colors.length];
+}
+
+/// Las iniciales de un nombre («Ana López» → «AL»; un emoji o un número se deja tal cual).
+String initials(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return '?';
+  String first(String w) => String.fromCharCode(w.runes.first).toUpperCase();
+  return words.length == 1 ? first(words[0]) : first(words[0]) + first(words[1]);
+}
+
+/// La cara de quien te escribe: su foto (si el aviso la trae) o un círculo de su color con sus iniciales, y en la esquina
+/// el icono de la app.
+class PersonAvatar extends StatelessWidget {
+  const PersonAvatar({super.key, required this.name, this.photo, this.app = '', this.appIcon, this.appTint, this.size = 40, this.ring});
+  final String name;
+  final ImageProvider? photo;
+  final String app;
+  final ImageProvider? appIcon;
+  final Color? appTint;
+  final double size;
+
+  /// Color del borde que separa la insignia de la app del fondo (el del bloque donde va).
+  final Color? ring;
+
+  @override
+  Widget build(BuildContext context) {
+    final col = personColor(name);
+    final badge = size * .42;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: photo != null
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color.lerp(col, const Color(0xFFFFFFFF), .18)!, col],
+                    ),
+            ),
+            child: photo != null
+                ? Image(image: photo!, fit: BoxFit.cover, filterQuality: FilterQuality.medium)
+                : Center(
+                    child: Text(initials(name), style: t(size * .38, const Color(0xFFFFFFFF), weight: FontWeight.w700)),
+                  ),
+          ),
+          if (app.isNotEmpty)
+            Positioned(
+              right: -size * .06,
+              bottom: -size * .06,
+              child: Container(
+                padding: EdgeInsets.all(size * .035),
+                decoration: ShapeDecoration(color: ring ?? const Color(0xFF1C1C1E), shape: squircle(badge * .34)),
+                child: AppBadge(app: app, image: appIcon, color: appTint ?? const Color(0xFF3A3A3C), size: badge),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Todos los avisos del PC, en columnas por app (como el centro de notificaciones de iOS, pero tumbado). Cada uno se quita con su
 /// «×»; «Borrar todos» pide un segundo toque.
 class AvisosPage extends StatefulWidget {
@@ -287,7 +410,7 @@ class _AvisosPageState extends State<AvisosPage> {
                   for (final n in g.list('notes'))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: _NoteCard(link: link, n: n, p: p, linked: linked),
+                      child: _NoteCard(link: link, n: n, p: p, linked: linked, app: g.s('app')),
                     ),
                   const SizedBox(height: 10),
                 ],
@@ -337,7 +460,7 @@ class _AppColumn extends StatelessWidget {
             physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
             itemCount: notes.length,
             separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (_, i) => _NoteCard(link: link, n: notes[i], p: p, linked: linked),
+            itemBuilder: (_, i) => _NoteCard(link: link, n: notes[i], p: p, linked: linked, app: g.s('app')),
           ),
         ),
       ],
@@ -370,22 +493,28 @@ class _AppHeader extends StatelessWidget {
 }
 
 class _NoteCard extends StatelessWidget {
-  const _NoteCard({required this.link, required this.n, required this.p, required this.linked});
+  const _NoteCard({required this.link, required this.n, required this.p, required this.linked, this.app = ''});
   final Link link;
   final J n;
   final Ios p;
   final bool linked;
+  final String app;
 
   @override
   Widget build(BuildContext context) {
     final fresh = n.b('fresh');
     final body = n.s('body');
+    final person = fromPerson(n, app);
     return Tile(
-      padding: const EdgeInsets.fromLTRB(14, 11, 8, 12),
+      padding: EdgeInsets.fromLTRB(person ? 11 : 14, 11, 8, 12),
       radius: 20,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (person) ...[
+            PersonAvatar(name: n.s('title'), photo: link.image(n.m['photo'] as String?), size: 40),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -414,7 +543,9 @@ class _NoteCard extends StatelessWidget {
                 ),
                 if (body.isNotEmpty) ...[
                   const SizedBox(height: 3),
-                  Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: t(14, p.label2, height: 19)),
+                  onlyEmoji(body)
+                      ? Text(body, maxLines: 1, style: const TextStyle(fontSize: 30, height: 1.2))
+                      : Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: t(14, p.label2, height: 19)),
                 ],
               ],
             ),

@@ -418,7 +418,9 @@ class Hub:
         await self._scan_bank(items)
         event = NotificationsEvent(
             items=[
-                NotificationItem(id=n.id, app=n.app, title=n.title, body=n.body, at=n.at, icon=n.icon)
+                NotificationItem(
+                    id=n.id, app=n.app, title=n.title, body=n.body, at=n.at, icon=n.icon, photo=n.photo
+                )
                 for n in items
             ]
         )

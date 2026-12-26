@@ -870,6 +870,7 @@ class NotificationItem(_Msg):
     body: str = ""
     at: float  # segundos desde 1970 (UTC)
     icon: str = ""  # /app/notifications/icon/<icon>.png
+    photo: str = ""  # la foto de quien escribe (misma ruta que los iconos), si el aviso la trae
 
 
 class NotificationsEvent(_Msg):
