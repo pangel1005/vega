@@ -24,6 +24,8 @@ flutter:
   # La cara «Pompa» en 3D (ver lib/pompa.dart).
   shaders:
     - shaders/pompa.frag
+    # La cara «Robot» en 3D del inicio Bento (ver lib/robot.dart).
+    - shaders/robot.frag
   fonts:
     - family: Inter
       fonts:

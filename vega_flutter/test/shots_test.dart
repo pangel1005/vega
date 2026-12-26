@@ -11,6 +11,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:vega_flutter/link.dart';
 import 'package:vega_flutter/main.dart';
 import 'package:vega_flutter/pompa.dart';
+import 'package:vega_flutter/robot.dart';
 
 Future<void> _font(String family, String path) async {
   final loader = FontLoader(family)..addFont(Future.value(ByteData.sublistView(File(path).readAsBytesSync())));
@@ -173,6 +174,7 @@ void main() {
   setUpAll(() async {
     await LiquidGlassWidgets.initialize();
     await Pompa.preload();
+    await Robot.preload();
     await _font('Inter', 'assets/fonts/Inter.ttf');
     await _font('packages/cupertino_icons/CupertinoIcons', _pubFile('cupertino_icons', 'assets/CupertinoIcons.ttf'));
   });

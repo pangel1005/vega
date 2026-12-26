@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 
 import 'ambiente.dart' show nextUp;
 import 'face.dart';
+import 'robot.dart';
 import 'morph.dart';
 import 'home.dart' show Cover, fichaColor, moodColor;
 import 'ios.dart';
@@ -1352,24 +1353,13 @@ class _VegaTile extends StatelessWidget {
                           },
                           duration: const Duration(milliseconds: 600),
                           curve: Curves.easeOutBack,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 500),
-                            width: d,
-                            height: d,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                center: const Alignment(-.3, -.35),
-                                colors: [lighter(glow, .45), glow, Color.lerp(glow, const Color(0xFF000000), .55)!],
-                                stops: const [0, .45, 1],
-                              ),
-                              boxShadow: [BoxShadow(color: glow.withValues(alpha: .45), blurRadius: d * .35)],
-                            ),
-                            padding: EdgeInsets.all(d * .2),
-                            child: Face(
-                              mood: mood,
-                              ink: _white,
-                              night: true,
+                          // La cabeza en 3D (si la gráfica no puede, la esfera de luz con la cara de siempre).
+                          child: SizedBox(
+                            width: math.min(box.maxWidth, d * 1.7),
+                            height: box.maxHeight,
+                            child: Robot(
+                              mood: s.b('confirming') ? 'ALERT' : mood,
+                              color: glow,
                               scene: scene,
                               outfit: outfitFor(scene, s),
                               hot: face.b('hot'),
@@ -1379,6 +1369,37 @@ class _VegaTile extends StatelessWidget {
                               glance: link.glance,
                               react: react,
                               look: look,
+                              fallback: Center(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 500),
+                                  width: d,
+                                  height: d,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(
+                                      center: const Alignment(-.3, -.35),
+                                      colors: [lighter(glow, .45), glow, Color.lerp(glow, const Color(0xFF000000), .55)!],
+                                      stops: const [0, .45, 1],
+                                    ),
+                                    boxShadow: [BoxShadow(color: glow.withValues(alpha: .45), blurRadius: d * .35)],
+                                  ),
+                                  padding: EdgeInsets.all(d * .2),
+                                  child: Face(
+                                    mood: mood,
+                                    ink: _white,
+                                    night: true,
+                                    scene: scene,
+                                    outfit: outfitFor(scene, s),
+                                    hot: face.b('hot'),
+                                    low: face.b('low'),
+                                    game: face.b('game'),
+                                    pulse: link.pulse,
+                                    glance: link.glance,
+                                    react: react,
+                                    look: look,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
