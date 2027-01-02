@@ -364,11 +364,11 @@ def test_si_moodle_falla_seis_horas_avisa_una_sola_vez(caplog: pytest.LogCapture
 # --- Configuración ---
 
 
-def test_la_configuracion_por_defecto_esta_apagada_con_una_hora_de_aviso() -> None:
+def test_la_configuracion_por_defecto_esta_apagada_con_tres_avisos() -> None:
     from server.core.config import MoodleSettings
 
     s = MoodleSettings()
-    assert s.enabled is False and s.alerts == [60] and s.only_deadlines is True
+    assert s.enabled is False and s.alerts == [1440, 180, 60] and s.only_deadlines is True
 
 
 def test_setup_guarda_solo_si_dices_que_si(tmp_path: Path) -> None:
@@ -454,3 +454,14 @@ def test_el_mensaje_del_tablero_se_valida() -> None:
         TasksCommand(action="done")
     event = TasksEvent.model_validate({"items": [{"uid": "1", "title": "A", "due": 1.5}]})
     assert event.items[0].course == "" and '"type":"tasks"' in event.model_dump_json()
+
+
+def test_by_default_it_warns_a_day_three_hours_and_an_hour_before() -> None:
+    store, memory = fresh()
+    b = TaskBook(store, memory, now=lambda: NOW)
+    task = Task(
+        uid="x", title="Práctica inventada", course="Curso de prueba", due=NOW + timedelta(days=3), url=""
+    )
+    assert b.sync([task]) == 3
+    due = sorted(r.due_at for r in memory.pending())
+    assert [task.due - d for d in due] == [timedelta(days=1), timedelta(hours=3), timedelta(hours=1)]

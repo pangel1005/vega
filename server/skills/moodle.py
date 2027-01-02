@@ -39,7 +39,7 @@ REFRESH_SECONDS = 20 * 60
 RETRY_SECONDS = 5 * 60
 BROKEN_AFTER = timedelta(hours=6)  # sin poder leer Moodle tanto tiempo, Vega te avisa de que no te enteras
 KEEP_DAYS = 30  # las entregas vencidas hace más de esto se olvidan
-DEFAULT_ALERTS = (60,)  # minutos antes de la entrega en que se avisa
+DEFAULT_ALERTS = (1440, 180, 60)  # minutos antes de la entrega en que se avisa (un día, 3 horas y 1 hora)
 
 # Lo que sí es una entrega (vence, cierra…) y lo que no (se abre, empieza…).
 _DEADLINE = re.compile(

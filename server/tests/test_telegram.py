@@ -785,3 +785,12 @@ def test_shutting_down_puts_the_phone_to_sleep_and_cancel_wakes_it() -> None:
     assert calls == [True]
     run(bridge.handle(message("/cancelar")))
     assert calls == [True, False]
+
+
+def test_deadline_reminders_reach_telegram_even_with_the_phone_connected() -> None:
+    # El teléfono de Vega se queda en casa: una entrega de la universidad llega también a Telegram.
+    api = FakeApi()
+    bridge, _ = make(api)
+    listener = TelegramListener(bridge, lambda: True, "away", urgent=lambda r: True)
+    run(listener.announce(reminder("reminder"), False))
+    assert api.sent == [(OWNER, "🔔 Te recuerdo: sacar la ropa.")]

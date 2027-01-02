@@ -123,6 +123,7 @@ class LocalAssistant(
                 process(phrase)
             } finally {
                 busy.set(false)
+                sayPending()
                 resumeWaiting()
             }
         })
@@ -174,18 +175,29 @@ class LocalAssistant(
                 }
             } finally {
                 busy.set(false)
+                sayPending()
             }
         })
     }
 
-    /** Dice un texto que viene de fuera (p. ej. un recordatorio del PC), si no está ocupada. */
+    /** Lo que vino de fuera para decir mientras estaba ocupada: se dice en cuanto quede libre. */
+    private val toSay = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
+    /** Dice un texto que viene de fuera (p. ej. un recordatorio del PC). Si está ocupada, lo dice al terminar:
+     *  antes se descartaba, y un aviso de entrega que llegó mientras contestaba otra cosa no sonaba nunca. */
     fun say(text: String) {
-        if (!busy.compareAndSet(false, true)) return
+        toSay.add(text)
+        sayPending()
+    }
+
+    private fun sayPending() {
+        if (closed || toSay.isEmpty() || !busy.compareAndSet(false, true)) return
         runner(Runnable {
             try {
-                speak(text)
+                while (true) speak(toSay.poll() ?: break)
             } finally {
                 busy.set(false)
+                resumeWaiting()
             }
         })
     }

@@ -141,7 +141,7 @@ reminders = "away"   # away: solo si el teléfono no está conectado · always: 
 # `python -m server.tools.moodle_setup` en config/moodle.json (fuera de git). Di «ya entregué <tarea>» para
 # que no te avise de lo hecho, o «qué tareas tengo» para ver lo pendiente.
 enabled = false
-alerts = [60]          # minutos antes de la entrega en que avisa; [1440, 60] = un día antes y una hora antes
+alerts = [1440, 180, 60]   # minutos antes de la entrega en que avisa: un día, 3 horas y 1 hora antes
 refresh_minutes = 20   # cada cuánto relee el calendario
 only_deadlines = true  # solo lo que vence o cierra (no «se abre»)
 

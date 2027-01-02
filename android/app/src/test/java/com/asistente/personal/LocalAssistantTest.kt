@@ -364,6 +364,15 @@ class LocalAssistantTest {
         assertEquals(listOf("Son las tres de la tarde.", "Apuntado: pan."), rig.said)
     }
 
+    @Test fun unAvisoQueLlegaMientrasHablaSeDiceDespues() {
+        // Un aviso de entrega del PC llega mientras contesta otra cosa: antes se tiraba y no sonaba nunca.
+        val rig = Rig(listOf("Vega, ¿qué hora es?"), queued = true)
+        rig.phrase()
+        rig.vega.say("Te recuerdo: tu entrega vence en 1 hora.")
+        rig.runAll()
+        assertEquals(listOf("Son las tres de la tarde.", "Te recuerdo: tu entrega vence en 1 hora."), rig.said)
+    }
+
     @Test fun unaFraseEnEsperaQueYaEsVieja() {
         val rig = Rig(listOf("Vega, ¿qué hora es?", "Vega, apunta pan"), queued = true)
         rig.phrase()

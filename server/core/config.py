@@ -106,7 +106,8 @@ class MoodleSettings(_Section):
 
     enabled: bool = False
     # Minutos antes de la entrega en que avisa; con varios, varios avisos ([1440, 60] = un día y una hora).
-    alerts: list[Annotated[int, Field(ge=1, le=10080)]] = [60]
+    # Por defecto un día, 3 horas y 1 hora antes: con un solo aviso, si no estabas delante, se pasaba.
+    alerts: list[Annotated[int, Field(ge=1, le=10080)]] = [1440, 180, 60]
     refresh_minutes: int = Field(default=20, ge=5, le=240)
     # Solo los eventos que vencen o cierran (no «se abre»); con false entran todos los del calendario.
     only_deadlines: bool = True

@@ -58,7 +58,7 @@ from server.device.usb import PhoneStatus
 from server.device.wallpaper import WallpaperEngine, find_wallpaper_engine
 from server.llm.base import ChatModel
 from server.llm.ollama import OllamaChat
-from server.memory.personal import PersonalMemory
+from server.memory.personal import PersonalMemory, Reminder
 from server.memory.store import ConversationStore
 from server.skills.desk import Desk
 from server.skills.expenses import ExpenseBook
@@ -399,7 +399,15 @@ def create_app(
         telegram_task = None
         if bridge is not None:
             if settings.telegram.reminders != "never":
-                hub.add(TelegramListener(bridge, hub.has_phone, settings.telegram.reminders), "telegram")
+                tasks_book = book
+
+                def urgent(reminder: Reminder) -> bool:
+                    return tasks_book is not None and reminder.id in tasks_book.alert_ids()
+
+                hub.add(
+                    TelegramListener(bridge, hub.has_phone, settings.telegram.reminders, urgent=urgent),
+                    "telegram",
+                )
             telegram_task = asyncio.create_task(bridge.run())
         yield
         if telegram_task:

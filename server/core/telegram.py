@@ -581,13 +581,22 @@ def _bank_buttons(expense_id: int) -> list[list[dict[str, str]]]:
 class TelegramListener:
     """Se apunta al centro de avisos de Vega como un «cliente más»: recibe los recordatorios vencidos."""
 
-    def __init__(self, bridge: TelegramBridge, has_phone: Callable[[], bool], mode: str) -> None:
+    def __init__(
+        self,
+        bridge: TelegramBridge,
+        has_phone: Callable[[], bool],
+        mode: str,
+        urgent: Callable[[Reminder], bool] = lambda _r: False,
+    ) -> None:
         self._bridge = bridge
         self._has_phone = has_phone
         self._mode = mode  # away: solo si no hay teléfono conectado; always: siempre
+        # Lo que llega a Telegram aunque el teléfono de Vega esté conectado (las entregas de la universidad):
+        # el teléfono de Vega se queda en casa y, si no estabas delante, el aviso se perdía.
+        self._urgent = urgent
 
     async def announce(self, reminder: Reminder, late: bool) -> None:
-        if self._mode == "away" and self._has_phone():
+        if self._mode == "away" and self._has_phone() and not self._urgent(reminder):
             return  # el teléfono lo dice en voz alta
         if reminder.kind == "timer":
             text = f"⏰ ¡Tiempo! Terminó el {reminder.text}."

@@ -56,7 +56,7 @@ def book() -> tuple[TaskBook, PersonalMemory, list[datetime]]:
     store = ConversationStore(":memory:")
     memory = PersonalMemory(store)
     clk = [NOW]
-    return TaskBook(store, memory, now=lambda: clk[0]), memory, clk
+    return TaskBook(store, memory, now=lambda: clk[0], alerts=(60,)), memory, clk
 
 
 def task(uid: str, title: str, due: datetime) -> Task:
